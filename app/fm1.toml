@@ -1,0 +1,24 @@
+# Snails: a hypnotic, generative drone machine for the M-VAVE FM-1 (tools/build.py)
+# Build: ./build.sh (from the repository's root; it runs base/tools/build.py app)
+name = "SNAILS"
+title = "Snails"
+id_prefix = "FM-1_762"         # package identity: dev FM-1_76200, releases FM-1_762XXYYZZ ("762": SNA on a phone's keys;
+                               # The Outside Inside is 77, After Images 78, Expectation Reality 79, Wavers 81, Bubble Gardens 282)
+usb_manufacturer = "Snails"
+usb_product = "Snails FM-1"
+o2 = ["dsp/snail.c", "dsp/trip.c", "dsp/look.c"]   # the sound and the picture, at -O2
+words = "words.tsv"
+usb_audio_channels = 2         # one stereo pair: the mix, recorded on a computer
+usb_audio_out = false          # the computer's audio never played through the FM-1
+ble = false                    # no radio: nothing to interrupt it
+audio_ahead = true             # a block rendered ahead: one busy moment rides through instead of dropping
+# the site and firmware.json
+tagline = "a hypnotic drone machine for the snail in your ear"
+licence = "MPL-2.0"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita."
+author = "TheGrizard"
+repo = "https://github.com/TheGrizard/Snails"
+install = "https://github.com/TheGrizard/Snails/releases/latest"
+screenshot = "docs/screen.png"
+description = "Snails grows endless hypnotic drones for deep listening and meditation. REC grows a new shell, PLAY stops and starts it, and that is all there is to press. Oscillators that fall into step with one another, breath at about six a minute, beats that sink into the theta range, true binaural tones and sounds that circle your head, on a glowing log-spiral shell that shows what sounds where your own inner ear hears it. Best on headphones, lying down. Not a medical device; never while driving."
+tags = ["ambient", "generative", "experimental"]

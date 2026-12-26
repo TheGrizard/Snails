@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snails player</title>
+<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one. A glowing spiral snail shell turns and breathes with the sound on a black screen. Also known as a drone synth, ambient generator or sound bath.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<style>
+:root,:root[data-theme]{color-scheme:dark;--bg:#000;--ink:#d9d2e6;--soft:#958da6;--line:#3a3448;--rec:#c9495c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 "Barlow Semi Condensed",system-ui,sans-serif;overflow-x:clip}
+</style>
+</head>
+<body>
+<style>
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;text-align:center}
+#eye{position:relative;width:min(100%,62vh,640px);aspect-ratio:1}
+canvas{width:100%;height:100%;display:block;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:600;min-height:34px}
+p{margin:0;max-width:40ch;color:var(--soft);font-size:16px}
+#now{color:var(--ink);min-height:23px;font-variant-numeric:tabular-nums}
+.keys{display:flex;gap:16px}
+button{width:112px;height:60px;border-radius:12px;border:1px solid var(--line);background:#15121c;color:var(--ink);font:600 18px "Barlow Semi Condensed",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button:active{background:#241f30}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#rec{color:#ffdfe3;border-color:var(--rec)}
+</style>
+<main>
+  <div id="eye"><canvas id="c" width="480" height="480" role="img" aria-label="A glowing spiral shell that turns and breathes with the sound"></canvas></div>
+  <h1 id="name" aria-live="polite">Snails</h1>
+  <p id="now">Headphones on, lie back, press play.</p>
+  <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
+  <p id="note">Rec grows a new track. No sound on an iPhone? Turn silent mode off. Never while driving.</p>
+</main>
+<script>
+{
+const $ = i => document.getElementById(i), W = 480;
+const bytes = Uint8Array.from(atob("@@WASM@@"), c => c.charCodeAt(0));
+let x, ctx, at = 0, on = false, want = 0, t0 = 0, hold = [0, 0, 0, 0], pos = 0, fifo = null, fi = 256, noteT = 0;
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 1;
+const text = p => { const m = new Uint8Array(x.memory.buffer, p, 16); let s = ''; for (const c of m) { if (!c) break; s += String.fromCharCode(c); } return s; };
+const frame = () => { if (fi >= 256) { fifo = new Float32Array(x.memory.buffer, x.render(), 512); fi = 0; } const i = fi++ * 2; return [fifo[i], fifo[i + 1]]; };
+
+/* a stretch of sound, at whatever rate this device runs: straight through at 44.1 kHz, else glided between samples */
+function chunk(n) {
+  const b = ctx.createBuffer(2, n, ctx.sampleRate), L = b.getChannelData(0), R = b.getChannelData(1), step = 44100 / ctx.sampleRate;
+  if (step === 1) for (let i = 0; i < n; i++) { const f = frame(); L[i] = f[0]; R[i] = f[1]; }
+  else for (let i = 0; i < n; i++) {
+    pos += step;
+    while (pos >= 1) { pos--; const f = frame(); hold[0] = hold[2]; hold[1] = hold[3]; hold[2] = f[0]; hold[3] = f[1]; }
+    L[i] = hold[0] + (hold[2] - hold[0]) * pos; R[i] = hold[1] + (hold[3] - hold[1]) * pos;
+  }
+  return b;
+}
+function feed() {
+  if (!ctx || ctx.state !== 'running') return;
+  const ahead = document.hidden ? 4 : 0.45;                    /* (a page in the background is woken once a second) */
+  if (at < ctx.currentTime + 0.02) at = ctx.currentTime + 0.06;
+  while (at < ctx.currentTime + ahead) {
+    if (want && x.grow(want)) { want = 0; $('name').textContent = text(x.name()); }
+    const n = Math.round(ctx.sampleRate * 0.1), s = ctx.createBufferSource();
+    s.buffer = chunk(n); s.connect(ctx.destination); s.start(at); at += n / ctx.sampleRate;
+  }
+}
+function wake() {
+  if (!ctx) {
+    const A = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new A({ sampleRate: 44100, latencyHint: 'playback' }); } catch (e) { ctx = new A(); }
+    setInterval(feed, 60);
+    document.addEventListener('visibilitychange', feed);
+  }
+  if (ctx.state !== 'running') ctx.resume().then(feed, () => {});
+}
+function set(p) {
+  on = p; x.play(p ? 1 : 0); $('play').textContent = p ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', p);
+  if (p) $('name').textContent = text(x.name());
+}
+$('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); want = seed(); set(true); feed(); };
+
+const g = $('c').getContext('2d'), im = g.createImageData(W, W);
+function draw(t) {
+  requestAnimationFrame(draw);
+  if (!x || t - t0 < 30) return;
+  const dt = Math.min((t - t0) / 1000, 0.15); t0 = t;
+  im.data.set(new Uint8ClampedArray(x.memory.buffer, x.draw(dt), W * W * 4));
+  g.putImageData(im, 0, 0);
+  if (t - noteT > 1000) {
+    noteT = t;
+    if (on && x.vol() > 0.3) $('now').textContent = `Breathing ${x.breath().toFixed(1)} a minute, pulsing ${x.beat().toFixed(1)} a second`;
+    else if (!on && ctx) $('now').textContent = 'Asleep';
+  }
+}
+WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; x.start(seed()); requestAnimationFrame(draw); },
+  () => { $('now').textContent = 'This browser can’t run the sound engine. Try Safari or Chrome, up to date.'; });
+}
+</script>
+</body>
+</html>

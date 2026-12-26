@@ -1,0 +1,22 @@
+# The science, and its limits
+
+What each part of Snails is built on, and how solid that ground is. No sound can force a trance; the most that can be
+said is that some sounds make it easier for a willing listener. Nothing here was tested on people as a whole.
+
+| In the machine | From | How strong |
+|---|---|---|
+| The breath slows from about 8.6 to about 6 a minute, in for four parts, out for six | Breathing near 0.1 Hz sets the heart and blood pressure swinging together and goes with calm alertness ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6753868)). The body also tracks slow swells in music ([Bernardi 2009](https://www.psych.mcgill.ca/labs/mcl/pdf/nicolo6.pdf)) | Good for the breathing. That you will follow the sound is likely, not certain |
+| The pulse sinks from 8 to 4-5 a second | Trance drumming in unconnected cultures sits near 4 a second ([Hove 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4898667)); a singing bowl's 6.7 Hz beat raised EEG power at that beat ([Kim & Choi 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10298245/), 17 people) | Fair: small studies |
+| Beats made in the air (two tones, both ears) carry the pulse | Monaural beats lowered state anxiety, and the cortex answers them more strongly than binaural ones ([Chaieb 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5430051)) | Fair |
+| Binaural beats (one tone an ear) sit under them | Of 14 EEG studies, 5 found the entrainment claimed, 8 did not, 1 was mixed ([review 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10198548)) | Weak. Here because they feel strange and lovely, never as the engine |
+| Repetition: rings of notes that hold their pitch for minutes | Repeating one word quietened the brain's default network in people who had never meditated ([Berkovich-Ohana 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4511287)) | Good for speech; for listening, a guess |
+| No roughness, no sudden onsets | Loudness flutter at 30-150 a second is what alarms and screams have in common, and it is aversive ([Arnal 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6694125)) | Good |
+| The well falls very slowly, rests on each step and stays quiet | Endless falling tones do make people feel they fall, and many dislike it ([Vernooij 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4777920)) | Good: it is why this is a pinch, not a dose |
+| Spirals, tunnels, lattices, cobwebs on the shell | The four shapes people report in trance and on psychedelics are straight waves on the visual cortex, bent by how the eye maps onto it ([Bressloff 2002](https://pubmed.ncbi.nlm.nih.gov/11860679/)) | Good as an account of what is seen. That showing them brings the state on is a guess |
+
+## The screen's safety
+
+Flashes at 3 to 30 a second are what mostly set off photosensitive seizures
+([Epilepsy Society](https://epilepsysociety.org.uk/node/3176)); broadcast rules allow three a second at most. So the pulse is
+never shown, and every light takes about a third of a second or more to change. Measured over ten shells, twenty seconds
+each, in every 10 x 10 pixel block: 1.5 flashes in the worst second. That is a check of the picture, not a medical clearance.

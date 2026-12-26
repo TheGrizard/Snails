@@ -1,0 +1,59 @@
+# Snails
+
+**A hypnotic drone machine for the M-VAVE FM-1, made for the snail in your ear.** Press REC and it grows a shell: an
+endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
+
+*Cochlea*, the coiled organ you hear with, is Latin for snail. Everything here hangs on that spiral: the sound is laid
+out along it, and the screen shows it, low notes at the centre, glowing where they sound.
+
+![Twelve shells](docs/shells.png)
+
+## How to listen
+
+- **Headphones**, lying down or sitting still. Two of its tricks (tones that meet only inside your head, sounds that
+  circle it) need one ear each. On the speaker it still works, plainer.
+- Quiet. It should sit a little under your own thoughts.
+- Give it ten minutes. It starts near your resting breath and sinks from there; most of the way takes five minutes.
+- Let your breath follow the light if it wants to. Never strain for it.
+
+**Take care.** Not while driving, in the bath, or doing anything that needs you awake. It is an instrument, not a medical
+device, and it treats nothing. If you have epilepsy, psychosis or a dissociative condition, ask someone who knows you
+before using it, and stop if it feels wrong. Nothing on the screen flashes (measured: docs/SCIENCE.md), but it does turn.
+
+## The controls
+
+| | |
+|---|---|
+| **REC** | a new shell; the old one dissolves into it |
+| **PLAY** | stop (three slow seconds) and go on from there |
+| **MASTER** | volume |
+
+Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
+the same shell is there next time.
+
+## What is inside
+
+Eight organs round one breath and one beat. Each shell puts one of them in front.
+
+- **Swarm**: 35 oscillators that listen to one another and slowly fall into step, as fireflies do.
+- **Thread**: one line, one note a breath. **Well**: a stair that sinks for ever and never gets lower.
+- **Air**: breath through a mouth that never quite says a word. **Foot**: a soft pulse, four to five a second when deep.
+- **Drops**: three rings of notes, prime lengths, repeated like a mantra. **Bloom**: slow swells, some in golden ratio.
+- **Trail**: what was played comes back, slower or backwards.
+
+[docs/MACHINE.md](docs/MACHINE.md) says how each works, [docs/SCIENCE.md](docs/SCIENCE.md) what the research says, and
+where it says less than people claim.
+
+## Building
+
+    git clone --recursive https://github.com/TheGrizard/Snails
+    ./build.sh --host            # the simulator
+    sh tests/run_tests.sh        # every check
+    make -C app/tools && app/tools/render 42 60 shell.wav     # one shell to a WAV
+    web/build.sh                 # the browser player, web/index.html
+
+Releases are built from source on GitHub and signed (`.github/workflows/release.yml`); the install site is made from them.
+
+Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), built on
+[fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and
+[felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita. M-VAVE and FM-1 are trademarks of their owners.

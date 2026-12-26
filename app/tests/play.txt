@@ -1,0 +1,81 @@
+# Snails: power on, listen, REC, PLAY, and the shell kept. (./build.sh --host, then app/build/host/snails_host app/tests/play.txt OUT)
+wait 300
+expect playing 1
+master 4096
+shot boot.png
+wait 7000
+expect vol 100
+shot play.png
+# REC: another shell, dissolved into
+expect changed 1
+tap REC
+wait 60
+expect changed 1
+expect playing 1
+wait 1500
+shot rec.png
+wait 9000
+expect vol 100
+shot rec2.png
+# REC pressed again and again: the last press wins, nothing breaks
+tap REC
+wait 90
+tap REC
+wait 90
+tap REC
+wait 14000
+expect playing 1
+expect vol 100
+# PLAY stops it (a slow breath out), and it is remembered
+tap PLAY
+wait 200
+expect playing 0
+expect asleep 0
+wait 4500
+expect asleep 1
+expect vol 0
+expect saved 1
+wait 2000
+shot asleep.png
+wav silence.wav
+wait 300
+wavstop
+# the other controls do nothing at all
+expect changed 1
+tap SAVE
+turn K1 5
+turn PRESET 3
+key 7 down
+wait 60
+key 7 up
+midi 90 3C 64
+wait 100
+expect changed 0
+expect playing 0
+# PLAY again: the same shell, from where it was
+tap PLAY
+wait 6000
+expect vol 100
+expect changed 0
+tap PLAY
+wait 5000
+expect asleep 1
+# REC while it sleeps wakes it with a new one
+tap REC
+wait 7000
+expect playing 1
+expect vol 100
+expect changed 1
+tap PLAY
+wait 5000
+expect saved 1
+# switched off and on: the same shell comes back
+expect changed 0
+reboot
+wait 6000
+expect changed 0
+expect playing 1
+wav play.wav
+wait 4000
+wavstop
+expect peak_db_min -20

@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Snails: the sound engine. One seed grows one shell (a whole piece: its tuning, its breath, its beat, which of the
+ * eight organs lead); the engine then plays it for as long as it is left alone, never the same twice.
+ * docs/SCIENCE.md says why each organ is here; docs/MACHINE.md how each works. */
+#pragma once
+#include <stdint.h>
+
+#define SN_SR 11025.0f                  /* the tones' own rate (none over 3.2 kHz); the air's is twice it (snail.c) */
+#define SN_BLOCK 64u                    /* engine frames a block: 256 at the FM-1's 44.1 kHz, 5.8 ms */
+#define SN_TAB 512u                     /* one turn of a wave */
+
+/* the eight organs of a snail */
+enum { O_SWARM,                         /* the drone: 35 oscillators that fall into step with one another */
+       O_THREAD,                        /* one slow line high in the drone, a note a breath */
+       O_WELL,                          /* a stair that sinks for ever and never gets lower */
+       O_AIR,                           /* breath: noise through a mouth that never quite says a word */
+       O_STEP,                          /* the foot: a soft pulse at the beat, four to five a second when deep */
+       O_DROPS,                         /* the mantra: three rings of drops, lengths that share no factor */
+       O_BLOOM,                         /* slow swells, their parts a golden ratio apart or on the tuning */
+       O_TRAIL,                         /* the slime trail: what was played comes back, slower, reversed */
+       NORG };
+
+#define SN_GROUPS 7u                    /* the swarm's: places on the harmonic ladder */
+#define SN_PER 5u                       /* oscillators in each: three hold the note, two a beat above it */
+
+typedef struct {                        /* a shell: everything one seed decides */
+    uint32_t seed;
+    char name[16];
+    float root;                         /* Hz, 44..64 */
+    uint32_t ndeg;
+    float deg[8];                       /* the tuning: log2 ratios inside one octave, rising from 0 */
+    uint32_t family;
+    float beat_to, breath_to;           /* where the descent ends: beats a second, breaths a minute */
+    float w[NORG], on[NORG];            /* each organ's weight, and when it wakes (s) */
+    float well_rate;                    /* octaves a second */
+    float well_rest;                    /* 0 slides .. 1 rests on every step */
+    uint32_t ring[3];                   /* the rings' lengths, in beats: co-prime */
+    uint32_t ring_deg[3];
+    uint32_t foot[2];                   /* the foot's own two counts */
+    float space, damp;                  /* the reverb's seconds, its darkness */
+    float bright, spread;
+    float tilt;                         /* a big dark shell -1 .. a small bright one */
+    float twin;                         /* the binaural pair's weight */
+    uint32_t gold;                      /* the blooms' parts: 1 golden, 0 on the tuning */
+    /* the look (shell.c) */
+    uint32_t hue, hue_span, sat, ridge[2];
+    int32_t slant[2], turn;
+    float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
+} shell_t;
+
+typedef struct {                        /* what the eyes need of the ears */
+    float tide;                         /* the breath, 0 empty .. 1 full */
+    float depth;                        /* how far down, 0..1 */
+    float sync;                         /* how far the swarm is in step, 0..1 */
+    float vol;                          /* 0 silent .. 1 */
+    float beat, breath;                 /* now: Hz, breaths a minute */
+    float secs;                         /* this shell's age */
+    const shell_t *shell;
+} view_t;
+
+void snail_init(uint32_t seed);                   /* boot: the first shell, silent */
+void snail_play(int on);                          /* breathe in / breathe out */
+int snail_playing(void);
+int snail_asleep(void);                           /* 1: stopped and silent */
+int snail_new(uint32_t seed);                     /* main loop: grow a shell; the old one dissolves into it. 0: busy */
+uint32_t snail_seed(void);                        /* the newest shell's */
+const char *snail_name(void);
+void snail_render(int32_t *lr, uint32_t n, float gain);   /* 256 frames, 24-bit, in the audio interrupt */
+void snail_view(view_t *v);
+void snail_panic(void);
+uint32_t snail_partials(float *hz, float *amp, uint32_t max);   /* what sounds now, for the picture */
+void shell_grow(shell_t *s, uint32_t seed);       /* seed -> shell (trip.c) */
+
+extern float sn_sin[SN_TAB + 1u];
+void sn_tables(void);
+#ifdef SNAIL_TOOL
+extern float sn_solo[NORG];                       /* the desktop renderer: an organ alone */
+extern float sn_lev;                               /* the leveller now */
+extern float sn_skip;                             /* and time run faster (the descent only) */
+#endif

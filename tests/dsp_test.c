@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Snails: the sound engine's own checks, on the computer: every shell sane, level and never silent; the twin tones
+ * truly one ear each; REC and PLAY without a step in the sound; hours without drifting off. */
+#include "../app/dsp/snail.c"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+static int fails;
+#define CHECK(ok, ...) do { if (!(ok)) { fails++; printf("FAIL "); printf(__VA_ARGS__); printf("\n"); } } while (0)
+static int32_t lr[512];
+static double tone(const float *x, unsigned n, double hz)      /* how much of one frequency (Goertzel, windowed) */
+{
+    double re = 0, im = 0;
+    unsigned i;
+    for (i = 0; i < n; i++) {
+        double w = 0.5 - 0.5 * cos(6.283185307 * i / n);
+        re += w * (double)x[i] * cos(6.283185307 * hz * i / (double)SN_SR);
+        im += w * (double)x[i] * sin(6.283185307 * hz * i / (double)SN_SR);
+    }
+    return sqrt(re * re + im * im) * 4.0 / n;
+}
+int main(void)
+{
+    unsigned i, k, seed, leads[NORG] = {0}, fam[6] = {0}, same = 0;
+    double lo = 1e9, hi = -99, top = 0;
+    char last[16] = "";
+    /* 300 shells, twenty seconds of each */
+    for (seed = 1; seed <= 300; seed++) {
+        double e = 0;
+        unsigned n = 0, best = 0;
+        shell_t *s;
+        if (seed == 1) { snail_init(1); snail_play(1); }
+        else { snail_new(seed * 2654435761u); while (E.want || E.state != RUN) snail_render(lr, 256, 1.0e6f); }
+        s = &shells[E.cur];
+        CHECK(s->ndeg >= 5 && s->ndeg <= 8, "seed %u: %u steps", seed, s->ndeg);
+        for (i = 1; i < s->ndeg; i++) CHECK(s->deg[i] > s->deg[i - 1] && s->deg[i] < 1.0f, "seed %u: tuning out of order", seed);
+        for (i = 0; i < NORG; i++) { if (s->w[i] > s->w[best]) best = i; CHECK(s->on[i] >= 0.0f && s->on[i] < 95.0f, "seed %u: organ %u wakes at %g", seed, i, (double)s->on[i]); }
+        for (i = 0; i < 3; i++) for (k = 0; k < i; k++) CHECK(s->ring[i] != s->ring[k], "seed %u: two rings alike", seed);
+        leads[best]++; fam[s->family]++; same += !strcmp(last, s->name); strcpy(last, s->name);
+        for (i = 0; i < 20 * 172; i++) {
+            snail_render(lr, 256, 1.0e6f);
+            for (k = 0; k < 512; k++) {
+                double v = lr[k] / 1.0e6;
+                CHECK(v == v && fabs(v) < 0.96, "seed %u: a sample of %g", seed, v);
+                if (fabs(v) > top) top = fabs(v);
+                if (i > 10 * 172) { e += v * v; n++; }
+            }
+            if (fails > 20) return 1;
+        }
+        e = 10 * log10(e / n);
+        CHECK(e > -23 && e < -12, "seed %u: %.1f dB", seed, e);
+        if (e < lo) lo = e;
+        if (e > hi) hi = e;
+    }
+    printf("300 shells: %.1f to %.1f dB, peak %.2f; leads", lo, hi, top);
+    for (i = 0; i < NORG; i++) { printf(" %u", leads[i]); CHECK(leads[i] > 5, "organ %u hardly ever leads", i); }
+    printf("; families");
+    for (i = 0; i < 6; i++) printf(" %u", fam[i]);
+    printf("\n");
+    /* the twin: each tone in its own ear and not a trace in the other, a beat apart */
+    {
+        static float L[16384], R[16384];
+        float l[N], r[N];
+        double f0, f1, ll, lr_, rr, rl;
+        snail_init(5); snail_play(1);
+        for (i = 0; i < 172 * 60; i++) snail_render(lr, 256, 1.0f);
+        E.beat_inc = (uint32_t)(5.0f * TURN);
+        E.org[O_SWARM] = 1.0f;
+        for (i = 0; i < 8; i++) { for (k = 0; k < N; k++) l[k] = r[k] = 0; twin(l, r); }
+        for (i = 0; i < 16384 / N; i++) { for (k = 0; k < N; k++) l[k] = r[k] = 0; twin(l, r); memcpy(L + i * N, l, sizeof l); memcpy(R + i * N, r, sizeof r); }
+        f0 = (double)S()->root * 4.0; f1 = f0 + 5.0;
+        ll = tone(L, 16384, f0); lr_ = tone(L, 16384, f1); rl = tone(R, 16384, f0); rr = tone(R, 16384, f1);
+        printf("twin at %.1f Hz: left %.4f (the other's %.6f), right %.4f (the other's %.6f)\n", f0, ll, lr_, rr, rl);
+        CHECK(ll > 0.02 && rr > 0.02 && lr_ < ll * 0.002 && rl < rr * 0.002, "the twin tones leak across");
+    }
+    /* REC, PLAY, REC again at awkward moments: no sample jumps more than the music itself does */
+    {
+        double worst = 0, was = 0, big = 0;
+        snail_init(9); snail_play(1);
+        for (i = 0; i < 172 * 80; i++) {
+            if (i == 172 * 12) snail_new(77);
+            if (i == 172 * 25) snail_play(0);
+            if (i == 172 * 26) snail_play(1);
+            if (i == 172 * 40) snail_play(0);
+            if (i == 172 * 41) snail_new(78);
+            if (i == 172 * 41 + 9) snail_play(1);
+            if (i == 172 * 55) { snail_new(79); snail_play(0); }
+            if (i == 172 * 63) snail_play(1);
+            snail_render(lr, 256, 1.0e6f);
+            for (k = 0; k < 256; k++) { double v = lr[2 * k] / 1.0e6, d = fabs(v - was); was = v; if (d > worst) worst = d; if (fabs(v) > big) big = fabs(v); }
+        }
+        printf("REC and PLAY: the biggest step between samples %.3f\n", worst);
+        CHECK(worst < 0.14, "a click");
+    }
+    /* two hours of one shell */
+    {
+        double q = 0, m = 1e9;
+        snail_init(3); snail_play(1);
+        for (k = 0; k < 24; k++) {
+            double e = 0;
+            for (i = 0; i < 172 * 300; i++) { snail_render(lr, 256, 1.0e6f); e += (double)lr[7] * lr[7] / 1.0e12 + (double)lr[256] * lr[256] / 1.0e12; }
+            e = 10 * log10(e / (2.0 * i));
+            if (e < m) m = e;
+            if (e > q || !k) q = e;
+        }
+        printf("two hours: %.1f to %.1f dB, depth %.2f, beat %.2f Hz, breath %.2f a minute\n", m, q, (double)E.depth, (double)E.beat, (double)E.breath);
+        CHECK(m > -22 && q < -12, "the level wandered");
+        CHECK(E.beat > 3.9f && E.beat < 6.2f && E.breath > 5.0f && E.breath < 7.0f, "the depth wandered");
+    }
+    printf(fails ? "FAILED\n" : "ok\n");
+    return fails != 0;
+}

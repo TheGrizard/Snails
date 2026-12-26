@@ -1,0 +1,45 @@
+# User guide
+
+Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. You grow a shell and listen.
+
+![A shell](img/screen.png)
+
+## The controls
+
+- **REC** grows a new shell. The one playing dissolves over a couple of seconds, the new one rises out of the quiet and its
+  name shows for a moment. No two are the same, and a shell you leave behind is gone.
+- **PLAY** stops the sound with a slow breath out, and starts it again from where it was.
+- **MASTER** is the volume.
+
+No other button, key or knob does anything. The keys' lights spread and draw back with the breath.
+
+## Listening
+
+Use headphones, get comfortable, keep it quiet. Each shell begins near an ordinary resting breath and slows to about six a
+minute over five minutes or so, while its pulse sinks from eight a second to four or five. After that it drifts, for as long as you like.
+One voice at a time wakes in the first minute and a half, so a shell you aren't sure of may be worth a minute more.
+
+## The screen
+
+A snail's shell, coiled as your inner ear is, low notes at the centre and higher ones further out. It glows where the sound is.
+It opens as the breath comes in. When you stop it, the snail draws in and sleeps.
+
+![Twelve shells](img/shells.png)
+
+## Switching off
+
+Press PLAY and wait until the shell has drawn in, about five seconds. The FM-1 then remembers it, and wakes with it next time.
+
+## Recording
+
+Connected by USB, the FM-1 is a stereo audio input to a computer. Record it as you would any interface.
+
+## Take care
+
+Never while driving, in the bath, or doing anything that needs you awake. Snails is an instrument, not a medical device. If you have
+epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop.
+
+## Installing
+
+Open the [installer](../install/) in Chrome or Edge on a computer, connect the FM-1 by USB and follow the page. It can also put
+M-VAVE's own firmware back. You install it at your own risk.

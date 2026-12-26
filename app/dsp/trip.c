@@ -1,0 +1,179 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Snails: a seed grows into a shell. Runs in the main loop, never in the audio. */
+#include "snail.h"
+#include "fastmath.h"
+
+typedef struct { uint32_t s; } dice_t;
+static uint32_t roll(dice_t *d)
+{
+    uint32_t x = d->s;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    d->s = x;
+    return x * 2654435761u;
+}
+static uint32_t pick(dice_t *d, uint32_t n) { return (roll(d) >> 8) % n; }
+static float unit(dice_t *d) { return (float)(roll(d) >> 8) * (1.0f / 16777216.0f); }
+static float span(dice_t *d, float a, float b) { return a + (b - a) * unit(d); }
+
+/* The tunings. Whole-number ratios fuse with the drone: their beats are slow or none, so the ear stops sorting notes
+ * and hears one thing. Each family is a different light; a shell keeps five to seven of its steps. */
+static const float FAMILY[6][8] = {
+    {1.0f, 9.0f / 8.0f, 5.0f / 4.0f, 11.0f / 8.0f, 3.0f / 2.0f, 13.0f / 8.0f, 7.0f / 4.0f, 15.0f / 8.0f},   /* harmonics 8-15 */
+    {1.0f, 9.0f / 8.0f, 7.0f / 6.0f, 4.0f / 3.0f, 3.0f / 2.0f, 14.0f / 9.0f, 7.0f / 4.0f, 0.0f},            /* sevens: dark, wide */
+    {1.0f, 8.0f / 7.0f, 6.0f / 5.0f, 4.0f / 3.0f, 3.0f / 2.0f, 8.0f / 5.0f, 16.0f / 9.0f, 0.0f},            /* the ladder upside down */
+    {1.0f, 9.0f / 8.0f, 4.0f / 3.0f, 3.0f / 2.0f, 27.0f / 16.0f, 16.0f / 9.0f, 0.0f, 0.0f},                 /* fifths: open */
+    {1.0f, 12.0f / 11.0f, 11.0f / 9.0f, 4.0f / 3.0f, 3.0f / 2.0f, 18.0f / 11.0f, 11.0f / 6.0f, 0.0f},       /* elevens: between major and minor */
+    {1.0f, 10.0f / 9.0f, 5.0f / 4.0f, 4.0f / 3.0f, 3.0f / 2.0f, 5.0f / 3.0f, 15.0f / 8.0f, 0.0f},           /* fives: warm */
+};
+
+static const char *const SY_A[20] = {"OLU", "MERI", "VAHN", "NAUTI", "ILA", "SOMA", "UMBRI", "HELI", "THUL", "ORRA",
+                                     "LIMA", "COCH", "MURE", "AEO", "NACRE", "WHOR", "SILT", "TIDA", "ECHI", "LULLA"};
+static const char *const SY_B[20] = {"NE", "RIS", "UM", "LUS", "THEA", "MIR", "ONA", "VEL", "DRIN", "SHA",
+                                     "LEA", "X", "RA", "NOX", "LIS", "MU", "TOR", "WEN", "IA", "ZEN"};
+
+static void add_word(char *d, uint32_t max, const char *s)
+{
+    uint32_t n = 0;
+    while (d[n])
+        n++;
+    while (*s && n + 1u < max)
+        d[n++] = *s++;
+    d[n] = 0;
+}
+
+/* a wave of its own: the shell's harmonics, their weights drawn round a slope, all in different phases (no edges) */
+static void grow_wave(float *t, dice_t *d, uint32_t top, float slope)
+{
+    uint32_t h, i;
+    float sum = 0.0f, g;
+    for (i = 0; i <= SN_TAB; i++)
+        t[i] = 0.0f;
+    for (h = 1; h <= top; h++) {
+        float a = fm_powf((float)h, -slope) * (h == 1u ? 1.0f : span(d, 0.25f, 1.25f));
+        uint32_t p = pick(d, SN_TAB);
+        if ((h == 11u || h == 13u) || (h == 7u && slope > 1.5f))
+            a *= 0.4f;                    /* the ladder's sourest rungs, further back */
+        sum += a * a;
+        for (i = 0; i < SN_TAB; i++)
+            t[i] += a * sn_sin[(h * i + p) % SN_TAB];
+    }
+    g = 1.0f / fm_sqrtf(sum);             /* every wave as strong as a sine */
+    for (i = 0; i < SN_TAB; i++)
+        t[i] *= g;
+    t[SN_TAB] = t[0];
+}
+
+void shell_grow(shell_t *s, uint32_t seed)
+{
+    static const uint32_t RINGS[9] = {13, 17, 19, 23, 29, 31, 37, 41, 43};   /* primes: they meet only after hours */
+    static const uint32_t FOOT[6] = {5, 7, 8, 9, 11, 13};
+    dice_t d;
+    uint32_t i, j, lead, second;
+    d.s = seed * 747796405u + 2891336453u;
+    if (!d.s)
+        d.s = 1u;
+    for (i = 0; i < 6u; i++)
+        roll(&d);
+    s->seed = seed;
+    s->name[0] = 0;
+    add_word(s->name, sizeof s->name, SY_A[pick(&d, 20)]);
+    add_word(s->name, sizeof s->name, SY_B[pick(&d, 20)]);
+
+    s->root = 44.0f * fm_exp2f(unit(&d) * 0.54f);      /* not on any piano's grid */
+    s->family = pick(&d, 6);
+    do {
+        s->ndeg = 0;
+        for (i = 0; i < 8u; i++) {
+            float r = FAMILY[s->family][i];
+            /* the fifth always; a few of the others left out (five steps at least), so two shells of one family differ */
+            int keep = i == 0u || (r > 1.49f && r < 1.51f) || unit(&d) < 0.78f;
+            if (r > 0.0f && keep)
+                s->deg[s->ndeg++] = fm_log2f(r);
+        }
+    } while (s->ndeg < 5u);
+    for (i = s->ndeg; i < 8u; i++)
+        s->deg[i] = 0.0f;
+
+    s->beat_to = span(&d, 4.0f, 5.3f);                 /* theta: where the drums of trance sit (4-4.5) and a little over */
+    s->breath_to = span(&d, 5.3f, 6.3f);               /* round 0.1 Hz, the heart's own resonance */
+
+    /* who leads: one organ in front, another beside it, the rest behind */
+    for (i = 0; i < NORG; i++)
+        s->w[i] = span(&d, 0.25f, 0.6f);
+    lead = pick(&d, NORG);
+    do
+        second = pick(&d, NORG);
+    while (second == lead);
+    s->w[lead] = 1.0f;
+    s->w[second] = span(&d, 0.75f, 0.95f);
+    s->w[O_SWARM] = fm_maxf(s->w[O_SWARM], 0.6f);      /* the drone is the ground: always there */
+    s->w[O_AIR] = fm_maxf(s->w[O_AIR], 0.35f);         /* and something always breathes */
+    if (lead != O_STEP && second != O_STEP && unit(&d) < 0.3f)
+        s->w[O_STEP] = 0.0f;                           /* some shells have no foot */
+    if (lead != O_DROPS && second != O_DROPS && unit(&d) < 0.2f)
+        s->w[O_DROPS] = 0.0f;
+    if (lead == O_WELL)
+        s->w[O_WELL] = 0.85f;                          /* (falling for ever is a strong drug: never the whole cup) */
+    {   /* the order they wake in: the leader at once, the others a breath or so apart */
+        float t = 7.0f;
+        for (i = 0; i < NORG; i++)
+            s->on[i] = -1.0f;
+        s->on[O_SWARM] = 0.0f;
+        if (lead != O_SWARM)
+            s->on[lead] = 2.5f;
+        for (j = 0; j < NORG; j++) {
+            i = (pick(&d, NORG) + j) % NORG;
+            while (s->on[i] >= 0.0f) {
+                uint32_t k, left = 0;
+                for (k = 0; k < NORG; k++)
+                    left += s->on[k] < 0.0f;
+                if (!left)
+                    break;
+                i = (i + 1u) % NORG;
+            }
+            if (s->on[i] < 0.0f) {
+                s->on[i] = t;
+                t += span(&d, 6.0f, 13.0f);
+            }
+        }
+    }
+    s->well_rate = 1.0f / span(&d, 75.0f, 150.0f);     /* an octave in one to two and a half minutes */
+    s->well_rest = span(&d, 0.7f, 0.97f);
+    for (i = 0; i < 3u; i++) {
+        int again;
+        do {
+            s->ring[i] = RINGS[pick(&d, 9)];
+            again = 0;
+            for (j = 0; j < i; j++)
+                again |= s->ring[j] == s->ring[i];
+        } while (again);
+        s->ring_deg[i] = pick(&d, s->ndeg) + (i == 2u ? s->ndeg : 0u);
+    }
+    s->foot[0] = FOOT[pick(&d, 6)];
+    do
+        s->foot[1] = FOOT[pick(&d, 6)];
+    while (s->foot[1] == s->foot[0]);
+    s->space = span(&d, 7.0f, 15.0f);
+    s->damp = span(&d, 0.25f, 0.6f);
+    s->bright = span(&d, 0.25f, 0.95f);
+    s->spread = span(&d, 0.12f, 0.5f);
+    s->tilt = span(&d, -0.8f, 1.2f);
+    s->twin = span(&d, 0.6f, 1.0f);
+    s->gold = unit(&d) < 0.45f;
+
+    grow_wave(s->tab[0], &d, 5, span(&d, 2.0f, 3.0f));     /* low places: closed, open */
+    grow_wave(s->tab[1], &d, 14, span(&d, 0.9f, 1.5f));
+    grow_wave(s->tab[2], &d, 2, 2.6f);                     /* high places */
+    grow_wave(s->tab[3], &d, 5, span(&d, 1.3f, 2.0f));
+
+    s->hue = roll(&d) >> 24;
+    s->hue_span = 40u + pick(&d, 150);
+    s->sat = 120u + pick(&d, 110);
+    s->ridge[0] = 3u + pick(&d, 9);
+    s->ridge[1] = 2u + pick(&d, 6);
+    s->slant[0] = (int32_t)pick(&d, 5) - 2;
+    s->slant[1] = (int32_t)pick(&d, 7) - 3;
+    if (s->slant[1] == s->slant[0])
+        s->slant[1] = -s->slant[0] + 1;
+    s->turn = roll(&d) >> 31 ? 1 : -1;
+}

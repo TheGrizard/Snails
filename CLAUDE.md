@@ -1,0 +1,27 @@
+# Snails
+
+A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE FM-1, on
+[fm1-base](https://github.com/charlesvestal/fm1-base) (submodule in `base/`, pinned to the commit Expectation Reality v2.0 ships on).
+
+## Direction from the owner (December 2026)
+
+- From scratch: no copying other music or instruments; built from research; the machine's own ideas. Goal: deep drone,
+  hypnosis, meditation, trance.
+- No controls yet but REC (a new track) and PLAY (stop and play). Everything else stays dead until he asks.
+- Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
+
+## Rules
+
+- Nothing sudden: no hard onsets, no clicks, no flashing. The beat is never shown on the screen (photosensitivity: keep every
+  block of the picture under 3 flashes a second, docs/SCIENCE.md).
+- Honest claims only: docs/SCIENCE.md says what the evidence is worth. No medical claims anywhere.
+- `sh tests/run_tests.sh` before every push. The device build only runs on GitHub, when the owner publishes a release: no local
+  device compiler. Freestanding C: no size_t, memmove, stdio or libm; floats only.
+- To release: give the owner https://github.com/TheGrizard/Snails/releases/new?tag=vX.Y, pre-release unticked, then check both workflows.
+- Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
+- When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
+- Not yet measured on an FM-1: CPU (docs/MACHINE.md, Numbers), frame rate, how the low end sits on its speaker.
+
+## Map
+
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s]` for one shell or one organ alone.
