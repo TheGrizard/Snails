@@ -24,7 +24,10 @@ wait 2000
 turn K1 1
 expect picture 4
 turn K1 1
-expect picture 4
+expect picture 5
+turn K1 1
+expect picture 5
+turn K1 -1
 turn K1 -1
 turn K1 -1
 turn K1 -1
@@ -155,8 +158,17 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 14000
+expect sound 3
+expect vol 100
+shot babel.png
+tap GLO
 wait 100
-expect sound 2
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 3
 turn K4 -40
 expect drift 0
 wait 300

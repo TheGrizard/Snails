@@ -36,10 +36,11 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
-static const char *const PICTURE[5] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR"};
-static const int8_t WORLD[5] = {-1, W_LIDS, W_TRAILS, W_SAND, W_FUR};
+#define NPICTURE 6
+static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR", "SCRIPT"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_FUR, W_SCRIPT};
 #define WORD_H 26u
 static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the words, to fade them over it */
 
@@ -221,7 +222,8 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 static void chosen(void)                 /* GLO's and FX's settings, to the picture and the sound */
 {
     uint32_t i;
-    look_pick(WORLD[set.picture]);
+    /* (left to REC, BABEL is written down: the two were made for each other) */
+    look_pick(!set.picture && set.sound == SOUND_BABEL ? W_SCRIPT : WORLD[set.picture]);
     snail_sound(set.sound);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
@@ -244,7 +246,7 @@ void app_init(void)
         set.usb_lvl = 80u;
         set.version = 2u;
     }
-    if (set.version < 3u || set.picture > 4u || set.sound >= NSOUND) {   /* new, or from before GLO and FX: the rest kept */
+    if (set.version < 3u || set.picture >= NPICTURE || set.sound >= NSOUND) {   /* new, or from before GLO and FX: the rest kept */
         set.picture = 0u;
         set.sound = SOUND_DRONE;
         for (i = 0; i < NFX; i++)
@@ -352,7 +354,7 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
 {
     const char *say = 0;
     int32_t p = (int32_t)set.picture + k1;
-    p = p < 0 ? 0 : p > 4 ? 4 : p;
+    p = p < 0 ? 0 : p > NPICTURE - 1 ? NPICTURE - 1 : p;
     if (k1 && p != (int32_t)set.picture) {
         set.picture = (uint8_t)p;
         chosen();
@@ -362,6 +364,7 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
     p = (int32_t)set.sound + k3;
     if (k3 && p >= 0 && p < (int32_t)NSOUND) {
         set.sound = (uint8_t)p;
+        chosen();
         ui.saved = 0;
         if (!ui.want)
             ui.want_seed = snail_seed();
@@ -627,7 +630,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         }
     } else if (ui.shown == PG_GLO) {
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : set.sound == SOUND_BABEL ? "A TONGUE NOBODY SPEAKS" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);

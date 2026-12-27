@@ -175,19 +175,60 @@ int main(void)
         CHECK(corr > 0.05 && corr < 0.85, "Eden's width");
         CHECK(rise > 1.1, "it never comes round");
     }
-    /* SPEED and DRIFT at their ends, the three sounds, turned while playing: level, no clicks, notes let go of */
-    for (seed = 0; seed < 12; seed++) {
+    /* BABEL: right round and into the next, in 24 tongues: level, no clicks, a real silence once in it, and it says things */
+    {
+        double blo = 1e9, bhi = -99, btop = 0, step = 0, was = 0, hushed = 0;
+        unsigned said_ = 0, notes_ = 0, acts = 0;
+        snail_sound(SOUND_BABEL);
+        for (seed = 1; seed <= 24; seed++) {
+            double e = 0, q = 0;
+            said_t w;
+            note_t n;
+            unsigned seen = 0;
+            was = 0;
+            snail_init(seed * 2654435761u);
+            snail_play(1);
+            for (i = 0; i < 280 * 172; i++) {
+                double b = 0;
+                snail_render(lr, 256, 1.0e6f);
+                seen |= 1u << B.act;
+                while (snail_said(&w)) { said_++; CHECK(w.v < 8 && (w.c == 255 || w.c < 20) && (w.k == 255 || w.k < 20), "Babel wrote %u %u %u", w.c, w.v, w.k); }
+                while (snail_note(&n)) notes_ += n.ch != 255 && n.vel;
+                for (k = 0; k < 512; k++) {
+                    double v = lr[k] / 1.0e6;
+                    CHECK(v == v && fabs(v) < 0.96, "Babel %u: a sample of %g", seed, v);
+                    if (fabs(v) > btop) btop = fabs(v);
+                    if (!(k & 1)) { if (fabs(v - was) > step) step = fabs(v - was); was = v; }
+                    b += v * v / 512;
+                }
+                if (i > 8 * 172) { e += b / (272 * 172); q += b < 2e-6; }
+                if (fails > 20) return 1;
+            }
+            e = 10 * log10(e);
+            CHECK(e > -27 && e < -13, "Babel %u: %.1f dB", seed, e);
+            CHECK(seen == 31u, "Babel %u: acts %u", seed, seen);
+            CHECK(q / 172 > 0.5 && q / 172 < 16, "Babel %u: %.1f s of silence", seed, q / 172);
+            acts += seen == 31u;
+            hushed += q / 172 / 24;
+            if (e < blo) blo = e;
+            if (e > bhi) bhi = e;
+        }
+        printf("Babel, 24 tongues: %.1f to %.1f dB, peak %.2f, the biggest step %.3f; %.1f s of silence in 280; %u syllables written, %u notes\n", blo, bhi, btop, step, hushed, said_ / 24, notes_ / 24);
+        CHECK(step < 0.2, "a click");
+    }
+    /* SPEED and DRIFT at their ends, the four sounds, turned while playing: level, no clicks, notes let go of */
+    for (seed = 0; seed < 16; seed++) {
         static const uint32_t SP[4] = {0, 100, 50, 100}, DR[4] = {0, 0, 100, 100};
         double e = 0, worst = 0, was = 0, quiet = 0;
         unsigned on = 0;
         note_t n;
         snail_speed(50); snail_drift(0);
-        snail_sound((int)(seed % 3));
+        snail_sound((int)(seed % 4));
         snail_init(seed * 77 + 5);
         snail_play(1);
         for (i = 0; i < 172 * 150; i++) {
             double b = 0;
-            if (i == 172 * 10) { snail_speed(SP[seed / 3]); snail_drift(DR[seed / 3]); }
+            if (i == 172 * 10) { snail_speed(SP[seed / 4]); snail_drift(DR[seed / 4]); }
             if (i > 172 * 120 && i % 86 == 0) { snail_speed(i / 86 & 1 ? 0 : 100); snail_drift(i / 86 & 1 ? 100 : 0); }
             snail_render(lr, 256, 1.0e6f);
             while (snail_note(&n)) on += n.ch != 255 && n.vel;
@@ -201,8 +242,8 @@ int main(void)
             if (i > 172 * 20) { e += b / (172 * 130); quiet += b < 1e-5; }
             if (fails > 20) return 1;
         }
-        printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / 3], DR[seed / 3],
-               seed % 3 == 0 ? "drone" : seed % 3 == 1 ? "inverse" : "Eden", 10 * log10(e), quiet / 172 / 1.3, worst, on);
+        printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / 4], DR[seed / 4],
+               seed % 4 == 0 ? "drone" : seed % 4 == 1 ? "inverse" : seed % 4 == 2 ? "Eden" : "Babel", 10 * log10(e), quiet / 172 / 1.3, worst, on);
         CHECK(10 * log10(e) > -30 && 10 * log10(e) < -11, "SPEED or DRIFT: the level");
         CHECK(worst < 0.2, "a click");
         CHECK(on > 5, "no notes");
@@ -240,7 +281,7 @@ int main(void)
         for (seed = 1; seed <= 80; seed++) {
             double e = 0;
             shell_fx(seed * 2654435761u, f);
-            snail_sound((int)(seed & 1u));
+            snail_sound((int)(seed & 3u));
             for (i = 0; i < NFX; i++) snail_fx(i, f[i]);
             snail_init(seed * 2654435761u);
             snail_play(1);
@@ -264,7 +305,7 @@ int main(void)
         snail_sound(SOUND_DRONE);
     }
     /* the effects flat out, both ways, ten minutes: never running away; and turned up and down without a step */
-    for (seed = 0; seed < 2; seed++) {
+    for (seed = 0; seed < 4; seed++) {
         double e = 0, worst = 0, was = 0;
         snail_sound((int)seed);
         snail_init(8);
@@ -282,7 +323,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
         }
-        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed ? "inverse" : "drone", 10 * log10(e), worst);
+        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
         CHECK(10 * log10(e) > -28 && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < 0.2, "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);

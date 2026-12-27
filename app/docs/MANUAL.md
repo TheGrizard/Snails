@@ -26,11 +26,13 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![Lids, trails and sand](img/shells.png)
+![Script, lids, trails and sand](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
+- **Script**: an alphabet nobody has ever read, a new one with each shell. The letters are alive. They come crawling to spell what is being
+  said, stand for a while, then get up and wander off, leaving a faint mark where they stood.
 - **Fur**: a hide of fine hairs, with something moving about underneath. REC never picks this one; you can.
 
 When you stop, it dims and nearly stops too.
@@ -39,9 +41,9 @@ When you stop, it dims and nearly stops too.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND or FUR.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, FUR or SCRIPT.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: DRONE, INVERSE or EDEN. The shell you are on dissolves into its other self.
+- **K3, SOUND**: DRONE, INVERSE, EDEN or BABEL. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -51,6 +53,19 @@ eating close by. Neither ear is given the whole rhythm; you hear it only because
 **EDEN** is an orchestra heard while coming round. It starts under: dull, humming, the pitch swimming. Over about a minute it surfaces: the
 strings open, the choir goes from a hum to an "ah", the harp runs up into a chord, bells ring a long way off, and angels float past,
 singing, from one side of your head to the other. Then it slips a little way back, and comes round again.
+
+**BABEL** grows a language with each shell: its own sounds, its own words, some said all the time and some hardly ever. None of it means
+anything in any language on Earth. It goes round in about three and a half minutes:
+
+1. Two beings **talk** across you. Under them a giant says the same thing, six times slower; now and then a fly says it too, much faster.
+2. One phrase is said **again and again**, exactly the same. Said often enough, speech turns into song. Others join in.
+3. One word **goes round**, each side half a turn behind the other. Listen for a while and you may hear other words in it. They aren't there:
+   your brain is making them. Different people hear different ones, often in their own language. On SCRIPT, the letters are misread too.
+4. The word goes round **faster, until its turning is a note**. Four of them make a chord, and the chord says the word, very slowly.
+5. **Everyone** speaks at once. Bit by bit they fall into step, say one word all together, and stop. A few seconds of nothing.
+
+With PICTURE at REC PICKS, BABEL is always written down in SCRIPT. The word going round is said to work better from speakers than headphones,
+so in headphones each ear is given a little of the other side.
 
 ## FX: reverb and tape
 
@@ -104,6 +119,7 @@ Press **ARP** twice. (A third press shuts it.)
 | DRONE | the low steps | the drops | the slow line |
 | INVERSE | the left ear | the right ear | the low pair |
 | EDEN | the strings | harp and bells | the angels |
+| BABEL | the voice on the left | the voice on the right | the giant |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.
@@ -130,7 +146,8 @@ The line above them says whether your settings are being saved. If you hear crac
 ## Take care
 
 Never while driving, in the bath, or doing anything that needs you awake. Snails is an instrument, not a medical device. If you have
-epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop.
+epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop. BABEL is voices
+that seem to say things: if hearing voices has ever been a trouble to you, leave that one alone.
 
 ## Installing
 

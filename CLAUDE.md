@@ -30,6 +30,9 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   (wet trails with light and shadow, heaped sand, finer lids); GLO K2 SPEED, K4 DRIFT ("density / panning and volume fades and just making
   more weirdness"); MIDI clock and notes "on the arp menu" (ARP twice; the siblings' words). Settings version 4. DRONE and INVERSE at
   SPEED 50, DRIFT 0 stay bit for bit as they were: check with app/tools/render before and after.
+- v0.5 published; at once asked for (v0.6): "something more outlandish ... a fourth sound profile and another visualiser ... go crazy ... mind
+  blowing not just you copying tropes of meditation/psychedelia". So BABEL (babel.h: a grown language, five acts) and SCRIPT (look.c: its
+  letters are alive). Ideas from how brains hear, not from genres. No hiss in the voices (his wind rule).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules
@@ -44,8 +47,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's CPU, the frame rate since v0.5, MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's and Babel's CPU, the frame rate since v0.5, MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

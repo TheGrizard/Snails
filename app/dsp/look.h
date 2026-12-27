@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "snail.h"
 #define LOOK_W 240u
-enum { W_FUR, W_TRAILS, W_SAND, W_LIDS, NWORLD };  /* what a shell shows: its seed decides (look_world) */
+enum { W_FUR, W_TRAILS, W_SAND, W_LIDS, W_SCRIPT, NWORLD };  /* what a shell shows: its seed decides (look_world) */
 void look_init(void);
 uint32_t look_world(uint32_t seed);
 void look_pick(int world);                         /* always this one; -1: the shell's own. Set once before look_init */

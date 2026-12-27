@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Snails: the picture. Four small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
+/* Snails: the picture. Five small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
  * nobody (its maker included) knows what it will do next.
  *   FUR     a hide of fine hairs, each an oscillator leaning towards its neighbours as the drone's do; something you
  *           never see goes about underneath, and the nap closes behind it
@@ -7,6 +7,8 @@
  *           was as it passed. They follow one another's trails, as snails do. The old ones dry
  *   SAND    some thousands of grains on a plate shaken by the notes sounding now; they creep to where it is still
  *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
+ *   SCRIPT  an alphabet nobody has ever read, grown with the shell; what is said is written down in it. The letters are alive:
+ *           they come crawling to spell it, stand there for a while, then get up and go about their business
  * Flat inks on the dark, no glow. Nothing flashes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
@@ -26,10 +28,19 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 #define PG 48                                       /* the plate's grid */
 #define LG 88                                       /* the lids' */
 #define NFEAT 22                                    /* what a face is made of */
+#define NLET 54                                     /* letters alive */
+#define NJ 13                                       /* joints in one */
+enum { LOOSE, CALLED, SET };
+typedef struct { float x, y, h, gx, gy, ph, m, wet, stay, slur, k[NJ]; uint8_t c, v, tail, alt, is, row, mark, pad; } letter_t;
 static LK_POOL union {
     struct { float th[HN * HN], own[HN * HN]; int8_t jx[HN * HN], jy[HN * HN]; } fur;
     struct { uint16_t x[NGRAINS], y[NGRAINS]; uint8_t plate[(PG + 1) * (PG + 1)]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
+    struct {
+        letter_t l[NLET];
+        float kap[20][NJ], ang[20];                                  /* how each sound's letter bends, joint by joint; which way it starts */
+        uint8_t stain[LOOK_W * LOOK_W / 2u];                         /* what letters leave behind where they stood: four bits a dot */
+    } script;
 } M;
 static struct {
     uint16_t lut[256];
@@ -40,6 +51,8 @@ static struct {
     struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil, stray, half; float d[NFEAT][2], late[NFEAT], own[NFEAT][3]; int on; } face[2];
     uint32_t lrow;                                              /* the lids' next row */
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
+    float px, py, nib, due;                                     /* the script: where the next letter goes, the slant of its pen */
+    uint32_t line, dir, srow, over, strung;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;
 
@@ -55,6 +68,7 @@ static float both(void) { return 2.0f * unit() - 1.0f; }
 static float sine(float t) { t -= fm_floorf(t); return sn_sin[(uint32_t)(int32_t)(t * 511.99f) & 511u]; }   /* t in turns */
 static float cosine(float t) { return sine(t + 0.25f); }
 static float ease(float *v, float to, float k) { return *v += (to - *v) * fm_minf(k, 1.0f); }
+static float smooth_(float t) { return t * t * (3.0f - 2.0f * t); }
 static int32_t clamp_(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static uint32_t swap(uint32_t c) { return ((c >> 8) | (c << 8)) & 0xFFFFu; }
 
@@ -667,9 +681,351 @@ static void lids(const view_t *v, float dt)
 }
 
 /* ----------------------------------------------------------------- outside --- */
+/* ----------------------------------------------------------------- SCRIPT --- */
+static void script_line(uint32_t n)                 /* the pen goes to the head of a line; whoever still stands there gets up */
+{
+    uint32_t i;
+    K.line = n;
+    for (i = 0; i < NLET; i++)
+        if (M.script.l[i].is == SET && M.script.l[i].row == n)
+            M.script.l[i].stay = 0.4f * unit();
+    if (K.dir == 2u) {                              /* columns, from the right */
+        K.px = WF - 28.0f - (float)n * 37.0f;
+        K.py = 24.0f;
+    } else {
+        K.px = K.dir == 1u || (K.dir == 3u && (n & 1u)) ? WF - 24.0f : 24.0f;
+        K.py = 28.0f + (float)n * 37.0f;
+    }
+}
+static void script_born(void)
+{
+    uint32_t i, j;
+    for (i = 0; i < 20u; i++) {                     /* a letter is one stroke, bending as it goes: seven ways to bend, no two alike */
+        uint32_t way = i < 8u ? 0u : (rnd() >> 9) % 7u, at = 2u + (rnd() >> 9) % 4u;
+        float side = rnd() >> 16 & 1u ? 1.0f : -1.0f, much = 0.75f + 0.5f * unit();
+        M.script.ang[i] = 0.25f * (float)((rnd() >> 9) & 3u) + 0.09f * both();
+        for (j = 0; j < NJ; j++) {
+            float b = way == 0u ? (j > at + 2u ? 0.17f : 0.01f)                       /* a hook */
+                    : way == 1u ? (j < NJ / 2 ? 0.095f : -0.115f)                     /* two bows */
+                    : way == 2u ? (j >= at && j < at + 5u ? 0.21f : 0.0f)             /* a loop in the stem */
+                    : way == 3u ? (j == at || j == at + 4u ? (j == at ? 0.36f : -0.36f) : 0.0f)     /* corners */
+                    : way == 4u ? 0.075f                                              /* an arch */
+                    : way == 5u ? (j == at + 1u ? 0.40f : j > at + 1u ? -0.07f : 0.03f)             /* a stem and a belly */
+                    : (j & 3u) == 1u ? 0.25f : (j & 3u) == 3u ? -0.25f : 0.0f;        /* a flame */
+            M.script.kap[i][j] = b * side * much;
+        }
+    }
+    for (i = 0; i < sizeof M.script.stain; i++)
+        M.script.stain[i] = 0u;
+    for (i = 0; i < NLET; i++) {
+        letter_t *l = &M.script.l[i];
+        l->x = WF * unit();
+        l->y = WF * unit();
+        l->h = unit();
+        l->ph = unit();
+        l->m = 1.0f;
+        l->wet = l->stay = l->slur = 0.0f;
+        l->c = (uint8_t)(8u + (rnd() >> 9) % 12u);
+        l->v = (uint8_t)((rnd() >> 9) & 7u);
+        l->alt = (uint8_t)(8u + (rnd() >> 9) % 12u);
+        l->tail = l->row = l->mark = 0u;
+        l->is = LOOSE;
+        for (j = 0; j < NJ; j++)
+            l->k[j] = M.script.kap[l->c][j];
+    }
+    K.nib = 0.08f + 0.22f * unit();
+    K.dir = (rnd() >> 9) & 3u;                      /* left to right, right to left, down in columns, or there and back as an ox ploughs */
+    K.due = 0.0f;
+    K.srow = K.over = K.strung = 0;
+    script_line((rnd() >> 9) % 4u);
+    {
+        said_t q;
+        while (snail_said(&q))                       /* (what was said while nobody was writing is gone) */
+            ;
+    }
+}
+static void script_write(const said_t *q)
+{
+    uint32_t i, best = 0;
+    float lo = 1.0e9f;
+    letter_t *l;
+    if (q->again) {                                  /* the same thing again: nothing new is written, but what is there is misread a little more each time */
+        uint32_t found = 0;
+        for (i = 0; i < NLET; i++) {
+            l = &M.script.l[i];
+            if (l->is != LOOSE && l->c == (q->c < 20u ? q->c : q->v) && l->v == q->v && l->mark) {
+                l->slur += 0.085f;
+                l->wet = fm_minf(l->wet + 0.12f, 0.8f);
+                l->stay = fm_maxf(l->stay, 9.0f);
+                if (l->slur >= 1.0f) {
+                    l->slur = 0.0f;
+                    l->alt = (uint8_t)(8u + (rnd() >> 9) % 12u);
+                }
+                found = 1;
+            }
+        }
+        if (found) {
+            K.over = 1u;
+            return;
+        }
+    }
+    for (i = 0; i < NLET; i++) {                     /* who comes? the nearest, but one that was this letter before will come from further */
+        float dx, dy, c;
+        l = &M.script.l[i];
+        if (l->is == CALLED || l->row >= 90u)
+            continue;
+        dx = l->x - K.px;
+        dy = l->y - K.py;
+        c = fm_sqrtf(dx * dx + dy * dy) - (l->c == q->c ? 70.0f : 0.0f) + (l->is == SET ? 400.0f + 12.0f * l->stay : 0.0f);
+        if (c < lo) {
+            lo = c;
+            best = i;
+        }
+    }
+    if (lo > 1.0e8f)
+        return;
+    l = &M.script.l[best];
+    l->is = CALLED;
+    l->c = q->c < 20u ? q->c : q->v;                 /* (a bare vowel has a letter of its own) */
+    l->v = q->v;
+    l->tail = q->k < 20u;
+    l->alt = (uint8_t)(8u + (rnd() >> 9) % 12u);
+    l->slur = 0.0f;
+    if (!q->again && K.over)                         /* something new is being said: what was repeated is let be */
+        for (i = 0; i < NLET; i++)
+            M.script.l[i].mark = 0u;
+    K.over = 0u;
+    l->mark = 1u;
+    l->gx = K.px;
+    l->gy = K.py;
+    if (K.dir == 2u)
+        l->gx += 4.0f * sine(K.py * 0.0035f + (float)K.line * 0.17f);
+    else
+        l->gy += 4.0f * sine(K.px * 0.0035f + (float)K.line * 0.17f);
+    l->row = (uint8_t)K.line;
+    l->stay = 15.0f + 9.0f * unit();
+    l->wet = 1.0f;
+    {   /* the pen moves on */
+        float on = 24.0f + (q->end ? 11.0f : 0.0f);
+        if (K.dir == 2u)
+            K.py += on + 3.0f;
+        else
+            K.px += K.dir == 1u || (K.dir == 3u && (K.line & 1u)) ? -on : on;
+        if (K.px < 18.0f || K.px > WF - 18.0f || K.py > WF - 18.0f)
+            script_line(K.line >= 5u ? 0u : K.line + 1u);
+    }
+}
+static void blot(float cx, float cy, float r, float tone, uint32_t second)
+{
+    int32_t x0 = (int32_t)(cx - r - 0.5f), y0 = (int32_t)(cy - r - 0.5f), x1 = (int32_t)(cx + r + 1.5f), y1 = (int32_t)(cy + r + 1.5f), x, y;
+    if (cx < -4.0f || cy < -4.0f || cx > WF + 4.0f || cy > WF + 4.0f)
+        return;
+    {   /* (how far in from the edge, near enough, without a root) */
+        float R = r + 0.5f, k = 0.5f / R * tone;
+        x0 = x0 < 0 ? 0 : x0;
+        y0 = y0 < 0 ? 0 : y0;
+        x1 = x1 > W - 1 ? W - 1 : x1;
+        y1 = y1 > W - 1 ? W - 1 : y1;
+        for (y = y0; y <= y1; y++) {
+            float dy = (float)y + 0.5f - cy, rest = R * R - dy * dy;
+            uint8_t *p = fb + y * W;
+            if (rest <= 0.0f)
+                continue;
+            for (x = x0; x <= x1; x++) {
+                float dx = (float)x + 0.5f - cx, e = (rest - dx * dx) * k;
+                if (e > 0.0f) {
+                    uint32_t t = (uint32_t)(int32_t)fm_minf(e, tone);
+                    if (t > (p[x] & 127u))
+                        p[x] = (uint8_t)(t | second);
+                }
+            }
+        }
+    }
+}
+/* the four strings the letters make when a word has become a chord: how high, and how steep */
+static float string_y(uint32_t n, float x, float *slope)
+{
+    float k = 0.0016f * (float)(n + 2u), t = x * k + K.t * 0.045f * (float)(n + 1u) * (n & 1u ? -1.0f : 1.0f), a = 15.0f - 2.2f * (float)n;
+    *slope = a * k * cosine(t);                      /* (in turns, near enough, for a slope so small) */
+    return 46.0f + 49.0f * (float)n + a * sine(t);
+}
+static float turn_to(float from, float to)           /* the shorter way round, in turns */
+{
+    float d = to - from;
+    return d - fm_floorf(d + 0.5f);
+}
+static void letter(letter_t *l, const view_t *v, int leave)          /* drawn; or, leaving, pressed into the page */
+{
+    float x[NJ + 1], y[NJ + 1], th[NJ + 1], a, cx = 0.0f, cy = 0.0f, m = l->m, step = (2.55f + 0.65f * m) * (1.0f + 0.22f * v->melt * (1.0f - m)), flat = 0.80f * v->melt * (1.0f - m);
+    float slope = 0.0f, ox, oy, tone = (44.0f + 6.0f * (1.0f - m) + 26.0f * (1.0f - m) * (1.0f - m)) + 26.0f * l->wet * (1.0f - m) * (1.0f - m);
+    uint32_t second = m > 0.5f ? 128u : 0u;
+    int32_t j, q;
+    if (l->row >= 90u)
+        (void)string_y(l->row - 90u, l->x, &slope);
+    a = M.script.ang[l->c] * (1.0f - flat) + slope * flat;
+    a = l->h + 0.5f + turn_to(l->h + 0.5f, a) * (1.0f - m);        /* (a crawler is drawn from its head back) */
+    x[0] = y[0] = 0.0f;
+    for (j = 0; j < NJ; j++) {
+        float crawl = 0.092f * sine(l->ph - (float)j * 0.115f), bend = l->k[j] * (1.0f - 0.82f * m) * (1.0f - flat) + crawl * m
+                    ;
+        if (l->tail && j > NJ - 4)
+            bend += 0.16f * (1.0f - m) * (1.0f - flat);
+        a += bend;
+        th[j] = a;
+        x[j + 1] = x[j] + cosine(a) * step;
+        y[j + 1] = y[j] + sine(a) * step;
+        cx += x[j + 1];
+        cy += y[j + 1];
+    }
+    th[NJ] = a;
+    ox = l->x - cx * (1.0f / (float)NJ) * (1.0f - m);
+    oy = l->y - cy * (1.0f / (float)NJ) * (1.0f - m);
+    if (leave) {
+        for (j = 0; j <= NJ; j++) {
+            int32_t ix = (int32_t)(ox + x[j]), iy = (int32_t)(oy + y[j]);
+            for (q = 0; q < 9; q++) {
+                int32_t px = ix + q % 3 - 1, py = iy + q / 3 - 1;
+                if (px >= 0 && py >= 0 && px < W && py < W) {
+                    uint8_t *s = &M.script.stain[(py * W + px) >> 1];
+                    *s = (uint8_t)(px & 1 ? (*s & 15u) | 0x90u : (*s & 0xF0u) | 0x09u);
+                }
+            }
+        }
+        return;
+    }
+    for (j = 0; j < NJ; j++) {
+        float nib = 0.80f + 1.75f * fm_fabsf(sine(th[j] - K.nib)), body = (j == 1 ? 3.0f : 2.6f) - 0.16f * (float)j, r = nib + (body - nib) * m;
+        blot(ox + x[j], oy + y[j], r, tone, second);
+        blot(ox + 0.5f * (x[j] + x[j + 1]), oy + 0.5f * (y[j] + y[j + 1]), r, tone, second);
+    }
+    /* its vowel rides on it: over it, under it, beside it; on a crawler it runs along behind */
+    if (l->c > 7u) {
+        static const int8_t AT[8][4] = {{0, -16, 0, 0}, {-4, -16, 4, -16}, {0, 16, 0, 0}, {-4, 16, 4, 16}, {-4, -15, 3, -18}, {13, -10, 0, 0}, {-13, 10, 0, 0}, {0, -16, 0, 16}};
+        float f = 1.0f - m, bx = ox + x[NJ] + cosine(a) * 4.0f, by = oy + y[NJ] + sine(a) * 4.0f;
+        for (q = 0; q < 2; q++) {
+            float qx = (float)AT[l->v & 7u][q * 2], qy = (float)AT[l->v & 7u][q * 2 + 1];
+            if (q && qx == 0.0f && qy == 0.0f)
+                break;
+            blot(bx + (l->x + qx - bx) * f + (float)q * m * 3.0f, by + (l->y + qy - by) * f, 1.75f - 0.5f * m, tone * (1.0f - flat), second);
+        }
+    }
+}
+static void script(const view_t *v, float dt)
+{
+    said_t q;
+    uint32_t i, j;
+    /* the page, with what is left on it of everything that was ever written there */
+    for (i = 0; i < LOOK_W * LOOK_W / 2u; i++) {
+        uint32_t s = M.script.stain[i];
+        fb[2u * i] = (uint8_t)((s & 15u) * 2u);
+        fb[2u * i + 1u] = (uint8_t)((s >> 4) * 2u);
+    }
+    for (j = 0; j < 2u; j++) {                       /* it wears away: minutes */
+        uint8_t *p = M.script.stain + K.srow * (LOOK_W / 2u);
+        for (i = 0; i < LOOK_W / 2u; i++) {
+            uint32_t s = p[i], r = s ? rnd() : 1u;
+            if ((s & 15u) && !(r & 0x30u)) s -= 1u;
+            if ((s >> 4) && !(r & 0xC00u)) s -= 16u;
+            p[i] = (uint8_t)s;
+        }
+        K.srow = K.srow + 1u >= LOOK_W ? 0u : K.srow + 1u;
+    }
+    if (v->melt > 0.30f && !K.strung) {              /* a word has become a chord: everybody, end to end, into its strings */
+        K.strung = 1u;
+        for (i = 0; i < NLET; i++) {
+            letter_t *l = &M.script.l[i];
+            l->is = CALLED;
+            l->row = (uint8_t)(90u + (i & 3u));
+            l->gx = 9.0f + (float)(i >> 2) * (WF - 18.0f) / (float)((NLET - 1u) >> 2);
+            l->stay = 1000.0f;
+            l->mark = 0u;
+        }
+    } else if (v->melt < 0.22f && K.strung) {
+        K.strung = 0u;
+        for (i = 0; i < NLET; i++)
+            if (M.script.l[i].row >= 90u)
+                M.script.l[i].stay = 5.0f * unit();
+    }
+    for (i = 0; i < NLET; i++)
+        if (M.script.l[i].row >= 90u && M.script.l[i].is != LOOSE) {
+            float slope;
+            M.script.l[i].gy = string_y(M.script.l[i].row - 90u, M.script.l[i].gx, &slope);
+        }
+    K.due -= dt;
+    if (K.due <= 0.0f && snail_said(&q)) {
+        script_write(&q);
+        K.due = q.again ? 0.0f : 0.10f;
+        if (v->sound != SOUND_BABEL) {               /* notes come thicker than words: some of them written down, the rest let go */
+            K.due = 0.42f + 0.5f * unit();
+            while (snail_said(&q))
+                ;
+        }
+    }
+    for (i = 0; i < NLET; i++) {
+        letter_t *l = &M.script.l[i];
+        const float *a = M.script.kap[l->c], *b = M.script.kap[l->alt];
+        float to = l->is == SET ? 0.0f : 1.0f, slur = smooth_(l->slur);
+        for (j = 0; j < NJ; j++)
+            l->k[j] += (a[j] + (b[j] - a[j]) * slur - l->k[j]) * fm_minf(dt * 3.0f, 1.0f);
+        l->wet += (0.0f - l->wet) * fm_minf(dt * 0.35f, 1.0f);
+        if (l->is == CALLED) {                       /* it hurries over */
+            float dx = l->gx - l->x, dy = l->gy - l->y, d = fm_sqrtf(dx * dx + dy * dy + 1e-3f), sp = fm_minf(30.0f + 2.6f * d, 150.0f);
+            if (d < 9.0f)
+                l->is = SET;
+            else {
+                float want = 0.0f, e, best = -2.0f;
+                for (j = 0; j < 16u; j++) {          /* (which way is that? of sixteen, the nearest) */
+                    e = (cosine((float)j * 0.0625f) * dx + sine((float)j * 0.0625f) * dy) / d;
+                    if (e > best) { best = e; want = (float)j * 0.0625f; }
+                }
+                l->h += turn_to(l->h, want) * fm_minf(dt * 9.0f, 1.0f);
+                l->x += cosine(l->h) * sp * dt;
+                l->y += sine(l->h) * sp * dt;
+                l->ph += dt * (0.6f + sp * 0.022f);
+            }
+        } else if (l->is == SET) {
+            l->x += (l->gx - l->x) * fm_minf(dt * 6.0f, 1.0f);
+            l->y += (l->gy - l->y) * fm_minf(dt * 6.0f, 1.0f);
+            if (v->melt < 0.3f)
+                l->stay -= dt * (1.0f + 5.0f * v->crowd);
+            if (l->stay <= 0.0f) {                   /* it has stood long enough: its mark stays, it goes */
+                if (l->row < 90u)
+                    letter(l, v, 1);
+                l->row = 0u;
+                l->is = LOOSE;
+                l->mark = 0u;
+                l->h = M.script.ang[l->c] + 0.5f + 0.2f * both();
+            }
+        } else {                                     /* about its own business: with others of its kind, if any are near */
+            float sp = (7.0f + 6.0f * v->crowd + 5.0f * (1.0f - K.tide)) * (0.55f + 0.09f * (float)(i & 7u)), near_ = 3600.0f, wx = 0.0f, wy = 0.0f;
+            letter_t *o = &M.script.l[(i * 7u + (rnd() >> 20)) % NLET];          /* (one other looked at, each time) */
+            float dx = o->x - l->x, dy = o->y - l->y, d2 = dx * dx + dy * dy, c = cosine(l->h), s = sine(l->h);
+            if (o != l && d2 < near_) {
+                if (o->c == l->c && o->is == LOOSE)
+                    l->h += turn_to(l->h, o->h) * fm_minf(dt * 6.0f, 1.0f);
+                else if (d2 < 200.0f) { wx = -dx; wy = -dy; }
+            }
+            if (l->x < 12.0f || l->x > WF - 12.0f || l->y < 12.0f || l->y > WF - 12.0f) {
+                wx = WF * 0.5f - l->x;
+                wy = WF * 0.5f - l->y;
+            }
+            if (wx != 0.0f || wy != 0.0f)
+                l->h += (c * wy - s * wx > 0.0f ? 0.35f : -0.35f) * dt;
+            l->h += 0.10f * sine(K.t * (0.021f + 0.003f * (float)(i % 11u)) + (float)i * 0.37f) * dt;
+            l->x += c * sp * dt;
+            l->y += s * sp * dt;
+            l->ph += dt * sp * 0.045f;
+        }
+        l->m += (to - l->m) * fm_minf(dt * (to > l->m ? 1.1f : 3.2f), 1.0f);
+        letter(l, v, 0);
+    }
+}
+
 uint32_t look_world(uint32_t seed)                  /* (the lids the owner's favourite: twice the chance. The fur only by choice) */
 {
     static const uint8_t DEAL[4] = {W_LIDS, W_LIDS, W_TRAILS, W_SAND};
+    if ((seed * 2654435769u >> 20) % 5u == 0u)
+        return W_SCRIPT;
     return DEAL[((seed * 2654435769u) >> 13) & 3u];
 }
 void look_pick(int world) { K.pick = world; }
@@ -696,6 +1052,7 @@ static void born(uint32_t seed)
     if (K.world == W_FUR) fur_born();
     else if (K.world == W_SAND) sand_born();
     else if (K.world == W_LIDS) lids_born();
+    else if (K.world == W_SCRIPT) script_born();
 }
 void look_init(void) { K.seed = 0; K.rng = 1u; }   /* (the pick is set by then, and kept) */
 
@@ -720,6 +1077,7 @@ void look_frame(const view_t *v, float dt)
     if (K.world == W_FUR) fur(v, slow);
     else if (K.world == W_TRAILS) trails(v, slow);
     else if (K.world == W_SAND) sand(v, slow);
+    else if (K.world == W_SCRIPT) script(v, slow);
     else lids(v, slow);
     ink();
 }

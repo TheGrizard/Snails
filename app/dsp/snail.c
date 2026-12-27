@@ -223,6 +223,34 @@ static inline float crowd(void) { return crowd_; }
 static inline int stray(float p) { return drift > 0.0f && unit() < p; }      /* DRIFT's dice: at 0 never even thrown */
 static float astray(float lg) { return stray(0.30f * drift) ? lg + (unit() < 0.5f ? 1.0f : -1.0f) : lg; }
 
+/* What is said, for the picture to write down: BABEL's syllables as they begin; from the others, a letter to a note */
+#define NSAID 32u
+static said_t said[NSAID];
+static uint32_t said_w, said_r;
+static void write_down(uint32_t c, uint32_t v, uint32_t k, uint32_t end, uint32_t who, uint32_t again)
+{
+    said_t *q = &said[said_w % NSAID];
+    if (said_w - said_r >= NSAID)
+        return;
+    q->c = (uint8_t)c;
+    q->v = (uint8_t)v;
+    q->k = (uint8_t)k;
+    q->end = (uint8_t)end;
+    q->who = (uint8_t)who;
+    q->again = (uint8_t)again;
+    __asm__ volatile("" ::: "memory");
+    said_w++;
+}
+int snail_said(said_t *q)
+{
+    if (said_r == said_w)
+        return 0;
+    *q = said[said_r % NSAID];
+    __asm__ volatile("" ::: "memory");
+    said_r++;
+    return 1;
+}
+
 /* What is played, told to whoever wants it as notes (MIDI, the app's): the audio puts them in, the audio takes them out */
 #define NNOTE 32u
 static note_t notes[NNOTE];
@@ -231,7 +259,11 @@ static void tell(uint32_t ch, float hz, float vel, float secs)               /* 
 {
     note_t *n = &notes[note_w % NNOTE];
     int32_t k = (int32_t)(12.0f * fm_log2f(hz * (1.0f / 440.0f)) + 69.5f);
-    if (note_w - note_r >= NNOTE || k < 0 || k > 127)
+    if (k < 0 || k > 127)
+        return;
+    if (secs > 0.0f && E.mode != SOUND_BABEL && (ch || E.mode != SOUND_DRONE))
+        write_down(8u + (uint32_t)k % 12u, (uint32_t)k / 12u % 8u, 255u, note_w % 5u == 0u, ch, 0u);
+    if (note_w - note_r >= NNOTE)
         return;
     n->ch = (uint8_t)ch;
     n->note = (uint8_t)k;
@@ -356,6 +388,7 @@ static float step_lg(const shell_t *s, int32_t k)
 /* --------------------------------------------------------------- a new life --- */
 static void inverse_born(void);
 static void eden_born(void);
+static void babel_born(void);
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
@@ -448,6 +481,8 @@ static void born(void)                            /* the shell just swapped in: 
     drift_born();
     if (E.mode == SOUND_EDEN)
         eden_born();
+    if (E.mode == SOUND_BABEL)
+        babel_born();
     hush();
     E.ms = 0.0f;
     E.lev = 1.0f;
@@ -1266,6 +1301,7 @@ static void inverse(void)
 
 /* ------------------------------------------------------------------- eden --- */
 #include "eden.h"
+#include "babel.h"
 
 /* ------------------------------------------------------------------ trail --- */
 /* Three seconds of memory, read by three heads that never agree on which way time runs. */
@@ -1600,7 +1636,7 @@ static void lean(void)                                   /* DRIFT: near things t
         near_r[i] *= was[1] += d[1];
         far_l[i] *= was[2] += d[2];
         far_r[i] *= was[3] += d[3];
-        if (E.mode == SOUND_EDEN) {
+        if (E.mode >= SOUND_EDEN) {
             air_l[2u * i] *= was[0];
             air_l[2u * i + 1u] *= was[0];
             air_r[2u * i] *= was[1];
@@ -1615,7 +1651,7 @@ static void lean(void)                                   /* DRIFT: near things t
 static void block(void)
 {
     uint32_t i;
-    float ms = 0.0f, want, l0, dl, over, airy = E.mode == SOUND_EDEN ? 1.0f - 0.38f * E.fxk[FX_SPACE] * E.fx : 0.45f;
+    float ms = 0.0f, want, l0, dl, over, airy = E.mode >= SOUND_EDEN ? 1.0f - 0.38f * E.fxk[FX_SPACE] * E.fx : 0.45f;
     for (i = 0; i < N; i++)
         near_l[i] = near_r[i] = far_l[i] = far_r[i] = 0.0f;
     for (i = 0; i < NFX; i++)
@@ -1624,6 +1660,8 @@ static void block(void)
     clocks();
     if (E.mode == SOUND_EDEN)
         eden();
+    else if (E.mode == SOUND_BABEL)
+        babel();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -1662,7 +1700,7 @@ static void block(void)
     }
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
     want = fm_clampf(want, 0.45f, 1.9f);
     l0 = E.lev;
 #ifdef SNAIL_TOOL
@@ -1762,6 +1800,10 @@ void snail_view(view_t *v)
     v->beat = E.v_beat;
     v->breath = E.v_breath;
     v->secs = E.v_secs;
+    v->loop = E.mode == SOUND_BABEL ? B.loop_ : 0.0f;
+    v->melt = E.mode == SOUND_BABEL ? B.v_melt : 0.0f;
+    v->crowd = E.mode == SOUND_BABEL ? B.v_crowd : 0.0f;
+    v->sound = E.mode;
     v->shell = &shells[E.cur];
 }
 
@@ -1805,6 +1847,23 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
             if (D.hp[i].b > 0.02f) {
                 hz[n] = (float)D.hp[i].inc * (2.0f / TURN);
                 amp[n++] = D.hp[i].b * (D.hp[i].l + D.hp[i].r) * 1.5f;
+            }
+        return n;
+    }
+    if (E.mode == SOUND_BABEL) {
+        for (i = 0; i < NBEING && n < max; i++)
+            if (B.b[i].amp > 0.004f) {
+                hz[n] = S()->root * fm_exp2f(B.b[i].lg);
+                amp[n++] = B.b[i].amp * 0.4f;
+                for (j = 0; j < 2u && n < max; j++) {
+                    hz[n] = B.b[i].F[j] * B.b[i].size;
+                    amp[n++] = B.b[i].amp * B.b[i].G[j] * 0.2f;
+                }
+            }
+        for (i = 0; i < NMELT && n < max; i++)
+            if (B.m[i].lv > 0.01f && B.m[i].hop < 400.0f) {
+                hz[n] = SN_SR / B.m[i].hop;
+                amp[n++] = B.m[i].lv * 0.4f;
             }
         return n;
     }

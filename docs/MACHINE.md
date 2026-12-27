@@ -23,14 +23,17 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
-**The picture.** Four small worlds, one to a shell, never the same twice running; each a thing that behaves, drawn in two flat inks.
+**The picture.** Five small worlds, one to a shell, never the same twice running; each a thing that behaves, drawn in two flat inks.
 *Fur*: 1,156 hairs, each an oscillator leaning towards its neighbours, so as the drone falls into step the nap settles; something goes
 about underneath and combs it. *Trails*: seven snails, each a stretch of the drone's pitch; a trail is as wide as its voice was
 loud, round, wet and lit low from one side, and they follow one another's trails until they tire of it. *Sand*: 10,900 grains, heaped and lit, on a plate shaken by the
 six loudest notes, creeping to where it is still. *Lids*: murk made of grain, and in it a shape
 of 22 soft hills and hollows under one low light. They lean towards the places a face's would have and mostly don't reach them: some are
 missing, one side is hardly there, and one shape in four is nothing like a face. Each part comes into focus, and goes out of it, in its
-own time; it is seen twice, the two drawing apart as it goes; two may pass through each other. An eye tires of it, and its ghost stays. REC deals lids (most often), trails or sand; GLO, PICTURE holds one,
+own time; it is seen twice, the two drawing apart as it goes; two may pass through each other. An eye tires of it, and its ghost stays. *Script*: 54 letters, each one stroke of 13 joints whose
+bends spell a consonant, with its vowel riding on it. Called, a letter crawls to its place and straightens into itself; after a quarter of a
+minute it gets up, leaves its mark on the page, and goes about with others of its kind. Said again, a letter is misread a little more each
+time. When a word becomes a chord they all join end to end into its four strings. REC deals lids (most often), trails, sand or script (BABEL always script); GLO, PICTURE holds one,
 the fur too.
 
 **The inverse** (GLO, SOUND). No drone: events, and the time between them. Each ear gets its own line in its own voice (a pitch-modulated
@@ -44,6 +47,14 @@ vibrato of their own; a choir of four parts through one pair of mouths (three re
 angels, each with a mouth, a path past the head, and a far ear that hears late and duller. No tune is written: nine kinds of chord, how
 gladly each goes to each, every one tuned pure on its own root, every part taking the nearest note in its own time, and now and then the
 ground moving by a third. Over it all one slow arc, about three minutes: under, surfacing, out in the light, a little way back.
+
+**Babel** (GLO, SOUND; babel.h). The shell's dice choose 3 to 5 vowels, 6 to 9 consonants (none of them a hiss) and how syllables may end, then
+two dozen words, the commonest the shortest. Six beings, each a throat (a buzz with 6 to 48 overtones) and a mouth of four resonances of its own
+size, gliding from sound to sound and never quite arriving. Two talk; the giant says the same phrase six times slower, the fly four times
+faster. SONG: the same phrase up to twelve times, its pitches drawn on to the tuning, its syllables on to the beat. LOOP: two syllables taken
+down to memory and turned, the sides half a turn apart. MELT: the length of that turn shrinks over thirteen seconds from 0.7 s to 1/110 s or so:
+a rhythm until it is a pitch, with no moment between; the place it reads from then creeps through the word. CROWD: seven echoes of all that was
+said, and everyone, falling into step.
 
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
 dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50
@@ -67,7 +78,8 @@ keeps five to eight steps.
 - **Measured on the owner's FM-1 (v0.4, 27 December 2026): 19% of the processor, 21% at most, no drops, 23 frames a second** (held there by a
   timer that asked every third tick; since then every second one, 31 at most).
 - On a computer the drone takes about 44 million x86 instructions a second, the inverse 27, Eden about twice the drone: so perhaps 35 to 40%
-  of the FM-1. Eden is an estimate: HOME shows the real figure.
-- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most).
-- Memory, from v0.4's FM-1 build: 297 KB of the 336 KB pool, 49 KB of the 96 KB of RAM; the program 136 KB. Since then about 14 KB more of the pool and 20 KB more of the RAM (estimated).
+  of the FM-1; Babel less than the drone. These are estimates: HOME shows the real figure.
+- The picture: 0.5 to 3 million x86 instructions a frame (trails least, script 1.5, sand and lids most).
+- Memory, from v0.5's FM-1 build: 310 KB of the 336 KB pool, 70 KB of the 96 KB of RAM; the program 163 KB. BABEL adds 18 KB of pool and about 7
+  KB of RAM (estimated): 8 KB of the pool left.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.

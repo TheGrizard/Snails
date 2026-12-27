@@ -27,3 +27,5 @@ IN	clock in
 OUT	clock out
 ON	on
 OFF	off
+BABEL	Babel
+SCRIPT	script

@@ -48,10 +48,12 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
+
+typedef struct { uint8_t c, v, k, end, who, again; } said_t;         /* a syllable: its three sounds (255 none), the last of its word, whose, said before */
 
 typedef struct {                        /* what the eyes need of the ears */
     float tide;                         /* the breath, 0 empty .. 1 full */
@@ -60,6 +62,8 @@ typedef struct {                        /* what the eyes need of the ears */
     float vol;                          /* 0 silent .. 1 */
     float beat, breath;                 /* now: Hz, breaths a minute */
     float secs;                         /* this shell's age */
+    float loop, melt, crowd;            /* BABEL: a word going round; become a chord; everyone at once. 0..1 */
+    uint32_t sound;
     const shell_t *shell;
 } view_t;
 
@@ -79,6 +83,7 @@ void snail_speed(uint32_t v);                     /* 0..100, 50 as it was grown:
 void snail_drift(uint32_t v);                     /* 0..100, 0 as it was grown: fades, sides, crowds and gaps, out of tune, out of time */
 void snail_follow(float hz, float at);            /* a clock's beat: beats a second, and where in the beat it is now, 0..1 (< 0: not said). 0 0: let go */
 uint32_t snail_clock(uint32_t *ms);               /* the beat as a clock of 6 to the beat, 16.16; and what a millisecond adds */
+int snail_said(said_t *q);                        /* main loop: what BABEL said, a syllable at a time. 0: no more */
 int snail_note(note_t *n);                        /* where snail_render is called, after it: the notes it played. 0: no more */
 void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
