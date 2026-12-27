@@ -54,5 +54,5 @@ keeps five to eight steps.
 - About 42-52 million x86 instructions a second. By Expectation Reality's calibration that is roughly half of one FM-1 core.
   An estimate: not yet measured on an FM-1; HOME shows the real figure there. One core, no radio.
 - The picture: 0.4 to 2 million x86 instructions a frame (lids 1.6 to 2), up to 30 frames a second.
-- Memory, estimated for v0.4: about 305 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
+- Memory, from v0.4's FM-1 build: 297 KB of the 336 KB pool, 49 KB of the 96 KB of RAM; the program 136 KB.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.
