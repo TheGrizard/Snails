@@ -45,7 +45,9 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   script and fur" (gone). SAND: "audio waveforms waves in the shapes". MAZE: no runes on its walls; "mysterious dark smoky ... neon psychedelic
   lights ... horror but psychedelic"; "not strobe effects but maybe full screen colour flash"; "coloured light coming from round the corner";
   shown two mockups, comic and normal: "if you think comic is better go for it"; the figure "black and just the back of it disappearing round the corner so
-  you never fully see it ... as if you are following it"; the lights "like a neon outline of where you have walked". GRAIN: "I can't really hear
+  you never fully see it ... as if you are following it"; the lights "like a neon outline of where you have walked". Then of the comic look: "I don't like the newsprint dots"
+  (smoke is smooth); the figure "more of a blurred mass", never appearing: "already ... disappearing so you barely see it when you turn a corner",
+  "maybe have a shadow of it", "barely perceptible". GRAIN: "I can't really hear
   that grain is doing anything" (it only worked on the tape): now a cloud of its own, from 0. Settings version 5.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.

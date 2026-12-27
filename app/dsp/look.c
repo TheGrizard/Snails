@@ -59,7 +59,7 @@ static struct {
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
     int32_t bx, by, din, dout;                                  /* the maze: the block we are in, the way we came and are going (0 along x, 1 y, 2 back, 3 up) */
     float along, head, tilt, pan, mx, my, drag, hue, foc, cs, sn;
-    float wash, washed, calm, since, who, wx, wy, shade;        /* the screen filled with a colour: how much, which, how long ago; and somebody */
+    float wash, washed, calm, since, who, wx, wy;               /* the screen filled with a colour: how much, which, how long ago; and somebody */
     float blur, gone, wdx, wdy;
     int32_t plan[NPLAN], gx, gy;
     int16_t trod[NTROD][2];
@@ -860,7 +860,7 @@ static void plan_on(void)
     }
     for (i = 0; i < n; i++) {
         uint32_t k, e = (uint32_t)(d + way[i]) & 3u, at = ((uint32_t)(y + 2 * DY[e]) & (MZ - 1u)) * MZ + ((uint32_t)(x + 2 * DX[e]) & (MZ - 1u));
-        float good = (float)way[i] * K.pan * 1.3f + unit() - (way[i] == 0 ? 0.25f : 0.0f);
+        float good = (float)way[i] * K.pan * 1.3f + unit() - (way[i] == 0 ? -0.15f : 0.0f);
         for (k = 0; k < 3u; k++)
             good += (float)M.maze.round[at][k] * (1.0f / 200.0f);
         if (good > hi) { hi = good; best = i; }
@@ -1178,6 +1178,36 @@ static void glow_dot(float cx, float cy, float r, float z, float strong, uint32_
         }
     }
 }
+/* a soft dark, laid over what dark is there already: no edge to it anywhere. (Over neon only where it is thick) */
+static void smudge(float cx, float cy, float rx, float ry, float z, float strong)
+{
+    int32_t x0 = (int32_t)(cx - rx), y0 = (int32_t)(cy - ry), x1 = (int32_t)(cx + rx) + 1, y1 = (int32_t)(cy + ry) + 1, x, y;
+    float kx = 1.0f / (rx * rx + 0.01f), ky = 1.0f / (ry * ry + 0.01f);
+    if (cx < -90.0f || cy < -90.0f || cx > WF + 90.0f || cy > WF + 90.0f || strong < 0.03f)
+        return;
+    x0 = x0 < 0 ? 0 : x0;
+    y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > W - 1 ? W - 1 : x1;
+    y1 = y1 > W - 1 ? W - 1 : y1;
+    for (x = x0; x <= x1; x++) {
+        float dx = (float)x + 0.5f - cx, ex = 1.0f - dx * dx * kx;
+        if (M.maze.z[x] < z || ex <= 0.0f)
+            continue;
+        for (y = y0; y <= y1; y++) {
+            float dy = (float)y + 0.5f - cy, e = ex - dy * dy * ky;
+            uint8_t *p = fb + y * W + x;
+            float was, is;
+            if (e <= 0.0f)
+                continue;
+            was = *p >> 5 == 7u ? (float)(*p & 15u) : 0.0f;
+            is = was + (15.0f - was) * strong * e * e + (float)(rnd() >> 24) * (1.0f / 256.0f);
+            if (*p && *p >> 5 != 7u && is < 6.0f)
+                continue;
+            if (is >= 1.0f)
+                *p = (uint8_t)((uint32_t)(int32_t)fm_minf(is, 15.0f) | 7u << 5);
+        }
+    }
+}
 /* a line of light in the world: from a point to a point; h: how high above the eye */
 static void tube(float ax, float ay, float ah, float bx, float by, float bh, float c, float s, float foc, float hor, float thick, float strong, uint32_t id)
 {
@@ -1382,6 +1412,26 @@ static void maze(const view_t *v, float dt)
             }
         }
     }
+    /* (smoke has no edges: each place of it is evened out with those beside it, along, along again, and up and down) */
+    for (n = 0; n < 3u; n++) {
+        for (i = 0; i < GY * 2u; i++) {
+            int16_t (*g)[3] = M.maze.air[i % GY];
+            int32_t was = g[0][n], is;
+            for (j = 0; j < GX; j++) {
+                is = g[j][n];
+                g[j][n] = (int16_t)((was + 2 * is + g[j + 1u < GX ? j + 1u : j][n]) >> 2);
+                was = is;
+            }
+        }
+        for (j = 0; j < GX; j++) {
+            int32_t was = M.maze.air[1][j][n], is;
+            for (i = 0; i < GY; i++) {
+                is = M.maze.air[i][j][n];
+                M.maze.air[i][j][n] = (int16_t)((was + 2 * is + M.maze.air[i + 1u < GY ? i + 1u : i][j][n]) >> 2);
+                was = is;
+            }
+        }
+    }
     /* the neon itself */
     for (i = 0; i < NPLACE; i++) {
         const lamp_t *l = &M.maze.lamp[i];
@@ -1391,6 +1441,8 @@ static void maze(const view_t *v, float dt)
         if (!l->on || r2 > 80.0f || dx * c + dy * s < -0.6f)
             continue;
 #define T(a, ha, b, hb) tube(dx + ux * (a), dy + uy * (a), ha, dx + ux * (b), dy + uy * (b), hb, c, s, foc, h, th, strong, i + 1u)
+        if (l->kind)                                 /* (seen along the wall its lines crowd together: dimmer, or they would flicker as we walk) */
+            strong *= fm_clampf(0.38f + 2.2f * fm_fabsf(dx * uy - dy * ux) / fm_sqrtf(r2 + 0.01f), 0.0f, 1.0f);
         if (l->kind == 0u) {                         /* a gate */
             T(-0.44f, -0.49f, -0.44f, 0.44f);
             T(-0.44f, 0.44f, 0.44f, 0.44f);
@@ -1404,9 +1456,10 @@ static void maze(const view_t *v, float dt)
         }
 #undef T
     }
-    /* somebody, always just ahead: only ever a back, going round the corner that we are about to go round */
+    /* Somebody, always just ahead. As we come round a corner they are already most of the way round the next: a smudge at the edge of the wall,
+     * and their shadow along the floor, which goes after them. They are put there while that corner is still out of sight */
     K.who += dt;
-    if (K.who > 0.0f && !K.there && K.dout == K.din) {
+    if (K.who > 0.0f && !K.there && K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along < 0.45f) {
         int32_t bx = K.bx, by = K.by, d = K.dout;
         for (i = 0; i < NPLAN - 1u; i++) {
             bx += DX[d];
@@ -1414,38 +1467,52 @@ static void maze(const view_t *v, float dt)
             if (K.plan[i] != d)
                 break;
         }
-        if (i < NPLAN - 1u && K.plan[i] != ((d + 2) & 3) && i >= 2u && i <= 5u && (uint32_t)M.maze.round[((uint32_t)by & (MZ - 1u)) * MZ + ((uint32_t)bx & (MZ - 1u))][0] + M.maze.round[((uint32_t)by & (MZ - 1u)) * MZ + ((uint32_t)bx & (MZ - 1u))][1] + M.maze.round[((uint32_t)by & (MZ - 1u)) * MZ + ((uint32_t)bx & (MZ - 1u))][2] > 50u) {        /* a turning, so far off, and a clear view of it */
-            K.there = 1u;
-            K.gone = 0.0f;
-            K.wdx = (float)DX[K.plan[i]];
-            K.wdy = (float)DY[K.plan[i]];
-            K.wx = (float)bx + 0.5f - 0.10f * (float)DX[d];
-            K.wy = (float)by + 0.5f - 0.10f * (float)DY[d];
-            K.shade = 0.0f;
+        if (i < NPLAN - 1u && K.plan[i] != ((d + 2) & 3) && i >= 3u && i <= 6u && AT(bx + DX[K.plan[i]] - DX[d], by + DY[K.plan[i]] - DY[d])) {        /* (a corner with a wall to go behind) */
+            const uint8_t *lit_ = M.maze.round[((uint32_t)by & (MZ - 1u)) * MZ + ((uint32_t)bx & (MZ - 1u))];
+            float x_ = (float)bx + 0.5f - 0.05f * (float)DX[d], y_ = (float)by + 0.5f - 0.05f * (float)DY[d], ax = round_(x_ - K.mx), ay = round_(y_ - K.my), r = fm_sqrtf(ax * ax + ay * ay + 0.01f), u;
+            int32_t side;
+            uint32_t which;
+            if ((uint32_t)lit_[0] + lit_[1] + lit_[2] > 40u && ((ax * c + ay * s) < 0.72f * r || reach(K.mx, K.my, ax / r, ay / r, &side, &u, &which) < r - 0.3f)) {      /* (lit, and not in view yet) */
+                K.there = 1u;
+                K.gone = 0.0f;
+                K.wdx = (float)DX[K.plan[i]];
+                K.wdy = (float)DY[K.plan[i]];
+                K.wx = x_;
+                K.wy = y_;
+            }
         }
     }
     if (K.there) {
-        float dx, dy, z, w, sx, on;
-        K.gone += dt * 0.24f * fm_maxf(1.0f, v->pace);
-        on = 0.29f + K.gone;                         /* how far round it has got */
+        float dx, dy, z, w, sx, on = 0.52f + K.gone, seen = round_(K.wx - K.mx) * c + round_(K.wy - K.my) * s, away = fm_sqrtf(round_(K.wx - K.mx) * round_(K.wx - K.mx) + round_(K.wy - K.my) * round_(K.wy - K.my) + 0.01f);
+        /* it waits, out of sight, until we have nearly turned to it; then what there is to see is it going */
+        if (seen > 0.80f * away || K.gone > 0.0f)
+            K.gone += dt * 0.34f * fm_maxf(1.0f, v->pace);
         dx = round_(K.wx + K.wdx * on - K.mx);
         dy = round_(K.wy + K.wdy * on - K.my);
         z = dx * c + dy * s;
         w = foc / fm_maxf(z, 0.2f);
         sx = WF * 0.5f + (dy * c - dx * s) * w;
-        ease(&K.shade, 1.0f, dt * 9.0f);
-        if (on > 1.4f || z < 0.8f) {
+        if (on > 1.55f || (z < 0.7f && K.gone > 0.0f)) {
             K.there = 0u;
-            K.who = -span_(3.0f, 16.0f);
+            K.who = -span_(0.5f, 7.0f);
         } else {
-            float t, step = sine(K.gone * 2.4f), side = K.wdy * c - K.wdx * s > 0.0f ? 1.0f : -1.0f;       /* (it leans the way it is going) */
-            for (t = 0.0f; t < 1.0f; t += 0.025f) {  /* a long coat, shoulders, the head down */
-                float hh = -0.5f + 0.76f * t + 0.008f * step, r = t < 0.62f ? 0.088f - 0.030f * t : 0.0694f + 0.036f * sine((t - 0.62f) * 0.66f) - (t > 0.88f ? (t - 0.88f) * 0.42f : 0.0f);
-                glow_dot(sx + side * (0.05f * t * t - 0.012f + 0.010f * step * (1.0f - t)) * w, (float)hor - hh * w, r * w, z, K.shade, 7u, 0u);
+            static const float BLOB[7][4] = {{0.05f, 0.335f, 0.085f, 0.75f}, {0.03f, 0.20f, 0.135f, 0.72f}, {0.02f, 0.06f, 0.130f, 0.72f}, {0.00f, -0.09f, 0.120f, 0.66f}, {-0.02f, -0.24f, 0.110f, 0.56f}, {-0.02f, -0.37f, 0.100f, 0.44f}, {-0.09f, 0.04f, 0.120f, 0.34f}};
+            float t, side = K.wdy * c - K.wdx * s > 0.0f ? 1.0f : -1.0f, step = sine(K.gone * 2.2f), last = fm_clampf((1.50f - on) * 2.2f, 0.0f, 1.0f), bx = -K.wdx * 0.45f, by = -K.wdy * 0.45f, tx = round_(K.mx - K.wx), ty = round_(K.my - K.wy);
+            /* the shadow: from its feet, back across the floor and towards us, longer and thinner the further */
+            tx /= away;
+            ty /= away;
+            for (t = 0.0f; t < 1.0f; t += 0.07f) {
+                float qx = dx + (bx + tx) * 1.55f * t, qy = dy + (by + ty) * 1.55f * t, qz = qx * c + qy * s, qw = foc / fm_maxf(qz, 0.35f), wide_ = 0.085f + 0.075f * t + (t > 0.72f && t < 0.86f ? 0.03f : 0.0f);
+                if (qz < 0.4f)
+                    break;
+                smudge(WF * 0.5f + (qy * c - qx * s) * qw, (float)hor + 0.5f * qw, wide_ * qw * 1.25f, fm_maxf(2.0f, 0.5f * wide_ * qw / qz + 0.10f * qw / qz), qz - 0.05f, 0.13f * (1.0f - 0.55f * t) * last);
             }
-            glow_dot(sx + side * 0.068f * w, (float)hor - (0.335f + 0.008f * step) * w, 0.062f * w, z, K.shade, 7u, 0u);
-            for (t = 0.0f; t < 1.0f; t += 0.1f)      /* and a hand, last, behind it */
-                glow_dot(sx - side * (0.050f + 0.055f * t + 0.02f * step * t) * w, (float)hor - (0.17f - 0.30f * t) * w, 0.026f * w, z, K.shade, 7u, 0u);
+            /* and it: no more than a thickening of the dark, taller than it is wide, and some of it left behind */
+            if (on < 1.1f)
+                for (i = 0; i < 7u; i++) {
+                    float drift_ = 0.018f * sine(K.t * 0.13f + (float)i * 0.29f);
+                    smudge(sx + side * (BLOB[i][0] - (i == 6u ? 0.10f * step : 0.0f) + drift_) * w, (float)hor - (BLOB[i][1] + 0.010f * step) * w, BLOB[i][2] * 1.25f * w, BLOB[i][2] * 1.75f * w, z, BLOB[i][3] * 0.30f);
+                }
         }
     }
     K.whiten = (int16_t)(int32_t)(750.0f * dark);
@@ -1453,12 +1520,13 @@ static void maze(const view_t *v, float dt)
     K.cs = c;
     K.sn = s;
 }
-/* Sixty rows of it, in full colour, drawn as a comic is: light in seven flat steps, ink where there is no light at all, and the smoke in
- * printer's dots that grow as it thickens. Down each column, a stretch of eight dots at a time, so that nearly everything is only added on */
+/* Sixty rows of it, in full colour, drawn as a comic is: light in seven flat steps, ink where there is no light at all, and smoke
+ * over it, the one soft thing in there. Down each column, a stretch of eight dots at a time, so that nearly everything is only added on */
 static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
+    enum { SMOKE = 215 };
+    uint32_t gr = 0x5bd1e995u + y0;
     static const int16_t FLAT[8] = {0, 70, 210, 480, 950, 1800, 3000, 4700};
-    static const uint8_t DOT[8][8] = {{24, 12, 4, 13, 38, 50, 58, 49}, {14, 1, 0, 5, 48, 61, 62, 57}, {6, 2, 3, 15, 56, 60, 59, 47}, {26, 16, 7, 25, 36, 46, 55, 37}, {39, 51, 58, 49, 24, 12, 4, 13}, {48, 61, 62, 57, 14, 1, 0, 5}, {56, 60, 59, 47, 6, 2, 3, 15}, {36, 46, 55, 37, 26, 16, 7, 25}};
     int32_t *row = M.maze.row;                       /* how far off the floor is in each row: 20.12 */
     uint16_t *flat = M.maze.flat;                    /* a light, by sixteenths: what to multiply it by, to bring it down to its step */
     uint8_t (*tone)[256] = M.maze.tone;              /* between two dots of a wall: one tone or the other, and a clean edge, however near */
@@ -1542,10 +1610,11 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                         t = tn[(t0 * 16 + (t1 - t0) * ((tv >> 9) & 15)) >> 8];
                     }
                     t = t * flat[l[3] < 0 ? 0 : l[3] >> 12] >> 8;
-                    q = a[3] >> 6 > 14 * DOT[(y + k) & 7][x & 7] + 60 ? 300 : 110;
-                    cr = ((l[0] >> 8) * t + (a[0] >> 6) * q) >> 15;
-                    cg = ((l[1] >> 8) * t + (a[1] >> 6) * q) >> 14;
-                    cb = ((l[2] >> 8) * t + (a[2] >> 6) * q) >> 15;
+                    gr = gr * 1103515245u + 12345u;
+                    q = (int32_t)(gr >> 18);                 /* (a grain, so that the smoke has no edges in it) */
+                    cr = ((l[0] >> 8) * t + (a[0] >> 6) * SMOKE + q * 2) >> 15;
+                    cg = ((l[1] >> 8) * t + (a[1] >> 6) * SMOKE + q) >> 14;
+                    cb = ((l[2] >> 8) * t + (a[2] >> 6) * SMOKE + 32767 - q * 2) >> 15;
                     cr = cr > 31 ? 31 : cr;
                     cg = cg > 63 ? 63 : cg;
                     cb = cb > 31 ? 31 : cb;
@@ -1578,10 +1647,11 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                         t = t > POOL * 256 ? pale : t > (POOL - 13) * 256 ? line_ : 125;
                     }
                     t = t * flat[l[3] < 0 ? 0 : l[3] >> 10] >> 8;
-                    q = a[3] >> 6 > 14 * DOT[y & 7][x & 7] + 60 ? 300 : 110;
-                    cr = ((l[0] >> 6) * t + (a[0] >> 6) * q) >> 15;
-                    cg = ((l[1] >> 6) * t + (a[1] >> 6) * q) >> 14;
-                    cb = ((l[2] >> 6) * t + (a[2] >> 6) * q) >> 15;
+                    gr = gr * 1103515245u + 12345u;
+                    q = (int32_t)(gr >> 18);
+                    cr = ((l[0] >> 6) * t + (a[0] >> 6) * SMOKE + q * 2) >> 15;
+                    cg = ((l[1] >> 6) * t + (a[1] >> 6) * SMOKE + q) >> 14;
+                    cb = ((l[2] >> 6) * t + (a[2] >> 6) * SMOKE + 32767 - q * 2) >> 15;
                     cr = cr > 31 ? 31 : cr;
                     cg = cg > 63 ? 63 : cg;
                     cb = cb > 31 ? 31 : cb;

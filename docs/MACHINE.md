@@ -35,9 +35,11 @@ each line run inwards.
 of the 240 columns. In full colour, a band at a time. Light: six lamps; what each can see is worked out by casting back to it, for every column of
 wall at five heights, for the floor and for the smoke every eight dots; the smoke along 31 lines of sight, ten places on each, thick where two
 drifting noises agree. What comes round corners is let through from room to room, less with each, and where two colours meet the stronger has it.
-Then it is drawn as a comic: light in seven flat steps, black ink where a wall ends or is cracked, the smoke in printer's dots. It softens as we
+Then it is drawn as a comic: light in seven flat steps, black ink where a wall ends or is cracked, and smoke over it, the one
+soft thing in there. It softens as we
 turn. The next eight blocks of the walk are settled ahead (towards the side the last notes were on, and towards light), so whoever is in front
-always goes round the corner that we will. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
+always goes round the corner that we will: put there while it is still out of sight, at least four blocks off, most of the way round already; a few soft
+smudges and a longer one along the floor. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
 0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
 other column is drawn twice until the next shell. REC deals lids (most often), the maze, sand, trails.
 

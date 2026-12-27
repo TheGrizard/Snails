@@ -33,8 +33,8 @@ Each new shell brings a different kind of picture from the last. None is a loop;
 - **Sand**: six shapes drawn in sand, and the line of each is the wave of what you are hearing, live. The left ear's are on the left, in one
   colour, the right ear's on the right: the low sounds in the big ones, the high in the small. Ripples of it run inwards.
 - **Maze**: corridors and halls, from inside, in the dark, drawn like a comic; a new one with each shell. You can't steer; the music does. The
-  only light is neon in the smoke. On a wall, it is a map: the way you have just walked, and a dot where you were. Now and then you see the
-  back of somebody going round the next corner, the one you are about to take. At big moments the whole screen fills with a colour, and fades.
+  only light is neon in the smoke. On a wall, it is a map: the way you have just walked, and a dot where you were. Now and then, as
+  you come round a corner, something dark is just leaving by the next, the one you are about to take, and its shadow goes after it. At big moments the whole screen fills with a colour, and fades.
   If it makes you queasy or uneasy, pick another picture.
 
 When you stop, it dims and nearly stops too.
