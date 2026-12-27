@@ -6,10 +6,9 @@
  *   TRAILS  snails, each a voice of the drone, writing it down as they go: the width of a trail is how loud that voice
  *           was as it passed. They follow one another's trails, as snails do. The old ones dry
  *   SAND    some thousands of grains on a plate shaken by the notes sounding now; they creep to where it is still
- *   LIDS    what is there with the eyes shut: grain, and in it a shape that comes clear, melts and is something else
+ *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
  * Flat inks on the dark, no glow. Nothing flashes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
-#include "forms.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
 #define LK_POOL
@@ -25,12 +24,12 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 #define NSNAIL 7
 #define NGRAINS 7600
 #define PG 48                                       /* the plate's grid */
-#define LG 60                                       /* the lids' */
-#define OUT 72                                      /* points round a shape's outline */
+#define LG 72                                       /* the lids' */
+#define NFEAT 22                                    /* what a face is made of */
 static LK_POOL union {
     struct { float th[HN * HN], own[HN * HN]; int8_t jx[HN * HN], jy[HN * HN]; } fur;
     struct { uint16_t x[NGRAINS], y[NGRAINS]; uint8_t plate[(PG + 1) * (PG + 1)]; } sand;
-    struct { float f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; float a[OUT][2], b[OUT][2]; } lids;
+    struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
 } M;
 static struct {
     uint16_t lut[256];
@@ -38,7 +37,8 @@ static struct {
     float lit, rest, tide, idle, t, dry;
     struct { float x, y, h, turn, sat, w, v, gone; } s[NSNAIL];       /* a creature: where, heading, its turning, tired of trails */
     struct { float kx, ky, ph, a, to, k, dir; } m[6];           /* the plate's waves */
-    struct { oval_t oa[3], ob[3]; uint32_t now, bag, lrow; float t, hold, melt, za, zb, xa, xb, ya, yb; } f;       /* the lids' shape: from, to */
+    struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil; float d[NFEAT][2], late[NFEAT]; int on; } face[2];
+    uint32_t lrow;                                              /* the lids' next row */
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;
@@ -55,6 +55,7 @@ static float both(void) { return 2.0f * unit() - 1.0f; }
 static float sine(float t) { t -= fm_floorf(t); return sn_sin[(uint32_t)(int32_t)(t * 511.99f) & 511u]; }   /* t in turns */
 static float cosine(float t) { return sine(t + 0.25f); }
 static float ease(float *v, float to, float k) { return *v += (to - *v) * fm_minf(k, 1.0f); }
+static int32_t clamp_(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static uint32_t swap(uint32_t c) { return ((c >> 8) | (c << 8)) & 0xFFFFu; }
 
 /* ------------------------------------------------------------------- inks --- */
@@ -394,222 +395,173 @@ static void sand(const view_t *v, float dt)
 }
 
 /* ------------------------------------------------------------------- LIDS --- */
-/* an outline taken up: smoothed through its points, spread evenly along its length */
-static void outline(const form_t *f, float (*o)[2])
+/* A face is a landscape: soft hills and hollows on a skull, and one low light across them. No outline is ever drawn; it is
+ * there only where the light catches it. x, y, how wide, how tall, how high (- a hollow), how far forward it stands */
+static const int8_t FEAT[NFEAT][6] = {
+    {0, -8, 35, 46, 62, 0}, {0, 42, 23, 25, 24, 4},                             /* the skull, the jaw */
+    {-25, -27, 14, 6, 11, 16}, {25, -27, 14, 6, 11, 16},                        /* the brows */
+    {-25, -13, 12, 9, -25, 10}, {25, -13, 12, 9, -25, 10},                      /* the sockets */
+    {-25, -11, 8, 5, 10, 14}, {25, -11, 8, 5, 10, 14},                          /* the lids, shut */
+    {0, -8, 5, 18, 15, 24}, {0, 13, 8, 7, 19, 30}, {-7, 17, 4, 4, 6, 22}, {7, 17, 4, 4, 6, 22},      /* the nose */
+    {-34, 9, 13, 11, 12, 8}, {34, 9, 13, 11, 12, 8}, {-28, 35, 9, 13, -11, 6}, {28, 35, 9, 13, -11, 6},      /* the cheeks */
+    {0, 25, 7, 5, -6, 22}, {0, 32, 14, 5, 12, 22}, {0, 40, 17, 4, -24, 20}, {0, 48, 12, 5, 14, 20},   /* the mouth */
+    {0, 56, 10, 4, -7, 16}, {0, 66, 12, 9, 16, 16},                             /* and the chin */
+};
+static void face_new(uint32_t k, float gap)
 {
-    static float q[44 * 6][2];
-    uint32_t n = f->n, m = n * 6u, i, k = 0;
-    float len = 0.0f, at = 0.0f, step, px, py;
-    for (i = 0; i < m; i++) {
-        uint32_t a = i / 6u;
-        float t = (float)(i % 6u) * (1.0f / 6.0f), t2 = t * t, t3 = t2 * t;
-        const int8_t *p0 = f->p[(a + n - 1u) % n], *p1 = f->p[a], *p2 = f->p[(a + 1u) % n], *p3 = f->p[(a + 2u) % n];
-        for (k = 0; k < 2u; k++)
-            q[i][k] = 0.5f * (2.0f * (float)p1[k] + (float)(p2[k] - p0[k]) * t + (float)(2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
-                              + (float)(3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
+    uint32_t i;
+    K.face[k].on = 1;
+    K.face[k].t = -gap;
+    K.face[k].rise = 9.0f + 6.0f * unit();
+    K.face[k].hold = 2.5f + 4.0f * unit();
+    K.face[k].melt = 10.0f + 8.0f * unit();
+    K.face[k].z = 1.05f + 0.85f * unit() * unit();             /* how near: some fill the dark, and don't fit it */
+    K.face[k].x = both() * (22.0f + 34.0f * (K.face[k].z - 1.0f));
+    K.face[k].y = both() * (14.0f + 30.0f * (K.face[k].z - 1.0f));
+    K.face[k].turn = both() * 0.95f;                          /* looking past you, one way or the other */
+    K.face[k].tip = both() * 0.055f;
+    K.face[k].wide = 0.88f + 0.24f * unit();
+    K.face[k].jaw = 0.86f + 0.30f * unit();
+    K.face[k].brow = 0.6f + 0.8f * unit();
+    K.face[k].mouth = 0.6f + 0.9f * unit();
+    K.face[k].lean = both();
+    K.face[k].seed = unit();
+    K.face[k].veil = unit() * unit() + 0.12f;                                  /* how far from clear it stays, even at its clearest */
+    for (i = 0; i < NFEAT; i++) {                             /* where each part goes when it comes apart, and when */
+        K.face[k].d[i][0] = both() * 46.0f + K.face[k].lean * 26.0f;
+        K.face[k].d[i][1] = both() * 34.0f + 12.0f;
+        K.face[k].late[i] = unit();
     }
-    for (i = 0; i < m; i++) {
-        float dx = q[(i + 1u) % m][0] - q[i][0], dy = q[(i + 1u) % m][1] - q[i][1];
-        len += fm_sqrtf(dx * dx + dy * dy + 1e-6f);
-    }
-    step = len / (float)OUT;
-    for (i = 0, k = 0; i < m && k < OUT; i++) {
-        float dx = q[(i + 1u) % m][0] - q[i][0], dy = q[(i + 1u) % m][1] - q[i][1], d = fm_sqrtf(dx * dx + dy * dy + 1e-6f);
-        px = q[i][0];
-        py = q[i][1];
-        while (k < OUT && (float)k * step < at + d) {
-            float t = ((float)k * step - at) / d;
-            o[k][0] = px + dx * t;
-            o[k][1] = py + dy * t;
-            k++;
-        }
-        at += d;
-    }
-    for (; k < OUT; k++) {
-        o[k][0] = q[0][0];
-        o[k][1] = q[0][1];
-    }
-}
-/* the next one: any it hasn't been lately; its points turned round to lie nearest the last one's, so it melts, not folds */
-static void next_form(void)
-{
-    static float o[OUT][2];
-    uint32_t i, k, g, best = 0;
-    float lo = 1e30f, flip = unit() < 0.5f ? -1.0f : 1.0f;
-    if ((K.f.bag & ((1u << NFORM) - 1u)) == (1u << NFORM) - 1u)
-        K.f.bag = 1u << K.f.now;
-    do
-        g = (rnd() >> 8) % NFORM;
-    while (K.f.bag >> g & 1u);
-    K.f.bag |= 1u << g;
-    K.f.now = g;
-    for (i = 0; i < OUT; i++) {
-        M.lids.a[i][0] = M.lids.b[i][0];
-        M.lids.a[i][1] = M.lids.b[i][1];
-    }
-    outline(&FORM[g], o);
-    if (flip < 0.0f)                                 /* looking the other way: and round it the other way, to stay clockwise */
-        for (i = 0; i < OUT / 2u; i++) {
-            float x = o[i][0], y = o[i][1];
-            o[i][0] = -o[OUT - 1u - i][0];
-            o[i][1] = o[OUT - 1u - i][1];
-            o[OUT - 1u - i][0] = -x;
-            o[OUT - 1u - i][1] = y;
-        }
-    for (k = 0; k < OUT; k += 2u) {
-        float d = 0.0f;
-        for (i = 0; i < OUT; i += 4u) {
-            float dx = o[(i + k) % OUT][0] - M.lids.a[i][0], dy = o[(i + k) % OUT][1] - M.lids.a[i][1];
-            d += dx * dx + dy * dy;
-        }
-        if (d < lo) {
-            lo = d;
-            best = k;
-        }
-    }
-    for (i = 0; i < OUT; i++) {
-        M.lids.b[i][0] = o[(i + best) % OUT][0];
-        M.lids.b[i][1] = o[(i + best) % OUT][1];
-    }
-    for (i = 0; i < 3u; i++) {
-        K.f.oa[i] = K.f.ob[i];
-        K.f.ob[i] = FORM[g].o[i];
-        K.f.ob[i].x = (int8_t)(flip * (float)K.f.ob[i].x);
-        if (!K.f.oa[i].in) {                         /* a hole opens where it will be, and closes where it was */
-            K.f.oa[i] = K.f.ob[i];
-            K.f.oa[i].rx = K.f.oa[i].ry = 0;
-        }
-        if (!K.f.ob[i].in && K.f.oa[i].in) {
-            K.f.ob[i] = K.f.oa[i];
-            K.f.ob[i].rx = K.f.ob[i].ry = 0;
-            K.f.ob[i].in = 0;
-        }
-    }
-    K.f.t = 0.0f;
-    K.f.za = K.f.zb;
-    K.f.xa = K.f.xb;
-    K.f.ya = K.f.yb;
-    K.f.zb = 0.86f + 0.62f * unit() * unit();
-    K.f.xb = both() * (10.0f + 60.0f * (K.f.zb - 0.86f));
-    K.f.yb = both() * (8.0f + 60.0f * (K.f.zb - 0.86f));
-    K.f.melt = 8.0f + 7.0f * unit();
-    K.f.hold = 7.0f + 9.0f * unit();
 }
 static void lids_born(void)
 {
     uint32_t i;
     for (i = 0; i < LG * LG; i++) {
-        M.lids.f[i] = M.lids.tired[i] = 0.0f;
-        M.lids.to[i] = 70u;
+        M.lids.f[i] = M.lids.tired[i] = 60u << 8;
+        M.lids.to[i] = 60u;
     }
-    for (i = 0; i < OUT; i++) {                      /* out of nothing much: a slack, uneven ring */
-        float a = (float)i / (float)OUT, q = 46.0f + 12.0f * sine(a * 2.0f + 0.2f) + 8.0f * sine(a * 3.0f + 0.7f);
-        M.lids.b[i][0] = cosine(a - 0.25f) * q * 1.3f;
-        M.lids.b[i][1] = sine(a - 0.25f) * q;
+    K.lrow = 0;
+    face_new(0, 3.0f);
+    face_new(1, 24.0f);
+}
+/* a face as it is this moment: every part of it placed, spread and weighed, ready for the light. 0: nothing of it to see */
+typedef struct { float x, y, ax, ay, h, rx; } part_t;
+static float face_now(uint32_t k, part_t *p)
+{
+    float t = K.face[k].t, up_ = fm_clampf(t / K.face[k].rise, 0.0f, 1.0f),
+          off = fm_clampf((t - K.face[k].rise - K.face[k].hold) / K.face[k].melt, 0.0f, 1.0f);
+    float ca = cosine(K.face[k].tip + 0.012f * sine(K.t * 0.019f + K.face[k].seed)), sa = sine(K.face[k].tip + 0.012f * sine(K.t * 0.019f + K.face[k].seed));
+    float turn = K.face[k].turn + 0.22f * sine(K.t * 0.014f + K.face[k].seed), z = K.face[k].z * (1.0f + 0.04f * K.tide + 0.10f * off);
+    uint32_t i;
+    if (t <= 0.0f || off >= 1.0f)
+        return 0.0f;
+    for (i = 0; i < NFEAT; i++) {
+        const int8_t *f = FEAT[i];
+        /* each part comes into focus in its own time, and goes out of it in its own time */
+        float in = fm_clampf(up_ * 1.7f - 0.7f * K.face[k].late[i], 0.0f, 1.0f), out = fm_clampf(off * 1.6f - 0.6f * (1.0f - K.face[k].late[i]), 0.0f, 1.0f);
+        float blur, x = (float)f[0] * K.face[k].wide, y = (float)f[1], rx = (float)f[2], ry = (float)f[3], h = (float)f[4], bx, by, px;
+        in = in * in * (3.0f - 2.0f * in);
+        out *= out * (2.0f - out);
+        blur = 3.4f + 5.0f * K.face[k].veil + 34.0f * (1.0f - in) + 40.0f * out;
+        if (i == 1u || i > 19u)
+            y = 20.0f + (y - 20.0f) * K.face[k].jaw;
+        if (i == 2u || i == 3u)
+            h *= K.face[k].brow;
+        if (i > 15u && i < 20u)
+            rx *= 0.7f + 0.3f * K.face[k].mouth;
+        if (i == 18u)
+            ry *= 0.7f + 0.8f * K.face[k].mouth;
+        x = x * (1.0f - 0.16f * turn * turn) + turn * (float)f[5] * 0.62f;          /* turned: what stands forward goes further */
+        x += K.face[k].d[i][0] * out + (1.0f - in) * K.face[k].d[i][0] * -0.35f;
+        y += K.face[k].d[i][1] * out + (1.0f - in) * 10.0f;
+        bx = fm_sqrtf(rx * rx + blur * blur);
+        by = fm_sqrtf(ry * ry + blur * blur * (1.0f + 1.2f * out));                  /* (it runs downwards as it goes) */
+        h *= rx * ry / (bx * by) * (1.0f + 0.5f * out);
+        px = x * ca - y * sa;
+        p[i].x = WF * 0.5f + K.face[k].x + px * z;
+        p[i].y = WF * 0.5f + K.face[k].y + (x * sa + y * ca) * z;
+        p[i].ax = 1.0f / (bx * bx * z * z);
+        p[i].ay = 1.0f / (by * by * z * z);
+        p[i].h = h * z;
+        p[i].rx = 2.0f * by * z;
     }
-    for (i = 0; i < 3u; i++)
-        K.f.ob[i].in = 0;
-    K.f.bag = 0;
-    K.f.now = 0;
-    K.f.lrow = 0;
-    K.f.zb = 1.0f;
-    K.f.xb = K.f.yb = 0.0f;
-    next_form();
+    return up_ * up_ * (3.0f - 2.0f * up_) * (1.0f - off * off * off) * (0.88f - 0.20f * K.face[k].veil);
 }
 static void lids(const view_t *v, float dt)
 {
-    static float o[OUT][2];
+    static part_t part[2][NFEAT];
+    float show[2], lx, ly, spread[2];
     int32_t x, y, k, i, row;
-    uint32_t r;
-    float m, e, slack, soft, ca, sa, grow, ox, oy, hole[3][5], tilt, lx, ly;
-    K.f.t += dt;
-    if (K.f.t > K.f.melt + K.f.hold)
-        next_form();
-    m = fm_clampf(K.f.t / K.f.melt, 0.0f, 1.0f);
-    e = m * m * (3.0f - 2.0f * m);
-    slack = m < 1.0f ? sine(m * 0.5f) : 0.0f;        /* half way it is neither, and loose; then it draws itself together */
-    soft = 5.0f + 24.0f * slack * slack + 9.0f * fm_maxf(0.0f, (K.f.t - K.f.melt) / K.f.hold - 0.7f);
-    for (k = 0; k < 3; k++)
-        wander((uint32_t)k, dt, 7.0f, 84.0f);
-    tilt = 0.022f * sine(K.t * 0.021f) + 0.012f * sine(K.t * 0.0137f + 0.3f);
-    ca = cosine(tilt);
-    sa = sine(tilt);
-    /* how near it comes, and how far off the middle: from one to the next, never the same place twice */
-    grow = (K.f.za + (K.f.zb - K.f.za) * e) * (1.0f + 0.05f * K.tide);
-    ox = WF * 0.5f + K.f.xa + (K.f.xb - K.f.xa) * e + 7.0f * sine(K.t * 0.017f + 0.1f);
-    oy = WF * 0.5f + K.f.ya + (K.f.yb - K.f.ya) * e + 6.0f * sine(K.t * 0.0231f + 0.6f);
-    lx = cosine(0.62f + 0.11f * sine(K.t * 0.0153f));      /* one low light, from the upper left or thereabouts */
-    ly = sine(0.62f + 0.11f * sine(K.t * 0.0153f));
-    for (i = 0; i < OUT; i++) {
-        float ax = M.lids.a[i][0] + (M.lids.b[i][0] - M.lids.a[i][0]) * e, ay = M.lids.a[i][1] + (M.lids.b[i][1] - M.lids.a[i][1]) * e, q = (float)i / (float)OUT;
-        float w = 1.6f + 10.0f * slack;              /* it is never quite still along its edge */
-        ax += w * sine(q * 3.0f + K.t * 0.061f);
-        ay += w * sine(q * 4.0f - K.t * 0.049f + 0.4f);
-        o[i][0] = ox + (ax * ca - ay * sa) * grow;
-        o[i][1] = oy + (ax * sa + ay * ca) * grow;
+    uint32_t r, n;
+    for (k = 0; k < 2; k++) {
+        K.face[k].t += dt;
+        if (K.face[k].t > K.face[k].rise + K.face[k].hold + K.face[k].melt)
+            face_new((uint32_t)k, 2.0f + 11.0f * unit());    /* nothing for a while; or the other, coming up through it */
+        show[k] = face_now((uint32_t)k, part[k]);
+        spread[k] = 4.2f + 6.0f * K.face[k].veil + 2.0f * sine(K.t * 0.037f + K.face[k].seed) + 40.0f * fm_clampf((K.face[k].t - K.face[k].rise - K.face[k].hold) / K.face[k].melt, 0.0f, 1.0f)
+                    + 16.0f * (1.0f - fm_clampf(K.face[k].t / K.face[k].rise, 0.0f, 1.0f));
     }
-    for (k = 0; k < 3; k++) {
-        const oval_t *a = &K.f.oa[k], *b = &K.f.ob[k];
-        float hx = (float)a->x + (float)(b->x - a->x) * e, hy = (float)a->y + (float)(b->y - a->y) * e;
-        hole[k][0] = ox + (hx * ca - hy * sa) * grow;
-        hole[k][1] = oy + (hx * sa + hy * ca) * grow;
-        hole[k][2] = ((float)a->rx + (float)(b->rx - a->rx) * e) * grow;
-        hole[k][3] = ((float)a->ry + (float)(b->ry - a->ry) * e) * grow;
-        hole[k][4] = (float)(b->in ? b->in : a->in);
-    }
-    for (row = 0; row < 4; row++) {                  /* how far inside it each place is: a few rows a frame, it moves slowly */
-        y = (int32_t)K.f.lrow;
-        K.f.lrow = K.f.lrow + 1u >= LG ? 0u : K.f.lrow + 1u;
+    for (k = 0; k < 4; k++)
+        wander((uint32_t)k, dt, 8.0f, 84.0f);
+    lx = cosine(0.56f + 0.10f * sine(K.t * 0.0113f));         /* the light goes slowly from one side to over the brow */
+    ly = sine(0.56f + 0.10f * sine(K.t * 0.0113f));
+    for (row = 0; row < 5; row++) {                          /* a few rows a frame: all of it moves slowly */
+        y = (int32_t)K.lrow;
+        K.lrow = K.lrow + 1u >= LG ? 0u : K.lrow + 1u;
         for (x = 0; x < LG; x++) {
-            float px = ((float)x + 0.5f) * (WF / LG), py = ((float)y + 0.5f) * (WF / LG), near2 = 1e9f, nx = 0.0f, ny = 0.0f, d, z, lit, x0 = o[OUT - 1][0], y0 = o[OUT - 1][1];
-            uint32_t in = 0;
-            for (i = 0; i < OUT; i++) {
-                float x1 = o[i][0], y1 = o[i][1], ex = x1 - x0, ey = y1 - y0, wx = px - x0, wy = py - y0, t, dx, dy;
-                t = fm_clampf((wx * ex + wy * ey) / (ex * ex + ey * ey + 1e-4f), 0.0f, 1.0f);
-                dx = wx - ex * t;
-                dy = wy - ey * t;
-                d = dx * dx + dy * dy;
-                if (d < near2) {
-                    near2 = d;
-                    nx = dx;
-                    ny = dy;
+            float px = ((float)x + 0.5f) * (WF / LG), py = ((float)y + 0.5f) * (WF / LG), z = 0.0f, tone;
+            for (k = 0; k < 4; k++) {                        /* the murk: long soft things, turning as they go */
+                float dx = px - K.s[k].x, dy = py - K.s[k].y, c = cosine(K.s[k].h), s = sine(K.s[k].h);
+                float u = dx * c + dy * s, w = dy * c - dx * s + 0.006f * u * u * (k & 1 ? 1.0f : -1.0f);
+                float q = u * u * 0.00020f + w * w * (k & 1 ? 0.0026f : 0.0011f);
+                z += q < 4.0f ? (1.0f - q * 0.25f) * (1.0f - q * 0.25f) * (k == 2 ? -0.7f : 1.0f) : 0.0f;
+            }
+            tone = 0.25f + 0.17f * z;
+            for (k = 0; k < 2; k++) {
+                float h = 0.0f, gx = 0.0f, gy = 0.0f, m, l, wx, wy, e;
+                if (show[k] <= 0.004f)
+                    continue;
+                /* seen as through moving water; the more it goes, the more it runs. And seen twice, the two drawing apart */
+                wx = px + spread[k] * sine(py * 0.0061f + K.t * 0.031f + K.face[k].seed) * 0.8f;
+                wy = py + spread[k] * sine(px * 0.0052f - K.t * 0.024f + K.face[k].seed * 2.0f) * 0.6f;
+                for (e = -1.0f; e < 2.0f; e += 2.0f) {
+                    float ex = wx + e * spread[k] * 0.52f, ey = wy + e * spread[k] * 0.20f * K.face[k].lean;
+                    for (i = 0; i < NFEAT; i++) {
+                        const part_t *p = &part[k][i];
+                        float dy = ey - p->y, dx, q;
+                        if (dy > p->rx || dy < -p->rx)
+                            continue;
+                        dx = ex - p->x;
+                        q = 1.0f - 0.25f * (dx * dx * p->ax + dy * dy * p->ay);
+                        if (q > 0.0f) {
+                            h += q * q * p->h;
+                            gx -= q * dx * p->ax * p->h;
+                            gy -= q * dy * p->ay * p->h;
+                        }
+                    }
                 }
-                if ((y0 > py) != (y1 > py) && px < x0 + (py - y0) * ex / (ey + (ey >= 0.0f ? 1e-6f : -1e-6f)))
-                    in ^= 1u;
-                x0 = x1;
-                y0 = y1;
+                h *= 0.5f;
+                gx *= 0.5f;
+                gy *= 0.5f;
+                l = (gx * lx + gy * ly) * -1.0f;             /* turned to the light, or from it */
+                l = 0.35f + 0.56f * l / fm_sqrtf(1.0f + 0.75f * l * l) + 0.0032f * (h - 40.0f);
+                m = fm_clampf(h * 0.032f - 0.12f, 0.0f, 1.0f);
+                m = m * m * (3.0f - 2.0f * m) * show[k];
+                tone += (fm_clampf(l, 0.04f, 0.98f) - tone) * m * 0.88f;
             }
-            d = fm_sqrtf(near2);
-            /* its roundness: near an edge it turns away from us, towards the light or out of it */
-            lit = in ? -(nx * lx + ny * ly) / (d + 0.5f) : 0.0f;
-            lit *= fm_maxf(0.0f, 1.0f - d * (1.0f / 46.0f));
-            d = in ? d : -d;
-            for (k = 0; k < 3; k++)
-                if (hole[k][2] > 1.0f && hole[k][3] > 1.0f) {
-                    float hx = (px - hole[k][0]) / hole[k][2], hy = (py - hole[k][1]) / hole[k][3];
-                    float h = (1.0f - fm_sqrtf(hx * hx + hy * hy + 1e-6f)) * fm_minf(hole[k][2], hole[k][3]);
-                    d = hole[k][4] < 0.0f ? fm_minf(d, -h) : fm_maxf(d, h);
-                }
-            z = 0.5f + 0.5f * fm_clampf(d / soft, -1.0f, 1.0f);
-            z = z * z * (3.0f - 2.0f * z);
-            {   /* and the dark takes parts of it: a wide slow shadow lies over everything */
-                float sh = 0.5f + 0.5f * sine((px * lx + py * ly) * 0.0021f + 0.3f * sine((py * lx - px * ly) * 0.0024f + K.t * 0.013f) + K.t * 0.0087f);
-                z = 0.19f + z * fm_clampf(0.36f + 0.46f * lit + 0.30f * sh, 0.03f, 0.80f);
-            }
-            for (k = 0; k < 3; k++) {                /* and the drifting light there always is */
-                float dx = px - K.s[k].x, dy = py - K.s[k].y, q = (dx * dx + dy * dy) * (k == 1 ? 0.00020f : 0.00032f);
-                if (q < 1.0f)
-                    z += (1.0f - q) * (1.0f - q) * (k == 2 ? -0.12f : 0.13f);
-            }
-            M.lids.to[y * LG + x] = (uint8_t)(int32_t)(fm_clampf(z, 0.0f, 1.0f) * 255.0f);
+            M.lids.to[y * LG + x] = (uint8_t)(int32_t)(fm_clampf(tone, 0.0f, 1.0f) * 255.0f);
         }
     }
+    r = (uint32_t)(int32_t)(fm_minf(dt * 2.2f, 1.0f) * 256.0f);
+    n = (uint32_t)(int32_t)(fm_minf(dt * 0.13f, 1.0f) * 65536.0f);
     for (i = 0; i < LG * LG; i++) {
-        float a;
-        ease(&M.lids.f[i], (float)M.lids.to[i], dt * 2.0f);
-        ease(&M.lids.tired[i], M.lids.f[i], dt * 0.10f);             /* an eye tires of what it looks at: then sees its ghost */
-        a = M.lids.f[i] - 0.34f * (M.lids.tired[i] - 90.0f);
-        M.lids.tone[(i / LG) * (LG + 1) + i % LG] = (uint8_t)(int32_t)fm_clampf(a * (0.94f + 0.10f * K.tide), 0.0f, 255.0f);
+        int32_t f = (int32_t)M.lids.f[i], g = (int32_t)M.lids.tired[i], a;
+        f += (((int32_t)M.lids.to[i] << 8) - f) * (int32_t)r >> 8;
+        g += ((f - g) >> 2) * (int32_t)(n >> 2) >> 12;       /* an eye tires of what it looks at: then sees its ghost */
+        M.lids.f[i] = (uint16_t)f;
+        M.lids.tired[i] = (uint16_t)g;
+        a = (f - ((g - (62 << 8)) * 3 >> 3)) >> 8;
+        M.lids.tone[(i / LG) * (LG + 1) + i % LG] = (uint8_t)clamp_(a, 0, 255);
     }
     for (y = 0; y < LG; y++)
         M.lids.tone[y * (LG + 1) + LG] = M.lids.tone[y * (LG + 1) + LG - 1];
@@ -632,8 +584,9 @@ static void lids(const view_t *v, float dt)
             + (M.lids.tone[g + LG + 1u] * (256u - tx) + M.lids.tone[g + LG + 2u] * tx) * ty;
         t >>= 16;                                    /* 0..255 */
         {
-            uint32_t q = rnd(), n = (q >> 5) & 255u, d = (n * n) >> 8;          /* (more dark than light) */
-            uint32_t val = d < t ? 12u + ((t * t * (30u + (n >> 2))) >> 14) : 4u;
+            uint32_t q = rnd(), dark = (q >> 5) & 255u, d = (dark * dark) >> 8;          /* (more dark than light) */
+            /* (no two flecks quite one shade: the screen has so few this dark that they would all change tint at once) */
+            uint32_t val = (d < t ? 9u + ((t * t * (30u + (dark >> 2))) >> 14) : 0u) + ((q >> 22) & 7u);
             fb[at] = (uint8_t)((val > 127u ? 127u : val) | (t + ((q >> 14) & 63u) < 124u ? 128u : 0u));
         }
     }

@@ -42,6 +42,33 @@ tap HOME
 wait 1500
 expect page 0
 shot inverse.png
+# HOME: the processor. Held, it stays; let go, it leaves by itself; tapped, it stays a moment; over a page, the page shuts first
+press HOME
+wait 6000
+expect page 4
+shot cpu.png
+release HOME
+wait 1000
+expect page 4
+wait 3500
+expect page 0
+tap HOME
+wait 1000
+expect page 4
+wait 3500
+expect page 0
+tap GLO
+wait 300
+press HOME
+wait 200
+expect page 0
+wait 600
+expect page 4
+turn K1 1
+expect picture 1
+release HOME
+wait 4500
+expect page 0
 # FX, straight from another page
 tap GLO
 wait 100

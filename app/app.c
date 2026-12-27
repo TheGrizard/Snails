@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* Snails: the app. Two buttons: REC grows a new shell, PLAY stops and starts it; MASTER is the volume. Three
  * pages, each on its button: GLO (the picture, the kind of sound), FX (reverb, tape) and ARP (USB AUDIO, as on its
- * siblings After Images, Expectation Reality, Wavers, Bubble Gardens). Everything else on the panel only breathes. Part of the unity build (device/unity.c, host/plat_host.c): gfx.c, announce.c in scope. */
+ * siblings After Images, Expectation Reality, Wavers, Bubble Gardens). HOME, held or tapped: how the FM-1 is doing. Everything else on the panel only breathes. Part of the unity build (device/unity.c, host/plat_host.c): gfx.c, announce.c in scope. */
 #include "fastmath.h"
 #include "dsp/snail.h"
 #include "dsp/look.h"
@@ -25,8 +25,12 @@ static struct {
     uint32_t msg_t, msg_ms;              /* when the words came, how long they stay */
     uint32_t page, shown, page_t;        /* the page open (PG_), the one still fading; when it was last touched */
     float t, page_a;                     /* page_a: how far the page has faded in, 0..1 */
+    uint32_t home_t, cpu, peak, read_t;  /* HOME's reading: when it was pressed; the load now, and the most this shell took */
+    uint32_t xr_seen, xr_save, save_t;   /* the sound's drops: a save makes one that nobody hears, kept apart */
+    float dt;                            /* a frame's length, smoothed */
+    uint8_t store;                       /* 0 nothing saved yet since switched on, 1 it worked, 2 it didn't */
 } ui;
-enum { PG_NONE, PG_USB, PG_GLO, PG_FX };
+enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU };
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
 static const char *const PICTURE[5] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR"};
 static const int8_t WORLD[5] = {-1, W_LIDS, W_TRAILS, W_SAND, W_FUR};
@@ -217,6 +221,31 @@ static void fx_input(const int32_t *k)
         }
     }
 }
+/* HOME: how the FM-1 is doing, as on the siblings (there a tap; here a tap or held) */
+static void home_page(void)
+{
+    ui.page = ui.shown = PG_CPU;
+    ui.page_t = plat_ms();
+    ui.msg[0] = 0;
+    if (ann_on())
+        ann_say("PROCESSOR", 0, ANN_NOW);
+}
+static uint32_t drops(void) { return plat_xruns() - ui.xr_save; }
+static void measure(uint32_t now)
+{
+    uint32_t c = plat_cpu_pct(), x = plat_xruns();
+    if (x != ui.xr_seen) {
+        if (ui.save_t && now - ui.save_t < 500u)
+            ui.xr_save += x - ui.xr_seen;
+        ui.xr_seen = x;
+    }
+    if (c > ui.peak)
+        ui.peak = c;
+    if (now - ui.read_t >= 400u) {               /* (slowly enough to read) */
+        ui.read_t = now;
+        ui.cpu = c;
+    }
+}
 /* A page's button opens it, and shuts it; HOME shuts any. Off a page the knobs are read and let go, so a turn made
  * earlier never lands here */
 static void page_input(uint32_t down)
@@ -237,9 +266,21 @@ static void page_input(uint32_t down)
             ann_say(!ui.page ? "SNAILS" : ui.page == PG_USB ? "USB AUDIO" : ui.page == PG_GLO ? "GLOBAL" : "EFFECTS", 0, ANN_NOW);
         return;
     }
-    if (down >> B_HOME & 1u)
+    if (down >> B_HOME & 1u) {
+        ui.home_t = plat_ms();
+        if (ui.page == PG_NONE || ui.page == PG_CPU)
+            home_page();
+        else
+            ui.page = PG_NONE;
+    } else if (ui.btn >> B_HOME & 1u) {          /* held: there as long as it is (over a page: that shut first) */
+        if (ui.page == PG_CPU)
+            ui.page_t = plat_ms();
+        else if (!ui.page && plat_ms() - ui.home_t > 500u)
+            home_page();
+    }
+    if (ui.page == PG_CPU && plat_ms() - ui.page_t > 3500u)
         ui.page = PG_NONE;
-    if (!ui.page)
+    if (!ui.page || ui.page == PG_CPU)
         return;
     if (k[0] || k[1] || k[2] || k[3])
         ui.page_t = plat_ms();
@@ -271,6 +312,7 @@ static void input(void)
         int fresh = ui.want == 1u;
         snail_sound(set.sound);
         snail_new(ui.want_seed);
+        ui.peak = 0;
         ui.want = 0;
         ui.saved = 0;
         if (fresh) {                             /* (SOUND turned while it sleeps: it stays asleep) */
@@ -292,7 +334,8 @@ static void keep(void)                       /* the shell and USB AUDIO remember
     if (ui.saved || now - ui.quiet_t < 500u)
         return;
     set.seed = snail_seed();
-    plat_store_save(OBJ_SETTINGS, &set, sizeof set);
+    ui.store = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? 1u : 2u;
+    ui.save_t = plat_ms() | 1u;
     ui.saved = 1;
 }
 
@@ -346,14 +389,13 @@ static void page_text(int32_t x, int32_t y, int32_t room, const char *t, uint16_
     else
         cv_text(x, y + 4, &FONT_XS, t, c);
 }
-static void number(char *n, uint32_t v)      /* 0..100 */
+static void number(char *n, uint32_t v)      /* 0..9999 */
 {
-    uint32_t k = 0;
-    if (v >= 100u)
-        n[k++] = '1';
-    if (v >= 10u)
-        n[k++] = (char)('0' + v / 10u % 10u);
-    n[k++] = (char)('0' + v % 10u);
+    uint32_t k = 0, d;
+    v = v > 9999u ? 9999u : v;
+    for (d = 1000u; d; d /= 10u)
+        if (v >= d || d == 1u)
+            n[k++] = (char)('0' + v / d % 10u);
     n[k] = 0;
 }
 static void draw_page(uint32_t y0)           /* over the band from row y0: the picture dimmed under it, never gone */
@@ -361,7 +403,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
     int32_t top = PAGE_Y - (int32_t)y0;
     uint32_t i, a = (uint32_t)(int32_t)(ui.page_a * 27.0f);
     uint16_t val = (uint16_t)look_text(ui.page_a), lab = swap16(blend(0u, swap16(val), 21u)), dim = (uint16_t)look_text(0.25f * ui.page_a);
-    char n[4];
+    char n[8];
     if (top >= 60)
         return;
     for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 60u; i++)
@@ -387,6 +429,25 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         page_text(10, top + 64, 108, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);
         page_text(126, top + 64, 112, set.sound == SOUND_INVERSE ? "INVERSE" : "DRONE", val);
+    } else if (ui.shown == PG_CPU) {
+        static const char *const NAME[4] = {"CPU %", "PEAK %", "DROPS", "FRAMES"};
+        uint32_t is[4];
+        is[0] = ui.cpu;
+        is[1] = ui.peak;
+        is[2] = drops();
+        is[3] = (uint32_t)(int32_t)(1.0f / fm_maxf(ui.dt, 0.01f) + 0.5f);
+        cv_text(6, top + 4, &FONT_B, "PROCESSOR", val);
+        cv_text(6, top + 27, &FONT_XS, ui.store == 0u ? "NOTHING SAVED YET" : ui.store == 1u ? "SAVING OK" : "NOT SAVING", lab);
+        for (i = 0; i < 4u; i++) {
+            int32_t x = 10 + (int32_t)i * 58;
+            number(n, is[i]);
+            cv_text(x, top + 50, &FONT_XS, NAME[i], lab);
+            page_text(x, top + 64, 52, n, val);
+        }
+        for (i = 0; i < 2u; i++) {
+            cv_rect(10 + (int32_t)i * 58, top + 90, 44, 3, dim);
+            cv_rect(10 + (int32_t)i * 58, top + 90, (int32_t)((is[i] > 100u ? 100u : is[i]) * 44u / 100u), 3, val);
+        }
     } else {
         static const char *const NAME[NFX] = {"SPACE", "SIZE", "TAPE", "GRAIN"};
         cv_text(6, top + 4, &FONT_B, "EFFECTS", val);
@@ -431,6 +492,7 @@ void app_ui_init(void)
         words("SNAILS", 4500u);
     }
     ui.last = plat_ms();
+    ui.dt = 0.034f;
 }
 
 void app_frame(void)
@@ -440,6 +502,7 @@ void app_frame(void)
     view_t v;
     input();
     keep();
+    measure(now);
     if (ann_on() && ann_where())
         ann_say(snail_playing() ? "SNAILS PLAYING" : "SNAILS STOPPED", snail_name(), ANN_NOW);
     ann_tick(now);
@@ -447,6 +510,7 @@ void app_frame(void)
         return;
     dt = (float)(now - ui.last) * 0.001f;
     ui.last = now;
+    ui.dt += (dt - ui.dt) * 0.06f;
     ui.t += dt * (5.0f / 60.0f);
     ui.t -= fm_floorf(ui.t);
     snail_view(&v);

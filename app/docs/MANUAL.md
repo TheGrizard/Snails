@@ -12,6 +12,7 @@ Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. Y
 - **MASTER** is the volume.
 - **GLO** opens the picture and the kind of sound, **FX** the effects, **ARP** USB AUDIO, for recording (all below). Each button also
   shuts its page, as HOME does; left alone, a page shuts itself after twenty seconds.
+- **HOME**, held or tapped, shows how the FM-1 is doing (below).
 
 Nothing else does anything. The keys' lights spread and draw back with the breath.
 
@@ -27,7 +28,7 @@ Each new shell brings a different kind of picture from the last. None is a loop;
 
 ![Lids, trails and sand](img/shells.png)
 
-- **Lids**: what you see with your eyes shut. Out of the grain comes a face, a hand, a bird; it holds, melts, and is something else.
+- **Lids**: what you see with your eyes shut. Murk, and now and then a face that nearly comes out of it, then blurs and slides apart. Sometimes another comes up through it.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
 - **Fur**: a hide of fine hairs, with something moving about underneath. REC never picks this one; you can.
@@ -76,6 +77,21 @@ the speaker down too, under the volume knob. ARP again or HOME closes the page; 
 Your choices on every page are kept with the shell when you stop with PLAY. The FM-1 doesn't play the computer's sound.
 
 Record in stereo, and keep it stereo: the binaural part is lost in mono.
+
+## HOME: how the FM-1 is doing
+
+![The PROCESSOR page](img/cpu.png)
+
+Hold HOME to keep it up, or tap it for a few seconds' look. If a page is open, HOME shuts that first.
+
+| Reading | What it says |
+|---|---|
+| **CPU %** | how much of its time the processor needs for the sound, now |
+| **PEAK %** | the most it has needed since this shell began |
+| **DROPS** | times the sound has missed its moment since you switched on: a click or a gap. It should stay at 0 |
+| **FRAMES** | pictures a second |
+
+The line above them says whether your settings are being saved. If you hear crackles, these are the numbers to report.
 
 ## Take care
 

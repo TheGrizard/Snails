@@ -27,8 +27,10 @@ beats, prime lengths, each holding one pitch for minutes.
 *Fur*: 1,156 hairs, each an oscillator leaning towards its neighbours, so as the drone falls into step the nap settles; something goes
 about underneath and combs it. *Trails*: seven snails, each a stretch of the drone's pitch; a trail is as wide as its voice was
 loud, notched by the beat, and they follow one another's trails until they tire of it. *Sand*: 7,600 grains on a plate shaken by the
-six loudest notes, creeping to where it is still. *Lids*: grain, and in it one of fourteen shapes, lit from one side,
-that comes clear, melts and is another; an eye tires of it, and its ghost stays. REC deals lids (most often), trails or sand; GLO, PICTURE holds one,
+six loudest notes, creeping to where it is still. *Lids*: murk made of grain, and in it a face,
+of 22 soft hills and hollows under one low light: no outline is drawn, so it is there only where the light catches it. Each part comes
+into focus, and goes out of it, in its own time; it is seen twice, the two drawing apart as it goes; no two faces are alike, and two may
+pass through each other. An eye tires of it, and its ghost stays. REC deals lids (most often), trails or sand; GLO, PICTURE holds one,
 the fur too.
 
 **The inverse** (GLO, SOUND). No drone: events, and the time between them. Each ear gets its own line in its own voice (a pitch-modulated
@@ -50,7 +52,7 @@ keeps five to eight steps.
 
 - Tones made at 11.025 kHz, air at 22.05, both brought up to 44.1. Blocks of 5.8 ms.
 - About 42-52 million x86 instructions a second. By Expectation Reality's calibration that is roughly half of one FM-1 core.
-  An estimate: not yet measured on an FM-1. One core, no radio.
-- The picture: 0.4 to 2 million x86 instructions a frame, up to 30 frames a second.
-- Memory, from the FM-1 build: about 305 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
+  An estimate: not yet measured on an FM-1; HOME shows the real figure there. One core, no radio.
+- The picture: 0.4 to 2 million x86 instructions a frame (lids 1.6 to 2), up to 30 frames a second.
+- Memory, estimated for v0.4: about 305 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.

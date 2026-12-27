@@ -21,5 +21,5 @@ said is that some sounds make it easier for a willing listener. Nothing here was
 
 Flashes at 3 to 30 a second are what mostly set off photosensitive seizures
 ([Epilepsy Society](https://epilepsysociety.org.uk/node/3176)); broadcast rules allow three a second at most. So the pulse is
-never shown, and every light takes about a third of a second or more to change. Measured over twelve shells, three of each kind of picture, twenty seconds each, in every
+never shown, and every light takes about a third of a second or more to change. Measured over seventeen shells (every kind of picture, eleven minutes in all), in every
 10 x 10 pixel block: 1 flash in the worst second. That is a check of the picture, not a medical clearance.

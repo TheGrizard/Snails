@@ -14,7 +14,7 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It records** straight into a computer over USB, in stereo.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
 - **It opens up**: a vast reverb and a granular tape delay.
-- **It shows you a small world**: shapes behind your eyelids that melt into one another, snail trails, shaken sand, combed fur.
+- **It shows you a small world**: faces that nearly surface behind your eyelids and blur apart, snail trails, shaken sand, combed fur.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.

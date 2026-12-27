@@ -17,9 +17,13 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   symmetry, glow or iridescence; four worlds that behave (FUR, TRAILS, SAND, LIDS: look.c), two flat inks on a dark ground; REC never
   deals the same world twice running. New pictures: something odd with its own behaviour, not a pattern in new colours.
 - v0.3 heard and seen: LIDS his favourite, "not bothered about fur" (so REC never deals it; GLO can). Asked for (v0.4): snails with round
-  tips; "more definable morphable shapes in lids" (forms.h: 14 outlines, lit from one side so they stay half-seen, never icons); PICTURE
+  tips; "more definable morphable shapes in lids" (14 drawn outlines: refused, below); PICTURE
   on GLO; "an inverse drone mode ... binaurally different sounds" (GLO, SOUND: snail.c, the inverse); "expansive ambient reverb and
   granular multi tap tape delay" (FX: SPACE, SIZE, TAPE, GRAIN; from 0, 60, 0, 25). Settings version 3.
+- v0.4 before its release: INVERSE "great just what I wanted" (leave it alone). LIDS' drawn shapes (hand, tree, hare...) refused: "more
+  abstract ... just faces appearing out of the murk and melting away like ghostly images blurred apart". So look.c's lids: faces only,
+  relief under a low light, no outlines, never quite clear. No pictures of things. "Have you got the processor measure when I hold home?":
+  HOME held or tapped = CPU, PEAK, DROPS, FRAMES, saving (siblings: a tap).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules
@@ -34,7 +38,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1: CPU (docs/MACHINE.md, Numbers), frame rate, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): CPU (docs/MACHINE.md, Numbers), frame rate, how the low end sits on its speaker.
 
 ## Map
 

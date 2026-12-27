@@ -4,7 +4,7 @@
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
-world to the screen: half-seen shapes behind your eyelids, melting into one another; snails writing the drone down as they crawl; or
+world to the screen: faces that nearly come out of the murk behind your eyelids, then blur apart; snails writing the drone down as they crawl; or
 sand creeping on a shaken plate.
 
 ![Lids, trails and sand](docs/shells.png)
@@ -36,11 +36,12 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR) and SOUND (DRONE, INVERSE) |
 | **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN |
+| **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
 
 **INVERSE** is the drone's other half: no held sound at all. Each ear gets different sounds, and the rhythm is only there once your brain
 has put the two together. Headphones, always.
 
-HOME shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
+HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.
 
 ## What is inside
