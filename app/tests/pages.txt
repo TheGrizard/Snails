@@ -125,3 +125,47 @@ wait 5000
 expect picture 1
 expect sound 0
 expect rolled 1
+# GLO's other two: SPEED from 50, DRIFT from 0; and the third sound
+expect speed 50
+expect drift 0
+tap HOME
+wait 100
+expect page 0
+tap GLO
+wait 300
+expect page 2
+turn K2 -4
+expect speed 30
+turn K2 40
+expect speed 100
+turn K2 -10
+expect speed 50
+turn K4 7
+expect drift 35
+turn K3 1
+wait 100
+expect sound 1
+turn K3 1
+wait 9000
+expect sound 2
+expect vol 100
+shot eden.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 2
+turn K4 -40
+expect drift 0
+wait 300
+# ARP: USB AUDIO, again MIDI, again shut
+tap ARP
+wait 300
+expect page 1
+tap ARP
+wait 800
+expect page 5
+expect clock 0
+expect notes 0

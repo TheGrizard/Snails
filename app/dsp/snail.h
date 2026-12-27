@@ -48,8 +48,10 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE };       /* the two ways a shell can sound (snail.c: the inverse) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
+
+typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
 
 typedef struct {                        /* what the eyes need of the ears */
     float tide;                         /* the breath, 0 empty .. 1 full */
@@ -73,6 +75,11 @@ void snail_render(int32_t *lr, uint32_t n, float gain);   /* 256 frames, 24-bit,
 void snail_sound(int mode);                       /* for the next shell taken up: snail_new after it, the same seed or another */
 int snail_sounds(void);                           /* the way it sounds, or is about to */
 void snail_fx(uint32_t which, uint32_t v);        /* 0..100 each; 0 0 0 0: none of it */
+void snail_speed(uint32_t v);                     /* 0..100, 50 as it was grown: how fast it changes (x 1/4..4), its pulse and breath (x 1/2..2) */
+void snail_drift(uint32_t v);                     /* 0..100, 0 as it was grown: fades, sides, crowds and gaps, out of tune, out of time */
+void snail_follow(float hz, float at);            /* a clock's beat: beats a second, and where in the beat it is now, 0..1 (< 0: not said). 0 0: let go */
+uint32_t snail_clock(uint32_t *ms);               /* the beat as a clock of 6 to the beat, 16.16; and what a millisecond adds */
+int snail_note(note_t *n);                        /* where snail_render is called, after it: the notes it played. 0: no more */
 void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
 void snail_view(view_t *v);

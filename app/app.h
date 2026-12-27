@@ -10,6 +10,8 @@
 void app_splash(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_CANVAS_PX (240u * 60u)       /* the screen in four bands: the pool's RAM goes to the sound */
+#define APP_TICK                         /* 1 kHz: CLOCK OUT, even to the millisecond */
+void app_tick(void);
 #define APP_DIM_LEVELS                   /* the keys' glow at any brightness: they breathe */
 
 /* the store: the shell playing, and the panel's calibration */

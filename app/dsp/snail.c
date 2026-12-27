@@ -19,6 +19,8 @@
 #define FRAC (1.0f / 8388608.0f)
 
 float sn_sin[SN_TAB + 1u];
+/* DRIFT, 0..1, and what it does this block (drift_step): the pitch step bent, each section's fade, the crowd, the sides */
+static float drift, turn = TURN, fades[8], crowd_ = 1.0f, late_;
 #ifdef SNAIL_TOOL
 float sn_solo[NORG] = {1, 1, 1, 1, 1, 1, 1, 1};
 float sn_skip = 1.0f;
@@ -65,7 +67,15 @@ static const uint32_t APL[6] = {59, 113, 167, 61, 131, 179};
 enum { RUN, DISSOLVE, WIPE };
 static struct {
     /* shared with the main loop */
-    volatile uint32_t playing, want, cur, clean, sound, fxw[NFX];
+    volatile uint32_t playing, want, cur, clean, sound, fxw[NFX], driftw;
+    volatile int32_t speedw;
+    volatile float f_hz;                           /* the clock followed: beats a second (0: none), and where in its beat it was */
+    volatile uint32_t f_ph, f_new;
+    volatile uint32_t v_clk, v_cinc;               /* the beat as a clock, 6 to the beat, 16.16: where the last block ended; a ms of it */
+    float rate, tempo, easy, slip;                       /* SPEED: how fast things change, how fast the pulse goes; DRIFT's leaning on it */
+    uint32_t rng2, f_at, hushed;
+    walk_t dw[14];
+    float side[2];
     uint32_t mode;                                 /* the shell's own, taken up with it */
     float fxk[NFX];                                /* the effects, gliding to where the knobs are */
     volatile float v_tide, v_depth, v_sync, v_vol, v_beat, v_breath, v_secs;
@@ -151,7 +161,7 @@ static inline float smooth(float t) { return t * t * (3.0f - 2.0f * t); }
 
 static float wander(walk_t *w)                    /* one step of a slow wander */
 {
-    w->t += w->dt;
+    w->t += w->dt * E.rate;
     if (w->t >= 1.0f) {
         w->t -= 1.0f;
         w->a = w->b;
@@ -165,6 +175,84 @@ static void wander_init(walk_t *w, float secs)
     w->b = 2.0f * unit() - 1.0f;
     w->t = unit();
     w->dt = DT / (secs * span(0.8f, 1.25f));
+}
+
+/* DRIFT: things come and go more, wander further to the sides, thin out and crowd together, lean out of tune and out of
+ * time. At 0 none of this is there at all (and it has dice of its own, so that a shell at 0 is the same shell) */
+enum { DW_BEND = 8, DW_BEND2, DW_CROWD, DW_TIME, DW_SIDE };
+static void drift_born(void)
+{
+    static const float SECS[14] = {17, 23, 13, 19, 29, 15, 21, 25, 7, 5, 11, 9, 12, 16};
+    uint32_t i, keep = E.rng;
+    E.rng = E.rng2 = keep ^ 0x3C6EF372u ? keep ^ 0x3C6EF372u : 5u;
+    for (i = 0; i < 14u; i++)
+        wander_init(&E.dw[i], SECS[i]);
+    E.rng2 = E.rng;
+    E.rng = keep;
+    E.side[0] = E.side[1] = 0.0f;
+}
+static float drift_step(void)                     /* returns the second bend, for the voices over the bed */
+{
+    uint32_t i, keep = E.rng;
+    float w[14], to = (float)E.driftw * 0.01f, sp = (float)E.speedw * 0.01f;
+    drift += (to - drift) * (DT / 0.8f);
+    if (drift < 0.002f && to <= 0.0f)
+        drift = 0.0f;
+    E.rate += (fm_exp2f(4.0f * sp) - E.rate) * (DT / 0.6f);       /* a quarter .. four times */
+    E.tempo += (fm_exp2f(2.0f * sp) - E.tempo) * (DT / 1.5f);     /* half .. twice */
+    if (!E.speedw && fm_fabsf(E.rate - 1.0f) < 0.002f && fm_fabsf(E.tempo - 1.0f) < 0.002f)
+        E.rate = E.tempo = 1.0f;
+    E.easy = 1.0f / fm_sqrtf(fm_maxf(E.rate, 0.5f));
+    E.rng = E.rng2;
+    for (i = 0; i < 14u; i++)
+        w[i] = wander(&E.dw[i]);
+    E.rng2 = E.rng;
+    E.rng = keep;
+    for (i = 0; i < 8u; i++)                      /* a slow fade for each, down to almost nothing and up past where it was */
+        fades[i] = 1.0f + drift * (fm_clampf(0.62f + 1.25f * w[i], 0.03f, 1.45f) - 1.0f);
+    crowd_ = fm_exp2f(2.4f * drift * w[DW_CROWD]);
+    late_ = drift * fm_clampf(0.18f - 0.55f * w[DW_CROWD], 0.0f, 0.75f);
+    E.slip = fm_exp2f(0.55f * drift * drift * w[DW_TIME]);
+    E.side[0] = 0.62f * drift * w[DW_SIDE];
+    E.side[1] = 0.95f * drift * w[DW_SIDE + 1];
+    turn = TURN * (1.0f + 0.022f * drift * drift * w[DW_BEND]);
+    return TURN * (1.0f + 0.034f * drift * drift * w[DW_BEND2]);
+}
+static inline float faded(uint32_t i, float x) { return x * fades[i & 7u]; }
+static inline float crowd(void) { return crowd_; }
+static inline int stray(float p) { return drift > 0.0f && unit() < p; }      /* DRIFT's dice: at 0 never even thrown */
+static float astray(float lg) { return stray(0.30f * drift) ? lg + (unit() < 0.5f ? 1.0f : -1.0f) : lg; }
+
+/* What is played, told to whoever wants it as notes (MIDI, the app's): the audio puts them in, the audio takes them out */
+#define NNOTE 32u
+static note_t notes[NNOTE];
+static uint32_t note_w, note_r;
+static void tell(uint32_t ch, float hz, float vel, float secs)               /* secs 0: let go of it */
+{
+    note_t *n = &notes[note_w % NNOTE];
+    int32_t k = (int32_t)(12.0f * fm_log2f(hz * (1.0f / 440.0f)) + 69.5f);
+    if (note_w - note_r >= NNOTE || k < 0 || k > 127)
+        return;
+    n->ch = (uint8_t)ch;
+    n->note = (uint8_t)k;
+    n->vel = secs > 0.0f ? (uint8_t)(int32_t)fm_clampf(18.0f + 100.0f * vel, 1.0f, 127.0f) : 0u;
+    n->blocks = (uint16_t)(int32_t)fm_clampf(secs * (1.0f / DT), 1.0f, 65000.0f);
+    note_w++;
+}
+static void hush(void)                            /* let go of everything */
+{
+    note_t *n = &notes[note_w % NNOTE];
+    if (note_w - note_r >= NNOTE)
+        note_r = note_w - NNOTE + 1u;
+    n->ch = 255u;
+    note_w++;
+}
+int snail_note(note_t *n)
+{
+    if (note_r == note_w)
+        return 0;
+    *n = notes[note_r++ % NNOTE];
+    return 1;
 }
 
 static inline float look(const float *t, uint32_t ph)
@@ -244,12 +332,14 @@ static void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, fl
     o->r = r;
 }
 
+static void eden_tables(void);
 void sn_tables(void)
 {
     uint32_t i;
     for (i = 0; i <= SN_TAB; i++)
         sn_sin[i] = fm_sinf(FM_TWO_PI * (float)i / (float)SN_TAB);
     sn_sin[SN_TAB] = sn_sin[0];
+    eden_tables();
 }
 
 static const shell_t *S(void) { return &shells[E.cur]; }
@@ -265,6 +355,7 @@ static float step_lg(const shell_t *s, int32_t k)
 
 /* --------------------------------------------------------------- a new life --- */
 static void inverse_born(void);
+static void eden_born(void);
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
@@ -354,6 +445,10 @@ static void born(void)                            /* the shell just swapped in: 
         E.hd[i][0].rate = E.hd[i][1].rate = 1.0f;
     }
     inverse_born();
+    drift_born();
+    if (E.mode == SOUND_EDEN)
+        eden_born();
+    hush();
     E.ms = 0.0f;
     E.lev = 1.0f;
 }
@@ -396,7 +491,7 @@ static int wipe(void)
 }
 
 /* ------------------------------------------------- time: the breath, the depth, the beat --- */
-static uint32_t tick, tick_at, inhale;            /* this block: the beat fell (and where in it); a breath began */
+static uint32_t tick, half, tick_at, inhale;      /* this block: the beat fell (and where in it), or the half of one; a breath began */
 
 static void clocks(void)
 {
@@ -414,7 +509,7 @@ static void clocks(void)
     slow = 0.5f + 0.5f * fm_sinf(FM_TWO_PI * (E.age * (1.0f / 520.0f) - fm_floorf(E.age * (1.0f / 520.0f))) + 1.2f);
     E.depth = d * (0.84f + 0.16f * slow);
     /* the breath: from an easy resting pace to about six a minute; in for four parts, out for six */
-    E.breath = mix(8.6f, s->breath_to, E.depth) * (1.0f + 0.03f * wander(&E.bw));
+    E.breath = mix(8.6f, s->breath_to, E.depth) * (1.0f + 0.03f * wander(&E.bw)) * E.tempo;
     E.tide_ph += E.breath * (1.0f / 60.0f) * DT;
     inhale = 0;
     if (E.tide_ph >= 1.0f) {
@@ -427,10 +522,34 @@ static void clocks(void)
     E.orbit += DT * E.breath * (1.0f / 60.0f) * 0.2f * (float)s->turn;       /* once round in five breaths */
     E.orbit -= fm_floorf(E.orbit);
     /* the beat: from the slow edge of alpha down into theta */
-    E.beat = mix(8.0f, s->beat_to, E.depth);
-    E.beat_inc = (uint32_t)(E.beat * TURN);
+    if (E.f_new) {                                           /* a clock is followed: its beat, and its place in it */
+        E.f_new = 0;
+        E.f_at = E.f_ph;
+    }
+    if (E.f_hz > 0.0f) {
+        float hz = E.f_hz;
+        int32_t off;
+        E.beat += (hz - E.beat) * (DT / 0.25f);
+        E.beat_inc = (uint32_t)(E.beat * TURN);
+        E.f_at += (uint32_t)(hz * TURN) * N;
+        off = (int32_t)(E.f_at - E.beat_ph - E.beat_inc * N) / (int32_t)(N * 24u);      /* caught up with, never jumped to */
+        E.beat_inc += (uint32_t)fm_clampf((float)off, -0.25f * (float)E.beat_inc, 0.25f * (float)E.beat_inc);
+    } else {
+        float hz = mix(8.0f, s->beat_to, E.depth) * E.tempo * E.slip;
+        if (E.tempo == 1.0f && E.slip == 1.0f && !E.f_at)
+            E.beat = hz;
+        else {
+            E.beat += (hz - E.beat) * (DT / 0.5f);           /* (and let go of gently) */
+            if (fm_fabsf(E.beat - hz) < 0.001f)
+                E.f_at = 0;
+        }
+        E.beat_inc = (uint32_t)(E.beat * TURN);
+    }
     E.beat_ph += E.beat_inc * N;
     tick = E.beat_ph < old;
+    half = tick || (old < 0x80000000u && E.beat_ph >= 0x80000000u);
+    E.v_clk = (E.beats + (tick ? 1u : 0u)) * 393216u + (E.beat_ph >> 16) * 6u;
+    E.v_cinc = (uint32_t)(E.beat * 393.216f);
     if (tick) {
         E.beats++;
         tick_at = (0u - old) / E.beat_inc;
@@ -441,7 +560,8 @@ static void clocks(void)
     for (i = 0; i < NORG; i++) {
         float w = s->w[i], to, sky = wander(&E.weather[i]);
         to = E.age < s->on[i] ? 0.0f : w * (i == O_SWARM ? 1.0f + 0.15f * sky : fm_maxf(0.0f, 0.78f + 0.5f * sky));
-        if (E.mode == SOUND_INVERSE)                      /* no drone: only the trail, behind what the inverse plays */
+        to = faded(i, to);
+        if (E.mode != SOUND_DRONE)                        /* no drone: only the trail, behind what the inverse plays, or Eden */
             to = i == O_TRAIL ? 0.26f + 0.34f * w : 0.0f;
 #ifdef SNAIL_TOOL
         to *= sn_solo[i];
@@ -476,7 +596,7 @@ static void swarm(void)
             w[i] = a[i] + open * (b[i] - a[i]);
     }
     /* now and then one of the upper places leaves for a neighbour: quiet first, then moved, then back. One at a time */
-    E.place_t -= DT;
+    E.place_t -= DT * E.rate;
     if (E.place_t <= 0.0f) {
         uint32_t base;
         g = 3u + rnd() % 4u;
@@ -493,7 +613,7 @@ static void swarm(void)
             E.place[g] = E.place_want[g];
         sw = wander(&E.gw[g]);
         hz = s->root * fm_exp2f(E.place[g]);
-        inc = hz * TURN;
+        inc = hz * turn;
         iinc = (uint32_t)inc;
         lv = LEVEL[g] * fm_exp2f(s->tilt * ((float)g - 2.0f) * 0.4f) * amp * E.placef[g] * (1.0f + (g ? 0.3f : 0.1f) * sw)
              * (1.0f - SWELL[g] * (1.0f - E.tide)) * (g > 3u ? 1.0f - 0.35f * E.depth : 1.0f);
@@ -521,7 +641,7 @@ static void swarm(void)
                 float dev = E.sdet[g][i] * s->spread * (1.0f + 0.25f * (float)g)
                             + (couple * (rs * cs[i] - rc * sn[i]) - pin * sn[i]) * (1.0f / FM_TWO_PI);
                 float p = E.span_[g][i], v = lv * (k ? 1.5f * bdepth * (g ? 1.0f : 0.45f) : 1.0f);
-                o->inc = rinc + (uint32_t)(int32_t)(dev * TURN);
+                o->inc = rinc + (uint32_t)(int32_t)(dev * turn);
                 osc_to(o, v * (1.0f - p) * 0.62f, v * (1.0f + p) * 0.62f);
                 osc_run(o, g < 4u ? E.lo : E.hi, near_l, near_r);
             }
@@ -550,8 +670,12 @@ static void thread(void)
             E.th_step = n / 2;
         if (E.th_step > 2 * n + n / 2)
             E.th_step = 2 * n + n / 2;
+        if (amp > 0.01f)
+            tell(2u, s->root * fm_exp2f(E.th_lg[E.th_now]), 0.0f, 0.0f);
         E.th_now ^= 1u;
         E.th_lg[E.th_now] = 2.0f + step_lg(s, E.th_step);
+        if (amp > 0.01f)
+            tell(2u, s->root * fm_exp2f(E.th_lg[E.th_now]), amp * 2.0f, 60.0f);
     }
     vib = 0.0022f * isin((uint32_t)(E.tide_ph * 4294967040.0f) * 3u);
     for (i = 0; i < 2u; i++) {
@@ -560,8 +684,8 @@ static void thread(void)
         hz = s->root * fm_exp2f(E.th_lg[i] + vib);
         v = amp * E.th_env[i] * fm_minf(1.0f, 330.0f / hz + 0.25f);
         bh = hz + E.beat;
-        E.th[i][0].inc = (uint32_t)(hz * TURN);
-        E.th[i][1].inc = (uint32_t)(bh * TURN);
+        E.th[i][0].inc = (uint32_t)(hz * turn);
+        E.th[i][1].inc = (uint32_t)(bh * turn);
         osc_to(&E.th[i][0], v, v * 0.12f);
         osc_to(&E.th[i][1], v * 0.12f, v);
         osc_run(&E.th[i][0], E.hi, far_l, far_r);
@@ -581,7 +705,7 @@ static void twin(float *L, float *R)
     float amp = E.org[O_SWARM] * s->twin * 0.075f * (0.55f + 0.45f * E.depth) * (0.8f + 0.2f * E.tide);
     for (i = 0; i < 2u; i++) {
         float hz = s->root * (i ? 6.0f : 4.0f), v = amp * (i ? 0.55f : 1.0f);
-        E.twin[i][0].inc = (uint32_t)(hz * TURN);
+        E.twin[i][0].inc = (uint32_t)(hz * turn);
         E.twin[i][1].inc = E.twin[i][0].inc + E.beat_inc;
         osc_to(&E.twin[i][0], i ? 0.0f : v, i ? v : 0.0f);
         osc_to(&E.twin[i][1], i ? v : 0.0f, i ? 0.0f : v);
@@ -639,7 +763,7 @@ static void well(void)
             if (lg > 6.6f || lg < 0.0f)
                 v = 0.0f;
             hz = s->root * fm_exp2f(lg);
-            o->inc = (uint32_t)(hz * TURN);
+            o->inc = (uint32_t)(hz * turn);
             {   /* a coil round the head: each octave a third of a turn further on, all turning together */
                 ear_t e = head(hz, 0.9f * isin((uint32_t)((E.orbit + (lg + (float)i * 1.5f) * 0.333f) * 65536.0f) << 16));
                 osc_to(o, v * e.l, v * e.r);
@@ -722,8 +846,8 @@ static void pluck(float hz, float amp, float tau, float m2, float r2, float pan,
     if (p->b * (1.0f - p->d) * 2.72f * (p->l + p->r) > 0.004f)
         return;                                              /* all still sounding: this one is let go, not cut in */
     p->ph = p->ph2 = 0;
-    p->inc = (uint32_t)(hz * TURN);
-    p->inc2 = (uint32_t)(hz * r2 * TURN);
+    p->inc = (uint32_t)(hz * turn);
+    p->inc2 = (uint32_t)(hz * r2 * turn);
     p->wait = wait;
     p->d = fm_expf(-1.0f / (tau * SN_SR));
     p->a = 2.71828f / (tau * SN_SR);
@@ -796,6 +920,10 @@ static void beats(void)
         lean += a ? 0.3f : 0.0f;
         lean += b ? 0.22f : 0.0f;
         up = mix(up, 1.0f, E.depth * 0.7f);                   /* fast at first, so every other one is lighter */
+        if (stray(late_))
+            f = 0.0f;
+        else
+            tell(0u, b ? hz * 1.5f : hz, f * lean * up, 0.12f);
         pluck(b ? hz * 1.5f : hz, f * lean * up * 1.05f * span(0.9f, 1.05f), b ? 0.026f : 0.021f, 0.22f, 2.0f,
               ((E.beats & 1u) ? 0.22f : -0.22f), tick_at, 0);
     }
@@ -805,8 +933,11 @@ static void beats(void)
         E.ringn[i] = 0;
         if (unit() < 0.012f)                                  /* a ring changes its note once in many turns */
             ((shell_t *)s)->ring_deg[i] = rnd() % s->ndeg + (i == 2u ? s->ndeg : 0u);
-        if (dr > 0.004f && unit() < 0.93f) {
+        if (dr > 0.004f && unit() < 0.93f && !stray(late_)) {
             float hz = s->root * fm_exp2f(3.0f + step_lg(s, (int32_t)s->ring_deg[i]) - (i == 0u ? 1.0f : 0.0f));
+            if (drift > 0.0f)
+                hz = s->root * fm_exp2f(astray(fm_log2f(hz / s->root)));
+            tell(1u, hz, dr * 0.6f, 0.4f);
             pluck(hz, dr * 0.62f * span(0.7f, 1.0f) * fm_minf(1.0f, 420.0f / hz + 0.2f), span(0.13f, 0.24f) * (1.0f + 0.7f * E.depth),
                   0.16f, i == 1u ? 2.756f : 2.0f, 0.95f * isin((uint32_t)((E.orbit * 3.0f + (float)i * 0.3333f) * 65536.0f) << 16), tick_at, 1);
         }
@@ -819,7 +950,7 @@ static void blooms(void)
     const shell_t *s = S();
     uint32_t i, j;
     float amp = E.org[O_BLOOM], pulse = icos(E.beat_ph);
-    if (inhale && amp > 0.02f && unit() < 0.42f) {
+    if (inhale && amp > 0.02f && unit() < 0.42f * crowd()) {
         bloom_t *b = &E.bl[E.bloom_turn];
         if (!b->on) {
             float base = 2.0f + step_lg(s, (int32_t)(rnd() % (s->ndeg * 2u)));
@@ -834,7 +965,7 @@ static void blooms(void)
                 while (hz > 3200.0f)
                     hz *= 0.5f;
                 b->o[j].ph = rnd();
-                b->o[j].inc = (uint32_t)(hz * TURN);
+                b->o[j].inc = (uint32_t)(hz * turn);
                 b->o[j].l = b->o[j].r = 0.0f;
                 b->late[j] = 0;
                 b->lv[j] = span(0.5f, 1.0f) / (1.0f + 0.75f * (float)j) * fm_minf(1.0f, 450.0f / hz + 0.12f);
@@ -891,10 +1022,10 @@ static void bead(float hz, float amp, float ta, float tb, float ratio, float idx
     v->da = fm_expf(-1.0f / A);
     v->db = fm_expf(-1.0f / B);
     v->ph[0] = v->ph[1] = v->phm = 0;
-    v->inc[0] = (uint32_t)((hz - split * 0.5f) * TURN);
-    v->inc[1] = (uint32_t)((hz + split * 0.5f) * TURN);
-    v->incm = (uint32_t)(hz * ratio * TURN);
-    v->rise = (int32_t)(rise * hz * TURN / B);
+    v->inc[0] = (uint32_t)((hz - split * 0.5f) * turn);
+    v->inc[1] = (uint32_t)((hz + split * 0.5f) * turn);
+    v->incm = (uint32_t)(hz * ratio * turn);
+    v->rise = (int32_t)(rise * hz * turn / B);
     v->idx = idx;
     v->wait = wait;
     if (leak >= 0.0f) {                                      /* at one ear, and only just at the other */
@@ -1001,9 +1132,15 @@ static void inverse_born(void)
 static void at_ear(uint32_t e, float lg, float amp)
 {
     const shell_t *s = S();
-    float hz = s->root * fm_exp2f(lg), morph = 1.0f + 0.7f * wander(&E.I.mw), t = E.I.tail[e] * (1.0f + 1.1f * E.depth);
+    float hz, morph = 1.0f + 0.7f * wander(&E.I.mw), t = E.I.tail[e] * (1.0f + 1.1f * E.depth);
+    if (stray(late_))
+        return;
+    e ^= stray(0.25f * drift) ? 1u : 0u;
+    amp = faded(e, amp);
+    hz = s->root * fm_exp2f(astray(lg));
     while (hz > 900.0f)
         hz *= 0.5f;
+    tell(e, hz, amp * 1.3f * (0.4f + 0.6f * E.tide), t * 1.5f);
     bead(hz, amp * (0.34f + 0.66f * E.tide) * span(0.82f, 1.0f) * fm_minf(1.0f, 330.0f / hz + 0.35f), 0.010f + 0.012f * E.depth, t,
          E.I.ratio[e], E.I.idx[e] * morph, e ? 1.0f : -1.0f, 0.05f, 0.0f, tick_at, 0.0f);
 }
@@ -1013,10 +1150,10 @@ static void inverse(void)
     int32_t n = (int32_t)s->ndeg, k;
     uint32_t e, i, j;
     float wake = fm_minf(1.0f, E.age * 0.25f);
-    E.I.chap -= DT;
+    E.I.chap -= DT * E.rate;
     if (E.I.chap <= 0.0f && inhale)                          /* (a new chapter only between two breaths) */
         inverse_deal();
-    E.I.mut -= DT;
+    E.I.mut -= DT * E.rate;
     if (E.I.mut <= 0.0f) {                                   /* and inside one, a single note changes now and then */
         e = rnd() >> 9 & 1u;
         E.I.pat[e][(rnd() >> 8) % E.I.len[e]] = (int8_t)(unit() < 0.4f ? -1 : (int32_t)((rnd() >> 8) % (s->ndeg + 2u)));
@@ -1064,6 +1201,8 @@ static void inverse(void)
             float g = 0.30f * fm_minf(1.0f, (E.age - 12.0f) * 0.1f);
             if (++E.I.heart >= s->foot[1] + 4u)
                 E.I.heart = 0;
+            if (E.I.heart == 0u || E.I.heart == 2u)
+                tell(2u, s->root * 1.5f, E.I.heart ? g : g * 1.7f, 0.15f);
             if (E.I.heart == 0u)
                 bead(s->root * 1.5f, g, 0.016f, 0.085f, 1.0f, 0.04f, 0.0f, -1.0f, 0.0f, tick_at, -0.05f);
             else if (E.I.heart == 2u)
@@ -1071,7 +1210,7 @@ static void inverse(void)
         }
     }
     /* small round drops, each rising a little as it closes, in flocks that circle the head */
-    E.I.bub -= DT;
+    E.I.bub -= DT * E.rate * crowd();
     if (E.I.bub <= 0.0f) {
         float flock = wander(&E.I.bw), side = 0.97f * isin((uint32_t)((E.orbit * 2.0f + 0.12f * unit()) * 65536.0f) << 16), hz = 380.0f * fm_exp2f(1.7f * unit());
         if (flock > 0.0f)
@@ -1097,7 +1236,7 @@ static void inverse(void)
         pass_t *p = &E.I.ps[i];
         float env, side;
         if (!p->on) {
-            p->gap -= DT;
+            p->gap -= DT * E.rate * crowd();
             if (p->gap > 0.0f)
                 continue;
             p->on = 1;
@@ -1113,7 +1252,7 @@ static void inverse(void)
             float hz = p->hz * (j == 0u ? 1.0f : j == 1u ? 2.0f : 3.0f) * (1.0f + 0.012f * side * p->from), v;
             ear_t h = head(hz, side);
             v = env * 0.20f * (j == 0u ? 1.0f : (j == 1u ? 0.42f : 0.25f) * (0.5f + 0.5f * fm_sinf(FM_TWO_PI * p->t * (float)(j + 1u))));
-            p->o[j].inc = (uint32_t)(hz * TURN);
+            p->o[j].inc = (uint32_t)(hz * turn);
             osc_to(&p->o[j], v * h.l, v * h.r);
             osc_head(&p->o[j], &p->late[j], &h, sn_sin, far_l, far_r);
         }
@@ -1124,6 +1263,9 @@ static void inverse(void)
     }
     E.sync += (0.35f + 0.55f * E.depth - E.sync) * (DT / 3.0f);
 }
+
+/* ------------------------------------------------------------------- eden --- */
+#include "eden.h"
 
 /* ------------------------------------------------------------------ trail --- */
 /* Three seconds of memory, read by three heads that never agree on which way time runs. */
@@ -1254,7 +1396,7 @@ static void trail_run(void)
     }
     for (i = 0; i < N; i++) {
         float x = (far_l[i] + far_r[i]) * 0.5f + (tr_l[i] + tr_r[i]) * fb * 0.5f + (near_l[i] + near_r[i]) * nsend
-                  + (tp_l[i] + tp_r[i]) * tfb;
+                  + (tp_l[i] + tp_r[i]) * tfb + (send_l[i] + send_r[i]) * 0.45f;
         lp += (x - lp) * 0.80f;
         hp += (lp - hp) * 0.06f;
         x = fm_clampf(lp - hp, -1.2f, 1.2f);
@@ -1355,7 +1497,7 @@ static void space(float *L, float *R)
     static float vl[N], vr[N];
     uint32_t i, k;
     for (i = 0; i < N; i++) {
-        float l = near_l[i] * ns + far_l[i] * 0.42f, r = near_r[i] * ns + far_r[i] * 0.42f;
+        float l = near_l[i] * ns + far_l[i] * 0.42f + send_l[i], r = near_r[i] * ns + far_r[i] * 0.42f + send_r[i];
         hl += (l - hl) * 0.07f;                              /* no low end into the room: no mud */
         hr += (r - hr) * 0.07f;
         in[0][i] = (l - hl) * 0.5f;
@@ -1443,21 +1585,53 @@ static inline float soft(float x)                        /* never past 0.95, and
 static float slow_l[N], slow_r[N], outl[N2], outr[N2];
 static void up(const float *in, uint32_t n, float *hist, float *out);
 
+static void lean(void)                                   /* DRIFT: near things to one side, far things to another, slowly */
+{
+    static float was[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    float to[4], d[4];
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        float p = E.side[i >> 1] * (i & 1u ? -1.0f : 1.0f);          /* left first: quieter as it goes right */
+        to[i] = p > 0.0f ? 1.0f - 0.85f * p : 1.0f - 0.18f * p;
+        d[i] = (to[i] - was[i]) * (1.0f / FN);
+    }
+    for (i = 0; i < N; i++) {
+        near_l[i] *= was[0] += d[0];
+        near_r[i] *= was[1] += d[1];
+        far_l[i] *= was[2] += d[2];
+        far_r[i] *= was[3] += d[3];
+        if (E.mode == SOUND_EDEN) {
+            air_l[2u * i] *= was[0];
+            air_l[2u * i + 1u] *= was[0];
+            air_r[2u * i] *= was[1];
+            air_r[2u * i + 1u] *= was[1];
+            send_l[i] *= was[2];
+            send_r[i] *= was[3];
+        }
+    }
+    for (i = 0; i < 4u; i++)
+        was[i] = to[i];
+}
 static void block(void)
 {
     uint32_t i;
-    float ms = 0.0f, want, l0, dl;
+    float ms = 0.0f, want, l0, dl, over, airy = E.mode == SOUND_EDEN ? 1.0f - 0.38f * E.fxk[FX_SPACE] * E.fx : 0.45f;
     for (i = 0; i < N; i++)
         near_l[i] = near_r[i] = far_l[i] = far_r[i] = 0.0f;
     for (i = 0; i < NFX; i++)
         E.fxk[i] += ((float)E.fxw[i] * 0.01f - E.fxk[i]) * (DT / 0.5f);
+    over = drift_step();
     clocks();
-    if (E.mode == SOUND_INVERSE) {
+    if (E.mode == SOUND_EDEN)
+        eden();
+    else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
         inverse();
     } else {
         swarm();
+        if (drift > 0.0f)
+            turn = over;
         thread();
         well();
         air();
@@ -1465,15 +1639,19 @@ static void block(void)
         plucks();
         blooms();
     }
+    if (drift > 0.0f)
+        lean();
     trail_run();
     /* (the air went into the room at the slow rate; the dry of it goes round, below, with all its breath) */
     space(slow_l, slow_r);
     if (E.mode == SOUND_DRONE)
         twin(slow_l, slow_r);
+    else if (E.mode == SOUND_EDEN)
+        eden_twin(slow_l, slow_r);
     up(slow_l, N, E.mpl, outl);
     up(slow_r, N, E.mpr, outr);
     for (i = 0; i < N2; i++) {                           /* below 28 Hz there is only cone movement */
-        float x = outl[i] + air_l[i] * 0.45f, y = outr[i] + air_r[i] * 0.45f;
+        float x = outl[i] + air_l[i] * airy, y = outr[i] + air_r[i] * airy;
         E.hpl += (x - E.hpl) * 0.008f;
         E.hpr += (y - E.hpr) * 0.008f;
         x -= E.hpl;
@@ -1484,7 +1662,7 @@ static void block(void)
     }
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
     want = fm_clampf(want, 0.45f, 1.9f);
     l0 = E.lev;
 #ifdef SNAIL_TOOL
@@ -1531,6 +1709,11 @@ void snail_init(uint32_t seed)
     E.fade = 0.0f;
     E.gain = 0.0f;
     E.fx = 1.0f;
+    E.rate = fm_exp2f(0.04f * (float)E.speedw);
+    E.tempo = fm_exp2f(0.02f * (float)E.speedw);
+    E.slip = 1.0f;
+    if (!E.speedw)
+        E.rate = E.tempo = 1.0f;
     E.playing = 0;
     E.want = 0;
     born();
@@ -1541,6 +1724,16 @@ void snail_carry(float k) { E.gain *= k; }
 void snail_sound(int mode) { E.sound = (uint32_t)mode; }
 int snail_sounds(void) { return (int)(E.want ? E.sound : E.mode); }
 void snail_fx(uint32_t which, uint32_t v) { E.fxw[which] = v; }
+void snail_speed(uint32_t v) { E.speedw = (int32_t)v - 50; }
+void snail_drift(uint32_t v) { E.driftw = v; }
+void snail_follow(float hz, float at)
+{
+    E.f_ph = (uint32_t)(int32_t)(at * 65536.0f) << 16;
+    __asm__ volatile("" ::: "memory");
+    E.f_new = hz > 0.0f && at >= 0.0f;
+    E.f_hz = hz;
+}
+uint32_t snail_clock(uint32_t *ms) { *ms = E.v_cinc; return E.v_clk; }
 int snail_playing(void) { return (int)E.playing; }
 int snail_asleep(void) { return !E.playing && E.v_vol <= 0.0f; }
 int snail_new(uint32_t seed)
@@ -1595,6 +1788,26 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
     for (i = 0; i < NBLOOM; i++)
         for (j = 0; j < BPART; j++)
             n = put(hz, amp, n, max, &E.bl[i].o[j]);
+    if (E.mode == SOUND_EDEN) {
+        for (i = 0; i < NPART * NVO && n < max; i++) {
+            const sect_t *v = &D.st[i / NVO][i % NVO];
+            if (v->on && v->amp > 0.002f) {
+                hz[n] = S()->root * fm_exp2f(v->lg);
+                amp[n++] = v->amp;
+            }
+        }
+        for (i = 0; i < NANG && n < max; i++)
+            if (D.an[i].on && D.an[i].amp > 0.002f) {
+                hz[n] = S()->root * fm_exp2f(D.an[i].lg);
+                amp[n++] = D.an[i].amp;
+            }
+        for (i = 0; i < NHARP && n < max; i++)
+            if (D.hp[i].b > 0.02f) {
+                hz[n] = (float)D.hp[i].inc * (2.0f / TURN);
+                amp[n++] = D.hp[i].b * (D.hp[i].l + D.hp[i].r) * 1.5f;
+            }
+        return n;
+    }
     if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < NBEAD && n < max; i++)
             if (E.I.bd[i].b > 0.02f) {
@@ -1629,6 +1842,7 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
     f1 = smooth(E.fade);
     if (E.fade <= 0.0f && f0 <= 0.0f) {                   /* silent: asleep, or between two shells */
         if (E.state == DISSOLVE) {
+            hush();
             E.cur ^= 1u;
             E.mode = E.sound;
             __asm__ volatile("" ::: "memory");
@@ -1643,6 +1857,9 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
             lr[i] = 0;
         for (i = 0; i < 12u; i++)
             E.upl[i] = E.upr[i] = E.mpl[i] = E.mpr[i] = 0.0f;
+        if (!E.hushed)
+            hush();
+        E.hushed = 1u;
         E.v_vol = 0.0f;
         E.v_tide = E.tide;
         E.v_depth = E.depth;
@@ -1650,6 +1867,7 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
         E.gain = gain;
         return;
     }
+    E.hushed = 0u;
     block();
     up(outl, N2, E.upl, ul);
     up(outr, N2, E.upr, ur);

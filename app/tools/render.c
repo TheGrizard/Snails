@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] [0 drone, 1 inverse]
- * [SPACE SIZE TAPE GRAIN, 0..100 each] */
+/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] [0 drone, 1 inverse, 2 Eden]
+ * [SPACE SIZE TAPE GRAIN, 0..100 each] [SPEED, 50 as grown] [DRIFT] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -21,6 +21,8 @@ int main(int c, char **v)
     double raw = 0.0;
     if (c > 6) snail_sound(atoi(v[6]));
     for (i = 0; i < NFX && (int)i + 7 < c; i++) snail_fx(i, (unsigned)atoi(v[7 + i]));
+    if (c > 11) snail_speed((unsigned)atoi(v[11]));
+    if (c > 12) snail_drift((unsigned)atoi(v[12]));
     snail_init(seed);
     snail_play(1);
     if (solo >= 0) for (i = 0; i < NORG; i++) sn_solo[i] = (int)i == solo;
@@ -30,7 +32,7 @@ int main(int c, char **v)
     t0 = clock();
     for (i = 0; i < blocks; i++) {
         snail_render(lr, 256, 8300000.0f);
-        for (k = 0; k < 512; k++) raw += pow((double)lr[k] / 8300000.0 / (double)sn_lev, 2.0) / 512.0 / blocks;
+        for (k = 0; k < 512; k++) raw += pow((double)lr[k] / 8300000.0 / (double)(sn_lev > 0.01f ? sn_lev : 1.0f), 2.0) / 512.0 / blocks;
         if (f) for (k = 0; k < 512; k++) le(f, (unsigned)(lr[k] >> 8), 2);
     }
     snail_view(&w);

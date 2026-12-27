@@ -1,0 +1,88 @@
+# Snails: MIDI. ARP twice; K1 CLOCK, K2 NOTES OUT, K3 the channels
+wait 6000
+expect notes 0
+expect midi_out 0
+tap ARP
+wait 100
+tap ARP
+wait 800
+expect page 5
+# NOTES OUT: what it plays, from each of the three sounds; off again, everything let go of
+turn K2 1
+expect notes 1
+turn K3 3
+expect chan 3
+wait 9000
+shot midi.png
+wait 20000
+expect played 1
+tap GLO
+wait 100
+turn K3 1
+wait 15000
+expect sound 1
+expect played 1
+turn K3 1
+wait 16000
+expect sound 2
+expect played 1
+# stopped, nothing hangs
+tap PLAY
+wait 5000
+expect asleep 1
+expect held 0
+tap PLAY
+wait 9000
+tap ARP
+wait 100
+tap ARP
+wait 100
+turn K2 -1
+wait 200
+expect notes 0
+expect held 0
+# CLOCK OUT: even to the tick, start and stop with PLAY
+turn K1 1
+wait 100
+expect clock 1
+turn K1 1
+wait 1500
+expect clock 2
+expect_out USB FA
+expect clocks 1
+wait 10000
+expect even 1
+out
+tap PLAY
+wait 100
+expect_out USB FC
+wait 4000
+out
+tap PLAY
+wait 1000
+expect_out USB FA
+expect_out USB F8
+wait 5000
+tap HOME
+wait 100
+tap ARP
+wait 100
+tap ARP
+wait 100
+# CLOCK IN: 21 ms apart is 119 a minute, a sixteenth is 7.94 a second: found, kept to; let go of when it stops
+turn K1 -1
+wait 100
+expect clock 1
+clock 600 21
+expect follow 79
+expect beat 79
+expect playing 1
+shot follow.png
+midi FC
+wait 100
+expect playing 0
+midi FA
+wait 100
+expect playing 1
+wait 3000
+expect follow 0

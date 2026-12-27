@@ -9,13 +9,16 @@
 #define SET_MAGIC 0x314C4E53u            /* "SNL1" */
 typedef struct {
     uint32_t magic;
-    uint32_t version;                    /* 3 (2: before GLO and FX; 1: before USB AUDIO) */
+    uint32_t version;                    /* 4 (3: before SPEED, DRIFT and MIDI; 2: before GLO and FX; 1: before USB AUDIO) */
     uint32_t seed;                       /* the shell it was on when it was last stopped */
     uint8_t usb_full, usb_lvl;           /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN); GAIN 0..100 */
-    uint8_t picture, sound;              /* GLO: 0 REC deals it, or 1 + a world (PICTURE); SOUND_DRONE, SOUND_INVERSE */
+    uint8_t picture, sound;              /* GLO: 0 REC deals it, or 1 + a world (PICTURE); SOUND_* */
     uint8_t fx[4];                       /* SPACE, SIZE, TAPE, GRAIN: 0..100 */
-    uint32_t rsv[3];
+    uint8_t speed, drift;                /* GLO: 0..100; 50 and 0 are the shell as it was grown */
+    uint8_t clock, notes, chan, pad[3];  /* MIDI (ARP, again): CLOCK_*; NOTES OUT 0 1; its first channel, 0..13 */
+    uint32_t rsv[1];
 } settings_t;
+_Static_assert(sizeof(settings_t) == 32, "the settings' size: what is saved stays readable");
 static settings_t set;
 
 static struct {
@@ -30,21 +33,160 @@ static struct {
     float dt;                            /* a frame's length, smoothed */
     uint8_t store;                       /* 0 nothing saved yet since switched on, 1 it worked, 2 it didn't */
 } ui;
-enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU };
+enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI };
+enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
+static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
 static const char *const PICTURE[5] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR"};
 static const int8_t WORLD[5] = {-1, W_LIDS, W_TRAILS, W_SAND, W_FUR};
 #define WORD_H 26u
 static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the words, to fade them over it */
 
-/* ------------------------------------------------------------------ sound --- */
-void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+/* ------------------------------------------------------------------- MIDI --- */
+/* CLOCK, as on the siblings: INT its own pulse; IN follows a clock from USB or the MIDI jack (a pulse of Snails' is a sixteenth, or
+ * whichever doubling or halving of one it can sit still at), start and stop with it; OUT sends its own, start and stop too.
+ * NOTES OUT: what the shell plays, on three channels in a row: DRONE the foot, the drops, the line; INVERSE the left ear, the
+ * right, the low pair; EDEN the strings, harp and bells, the angels. All in the audio's time, but the clock out: the tick's */
+static struct {
+    struct { uint8_t on, ch, note; uint16_t left; } held[24];
+    uint32_t t[25], n, count, per, ago, was_play, was_out, was_notes;      /* CLOCK IN: its last 25 clocks; how many to a pulse */
+    volatile uint32_t out, want, inc, pos, next;                           /* CLOCK OUT, 16.16 clocks */
+    float hz;
+} mid;
+#ifdef PLAT_HOST
+static struct { uint32_t ons, offs, clocks, last, lo, hi; } saw_;       /* the simulator's checks: notes on and off, the clock's gaps */
+#define SAW(...) __VA_ARGS__
+#else
+#define SAW(...)
+#endif
+static void send1(uint32_t st) { plat_midi_send(0x0Fu | st << 8, TO_USB); }
+static void note_send(uint32_t on, uint32_t ch, uint32_t note, uint32_t vel)
+{
+    SAW(*(on ? &saw_.ons : &saw_.offs) += 1u;)
+    plat_midi_send((on ? 0x09u | (0x90u | ch) << 8 : 0x08u | (0x80u | ch) << 8) | note << 16 | vel << 24, TO_USB);
+}
+static void held_off(uint32_t i)
+{
+    note_send(0, mid.held[i].ch, mid.held[i].note, 0);
+    mid.held[i].on = 0;
+}
+static void notes_out(void)                       /* once a block, after the render */
+{
+    note_t n;
+    uint32_t i, free_, on = set.notes;
+    for (i = 0; i < 24u; i++)
+        if (mid.held[i].on && (!on || mid.held[i].left == 0u || --mid.held[i].left == 0u))
+            held_off(i);
+    while (snail_note(&n)) {
+        if (!on)
+            continue;
+        free_ = 24u;
+        if (n.ch != 255u)
+            n.ch = (uint8_t)((n.ch + set.chan) & 15u);
+        for (i = 0; i < 24u; i++) {
+            if (!mid.held[i].on)
+                free_ = i;
+            else if (n.ch == 255u || (mid.held[i].ch == n.ch && mid.held[i].note == n.note)) {
+                held_off(i);
+                free_ = i;
+            }
+        }
+        /* (never a note without the room to let go of all that is held) */
+        if (n.ch != 255u && n.vel && free_ < 24u && plat_midi_out_room(TO_USB) > 26u) {
+            mid.held[free_].on = 1;
+            mid.held[free_].ch = n.ch;
+            mid.held[free_].note = n.note;
+            mid.held[free_].left = n.blocks;
+            note_send(1, n.ch, n.note, n.vel);
+        }
+    }
+}
+#ifdef PLAT_HOST                                  /* (the simulator's own time: its 24 MHz clock is the computer's) */
+#define now24() (plat_ms() * 1000u * PLAT_TICKS_PER_US)
+#define came24() now24()
+#else
+#define now24() plat_ticks24()
+#define came24() plat_midi_in_t24()
+#endif
+static void clock_came(uint32_t at)               /* at: when, on plat_ticks24's clock */
+{
+    uint32_t i, k = mid.n < 24u ? mid.n : 24u;
+    if (k && at - mid.t[(mid.n - 1u) % 25u] > PLAT_TICKS_PER_US * 400000u)
+        k = mid.n = 0u;                           /* it had stopped: timed afresh */
+    mid.t[mid.n++ % 25u] = at;
+    mid.ago = 0;
+    mid.count++;
+    if (k >= 6u) {
+        float c = (float)k * 1.0e6f * (float)PLAT_TICKS_PER_US / (float)(at - mid.t[(mid.n - 1u - k) % 25u]), hz = c / (float)(mid.per ? mid.per : 6u);
+        i = mid.per ? mid.per : 6u;
+        while (hz > 8.8f && i < 48u) { hz *= 0.5f; i *= 2u; }
+        while (hz < 3.4f && i > 3u && !(i & 1u)) { hz *= 2.0f; i /= 2u; }
+        mid.per = i;
+        mid.hz = hz;
+        snail_follow(hz, (float)((mid.count - 1u) % i) / (float)i + (float)(now24() - at) * (1.0e-6f / (float)PLAT_TICKS_PER_US) * hz);
+    }
+}
+static void midi_in(void)
 {
     uint32_t pkt;
     int port;
+    while (plat_midi_in(&pkt, &port)) {
+        uint32_t st = pkt >> 8 & 0xFFu;
+        if (set.clock != CLOCK_IN)
+            continue;
+        if (st == 0xF8u)
+            clock_came(came24());
+        else if (st == 0xFAu || st == 0xFBu) {
+            if (st == 0xFAu)
+                mid.count = 0;                    /* (the next clock is the first) */
+            snail_play(1);
+        } else if (st == 0xFCu)
+            snail_play(0);
+    }
+    if (mid.hz > 0.0f && (set.clock != CLOCK_IN || ++mid.ago > 172u)) {      /* gone for a second: its own pulse again */
+        mid.hz = 0.0f;
+        mid.n = 0;
+        snail_follow(0.0f, 0.0f);
+    }
+}
+static void clock_out(void)                       /* once a block: where the tick's clock should be */
+{
+    uint32_t on = set.clock == CLOCK_OUT, play = (uint32_t)snail_playing(), inc, at = snail_clock(&inc);
+    if (on && play && (!mid.was_play || !mid.was_out)) {
+        mid.pos = at;
+        mid.next = (at / 393216u + 1u) * 393216u;             /* from the next pulse */
+        send1(0xFAu);
+    } else if (mid.was_out && mid.was_play && (!on || !play))
+        send1(0xFCu);
+    if (at - mid.want > 0x40000000u)                          /* a new shell: its beats begin again */
+        mid.pos = at, mid.next = (at / 65536u + 1u) * 65536u;
+    mid.want = at;
+    mid.inc = inc;
+    mid.out = on && play;
+    mid.was_play = play;
+    mid.was_out = on;
+}
+void app_tick(void)
+{
+    int32_t off;
+    if (!mid.out)
+        return;
+    off = (int32_t)(mid.want - mid.pos) / 48;
+    off = off > (int32_t)(mid.inc / 2u) ? (int32_t)(mid.inc / 2u) : off < -(int32_t)(mid.inc / 2u) ? -(int32_t)(mid.inc / 2u) : off;
+    mid.pos += mid.inc + (uint32_t)off;
+    if ((int32_t)(mid.pos - mid.next) >= 0) {
+        mid.next += 65536u;
+        send1(0xF8u);
+        SAW({ uint32_t t = plat_ms(), g = t - saw_.last; saw_.last = t; if (saw_.clocks++) { saw_.lo = g < saw_.lo ? g : saw_.lo; saw_.hi = g > saw_.hi ? g : saw_.hi; } else saw_.lo = 999u, saw_.hi = 0u; })
+    }
+}
+
+/* ------------------------------------------------------------------ sound --- */
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
     float g;
-    while (plat_midi_in(&pkt, &port))
-        ;                                /* nobody plays a snail */
+    midi_in();                           /* (a clock, if it is to be followed; nobody plays a snail) */
     g = (float)master_q12 * (1.0f / 4096.0f);
     if (set.usb_full & 1u)
         g *= (float)set.usb_lvl * (float)set.usb_lvl * 0.0001f;      /* GAIN, on MASTER's own curve; 100 is full scale */
@@ -59,6 +201,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
     }
     snail_render(lr, n, g * 8300000.0f);
+    notes_out();
+    clock_out();
 }
 void app_panic(void) { snail_panic(); }
 
@@ -81,6 +225,8 @@ static void chosen(void)                 /* GLO's and FX's settings, to the pict
     snail_sound(set.sound);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
+    snail_speed(set.speed);
+    snail_drift(set.drift);
 }
 static void usb_set(void) { plat_usb_audio_full(set.usb_full & 1u); snail_clean(set.usb_full >> 1 & 1u); }
 
@@ -88,24 +234,32 @@ void app_init(void)
 {
     const uint8_t *id = plat_chip_uid();
     uint32_t i;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version < 1u || set.version > 3u) {
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version < 1u || set.version > 4u) {
         set.magic = SET_MAGIC;
         set.version = 0u;
         set.seed = 0u;
-        for (i = 0; i < 3u; i++)
-            set.rsv[i] = 0u;
     }
     if (set.version < 2u || set.usb_full > 3u || set.usb_lvl > 100u) {   /* new, or from before USB AUDIO: its shell kept */
         set.usb_full = 0u;                                               /* as the siblings start: MIX, MASTER, 80 */
         set.usb_lvl = 80u;
         set.version = 2u;
     }
-    if (set.version < 3u || set.picture > 4u || set.sound > 1u) {        /* new, or from before GLO and FX: the rest kept */
+    if (set.version < 3u || set.picture > 4u || set.sound >= NSOUND) {   /* new, or from before GLO and FX: the rest kept */
         set.picture = 0u;
         set.sound = SOUND_DRONE;
         for (i = 0; i < NFX; i++)
             set.fx[i] = i == FX_SIZE ? 60u : i == FX_GRAIN ? 25u : 0u;
         set.version = 3u;
+    }
+    if (set.version < 4u || set.speed > 100u || set.drift > 100u || set.clock >= NCLOCK || set.notes > 1u || set.chan > 13u) {
+        set.speed = 50u;                                                 /* new, or from before these: as it always was */
+        set.drift = 0u;
+        set.clock = CLOCK_INT;
+        set.notes = 0u;
+        set.chan = 0u;
+        set.pad[0] = set.pad[1] = set.pad[2] = 0u;
+        set.rsv[0] = 0u;
+        set.version = 4u;
     }
     for (i = 0; i < NFX; i++)
         set.fx[i] = set.fx[i] > 100u ? 100u : set.fx[i];
@@ -192,9 +346,9 @@ static const char *usb_input(int32_t k1, int32_t k3, int32_t k4)
     ui.saved = 0;
     return say;
 }
-/* GLO: K1 PICTURE, K3 SOUND. The picture changes at once, through the dark; the sound dissolves into the same shell, the
+/* GLO: K1 PICTURE, K2 SPEED, K3 SOUND, K4 DRIFT. The picture changes at once, through the dark; the sound dissolves into the same shell, the
  * other way of hearing it */
-static const char *glo_input(int32_t k1, int32_t k3)
+static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
 {
     const char *say = 0;
     int32_t p = (int32_t)set.picture + k1;
@@ -205,13 +359,50 @@ static const char *glo_input(int32_t k1, int32_t k3)
         ui.saved = 0;
         say = PICTURE[p];
     }
-    if (k3 && (k3 > 0 ? SOUND_INVERSE : SOUND_DRONE) != (int)set.sound) {
-        set.sound = k3 > 0 ? SOUND_INVERSE : SOUND_DRONE;
+    p = (int32_t)set.sound + k3;
+    if (k3 && p >= 0 && p < (int32_t)NSOUND) {
+        set.sound = (uint8_t)p;
         ui.saved = 0;
         if (!ui.want)
             ui.want_seed = snail_seed();
-        ui.want = 2;
-        say = k3 > 0 ? "INVERSE" : "DRONE";
+        ui.want = ui.want == 1u ? 1u : 2u;
+        say = SOUND[p];
+    }
+    p = (int32_t)set.speed + k2 * 5;
+    p = p < 0 ? 0 : p > 100 ? 100 : p;
+    if (k2 && p != (int32_t)set.speed) {
+        set.speed = (uint8_t)p;
+        snail_speed(set.speed);
+        ui.saved = 0;
+    }
+    p = (int32_t)set.drift + k4 * 5;
+    p = p < 0 ? 0 : p > 100 ? 100 : p;
+    if (k4 && p != (int32_t)set.drift) {
+        set.drift = (uint8_t)p;
+        snail_drift(set.drift);
+        ui.saved = 0;
+    }
+    return say;
+}
+/* MIDI: K1 CLOCK, K2 NOTES OUT, K3 the first of its three channels (while notes go out) */
+static const char *midi_input(int32_t k1, int32_t k2, int32_t k3)
+{
+    const char *say = 0;
+    int32_t p = (int32_t)set.clock + k1;
+    if (k1 && p >= 0 && p < (int32_t)NCLOCK) {
+        set.clock = (uint8_t)p;
+        ui.saved = 0;
+        say = CLOCK[p];
+    }
+    if (k2 && (k2 > 0) != (int)set.notes) {
+        set.notes = k2 > 0;
+        ui.saved = 0;
+        say = k2 > 0 ? "ON" : "OFF";
+    }
+    p = (int32_t)set.chan + k3;
+    if (k3 && set.notes && p >= 0 && p <= 13) {
+        set.chan = (uint8_t)p;                       /* (what is held is let go of where it began: note_out) */
+        ui.saved = 0;
     }
     return say;
 }
@@ -265,13 +456,13 @@ static void page_input(uint32_t down)
     for (i = 0; i < 4u; i++)
         k[i] = plat_enc(EN[i]);
     if (hit) {
-        ui.page = ui.page == hit ? PG_NONE : hit;
+        ui.page = hit == PG_USB && ui.page == PG_USB ? PG_MIDI : hit == PG_USB && ui.page == PG_MIDI ? PG_NONE : ui.page == hit ? PG_NONE : hit;
         if (ui.page)
             ui.shown = ui.page;
         ui.page_t = plat_ms();
         ui.msg[0] = 0;
         if (ann_on())
-            ann_say(!ui.page ? "SNAILS" : ui.page == PG_USB ? "USB AUDIO" : ui.page == PG_GLO ? "GLOBAL" : "EFFECTS", 0, ANN_NOW);
+            ann_say(!ui.page ? "SNAILS" : ui.page == PG_USB ? "USB AUDIO" : ui.page == PG_MIDI ? "MIDI" : ui.page == PG_GLO ? "GLOBAL" : "EFFECTS", 0, ANN_NOW);
         return;
     }
     if (down >> B_HOME & 1u) {
@@ -297,7 +488,9 @@ static void page_input(uint32_t down)
     if (ui.page == PG_USB)
         say = usb_input(way(k[0]), way(k[2]), k[3]);
     else if (ui.page == PG_GLO)
-        say = glo_input(way(k[0]), way(k[2]));
+        say = glo_input(way(k[0]), k[1], way(k[2]), k[3]);
+    else if (ui.page == PG_MIDI)
+        say = midi_input(way(k[0]), way(k[1]), way(k[2]));
     else if (ui.page == PG_FX)
         fx_input(k);
     if (say && ann_on())
@@ -359,7 +552,7 @@ static void lights(const view_t *v)
         if (k - 13 <= r && 13 - k <= r)
             keys |= 1u << k;
     plat_dim_ns(500u + (uint32_t)(int32_t)(2300.0f * tide));
-    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB ? 1u << B_ARP : ui.page == PG_GLO ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), 0u, 1u << B_REC | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
+    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB || ui.page == PG_MIDI ? 1u << B_ARP : ui.page == PG_GLO ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), 0u, 1u << B_REC | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
 }
 
 /* -------------------------------------------------------------- the screen --- */
@@ -434,11 +627,34 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         }
     } else if (ui.shown == PG_GLO) {
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
-        page_text(10, top + 64, 108, PICTURE[set.picture], val);
+        page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);
-        page_text(126, top + 64, 112, set.sound == SOUND_INVERSE ? "INVERSE" : "DRONE", val);
+        page_text(126, top + 64, 54, SOUND[set.sound], val);
+        for (i = 0; i < 2u; i++) {
+            int32_t x = 68 + (int32_t)i * 116, is = i ? set.drift : set.speed;
+            number(n, (uint32_t)is);
+            cv_text(x, top + 50, &FONT_XS, i ? "DRIFT" : "SPEED", lab);
+            page_text(x, top + 64, 52, n, val);
+            cv_rect(x, top + 90, 44, 3, dim);
+            cv_rect(x, top + 90, is * 44 / 100, 3, val);
+        }
+    } else if (ui.shown == PG_MIDI) {
+        cv_text(6, top + 4, &FONT_B, "MIDI", val);
+        cv_text(6, top + 27, &FONT_XS, set.clock == CLOCK_IN ? (mid.hz > 0.0f ? "FOLLOWING A CLOCK" : "WAITING FOR A CLOCK") : set.clock == CLOCK_OUT ? "SENDING ITS CLOCK BY USB" : "ITS OWN TIME", lab);
+        cv_text(10, top + 50, &FONT_XS, "CLOCK", lab);
+        page_text(10, top + 64, 52, CLOCK[set.clock], val);
+        cv_text(68, top + 50, &FONT_XS, "NOTES", lab);
+        page_text(68, top + 64, 52, set.notes ? "ON" : "OFF", val);
+        if (set.notes) {
+            number(n, set.chan + 1u);
+            i = set.chan > 8u ? 2u : 1u;
+            n[i++] = '-';
+            number(n + i, set.chan + 3u);
+            cv_text(126, top + 50, &FONT_XS, "CHANNELS", lab);
+            page_text(126, top + 64, 108, n, val);
+        }
     } else if (ui.shown == PG_CPU) {
         static const char *const NAME[4] = {"CPU %", "PEAK %", "DROPS", "FRAMES"};
         uint32_t is[4];
@@ -550,6 +766,20 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
         shell_fx(snail_seed(), f);
         *got = !memcmp(f, set.fx, NFX);
     } else if (!strcmp(what, "frames")) *got = (int)(1.0f / ui.dt + 0.5f);
+    else if (!strcmp(what, "speed")) *got = set.speed;
+    else if (!strcmp(what, "drift")) *got = set.drift;
+    else if (!strcmp(what, "clock")) *got = set.clock;
+    else if (!strcmp(what, "notes")) *got = set.notes;
+    else if (!strcmp(what, "chan")) *got = set.chan;
+    else if (!strcmp(what, "played")) *got = saw_.ons > 0u, saw_.ons = 0;       /* notes went out since last asked */
+    else if (!strcmp(what, "held")) {
+        uint32_t i;
+        for (*got = 0, i = 0; i < 24u; i++)
+            *got += mid.held[i].on;
+    } else if (!strcmp(what, "clocks")) *got = saw_.clocks > 55u && saw_.clocks < 85u, saw_.clocks = 0;     /* (in a second and a half, a new shell) */
+    else if (!strcmp(what, "even")) *got = saw_.clocks > 100u && saw_.hi - saw_.lo < 3u;       /* the gaps between clocks alike, to 2 ms */
+    else if (!strcmp(what, "follow")) *got = (int)(mid.hz * 10.0f + 0.5f);
+    else if (!strcmp(what, "beat")) *got = (int)(v.beat * 10.0f + 0.5f);
     else if (!strcmp(what, "space")) *got = set.fx[FX_SPACE];
     else if (!strcmp(what, "size")) *got = set.fx[FX_SIZE];
     else if (!strcmp(what, "tape")) *got = set.fx[FX_TAPE];

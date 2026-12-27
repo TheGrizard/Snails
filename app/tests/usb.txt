@@ -57,12 +57,15 @@ wait 3000
 wavstop
 usbwavstop
 master 4096
-# HOME shuts it; so does ARP; and so do twenty seconds alone
+# HOME shuts it; so does ARP, by way of MIDI; and so do twenty seconds alone
 tap HOME
 wait 100
 expect page 0
 tap ARP
 wait 50
+tap ARP
+wait 50
+expect page 5
 tap ARP
 wait 50
 expect page 0
