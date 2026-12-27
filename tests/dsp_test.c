@@ -273,7 +273,7 @@ int main(void)
         }
         printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / NSOUND], DR[seed / NSOUND],
                seed % NSOUND == 0 ? "drone" : seed % NSOUND == 1 ? "inverse" : seed % NSOUND == 2 ? "Eden" : seed % NSOUND == 3 ? "Babel" : seed % NSOUND == 4 ? "Runes" : "Liminal", 10 * log10(e), quiet / 172 / 1.3, worst, on);
-        CHECK(10 * log10(e) > -30 && 10 * log10(e) < -11, "SPEED or DRIFT: the level");
+        CHECK(10 * log10(e) > (seed % NSOUND == SOUND_LIMINAL ? -36 : -30) && 10 * log10(e) < (seed % NSOUND == SOUND_LIMINAL ? -20 : -11), "SPEED or DRIFT: the level");
         CHECK(worst < (seed % NSOUND == 2 ? 0.3 : 0.2), "a click");
         CHECK(on > 5, "no notes");
     }
@@ -325,7 +325,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
             e = 10 * log10(e);
-            CHECK(e > -29 && e < -11, "rolled %u: %.1f dB", seed, e);
+            CHECK(e > (seed % NSOUND == SOUND_LIMINAL ? -36 : -29) && e < (seed % NSOUND == SOUND_LIMINAL ? -20 : -11), "rolled %u: %.1f dB", seed, e);
             if (e < lo2) lo2 = e;
             if (e > hi2) hi2 = e;
         }
@@ -353,7 +353,7 @@ int main(void)
             }
         }
         printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 5 ? "Liminal" : seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
-        CHECK(10 * log10(e) > -28 && 10 * log10(e) < -11, "the effects ran away, or died");
+        CHECK(10 * log10(e) > (seed == SOUND_LIMINAL ? -36 : -28) && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < (seed == 2 ? 0.3 : 0.2), "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }

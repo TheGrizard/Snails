@@ -52,6 +52,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - And then: "when turning corners the detail on the wall vanishes I don't mind having smooth walls"; "make it like a liminal space like backrooms that would be
   awesome"; "weird stuff that isn't supposed to be there like in backrooms"; "a liminal sound personality". So MAZE is an empty building (doorways, strip
   lights, odd things of boxes: odd_put), and LIMINAL (liminal.h) the sixth SOUND, always in it at REC PICKS. Never the word "Backrooms" in the firmware: ours is its own.
+- v0.7 published. LIMINAL heard: "isn't cheesy it's just a bit loud and droney", "sounds like a synth line". So (v0.8) its electric piano and held reed are gone:
+  an out-of-tune upright piano and a plucked bass, struck and dying away; about 5 dB down; the lights and the maze's neon nearly gone in it. Hold nothing in LIMINAL.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 

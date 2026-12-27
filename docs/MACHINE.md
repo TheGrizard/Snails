@@ -77,10 +77,13 @@ each rune sets out when it must. What comes next is drawn from a table, likelier
 one had notes that slid, one was interlocking loops.)
 
 **Liminal** (GLO, SOUND; liminal.h). The shell writes a tune: two rounds of four easy-listening chords and four bars of melody, played as A A B and a round
-without the melody, on fourteen two-operator electric pianos and a reed of three odd partials, in the pulse's sixteenths. It is written to a tenth of a second
+without the melody, on fourteen struck strings (an upright piano and a plucked bass: seven partials
+each, stretched, two of them a beating pair, the high ones first to die, a felt hammer's knock, each key out by its own few cents), in the pulse's sixteenths,
+a little behind it, notes of the chord on the beat. It is written to a tenth of a second
 of tape and read back about 47 ms late, that lateness wandering by 14 ms, squashed a little, and let through two poles at 330 Hz (doors shut) to 3.2 kHz (open),
 with a further ear that is later and duller. One bar in fourteen sticks for two to five more; after 40 to 110 s it stops for 9 to 26, and one note comes back
-changed. Tubes: even partials of the root's octave, the ears a beat apart, coming and going. Footsteps, doors and a telephone go nearly all to the room. In the
+changed. Tubes: even partials of the root's octave, the ears a beat apart, some 20 dB under the tune and
+mostly off. The maze's neon is 16 dB down here, so that nothing is held. Footsteps, doors and a telephone go nearly all to the room. In the
 maze the tune is where the first lamp is.
 
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with

@@ -84,10 +84,10 @@ It has seven ways to go on, in no fixed order:
 
 As a knot tightens, the corridors of the MAZE stretch away.
 
-**LIMINAL** is a building with nobody in it. The strip lights hum, one to each ear, not quite at one pitch. Two rooms away a tune is playing for no
-one: easy chords, a melody that means well. The shell writes it, and has it played on to a tape that has been going round for thirty years. All
+**LIMINAL** is a building with nobody in it. Two rooms away a tune is playing for no one, on an old upright piano nobody has tuned: easy chords, a
+melody that means well. The shell writes it, and has it played on to a tape that has been going round for thirty years. All
 you hear is what comes through the walls: more when a door opens, less when it shuts. It sticks, and plays one bar over and over. It stops in the
-middle, and there are only the lights; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and
+middle, and there is next to nothing, a strip light perhaps; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and
 stops. A telephone rings, a long way off, and nobody answers it. With PICTURE at REC PICKS you are always in the MAZE, and there the tune has a
 place: you walk towards it, and away.
 

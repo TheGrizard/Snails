@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LIMINAL (part of snail.c): a building with nobody in it. (The owner's: "a liminal sound personality", to go with the maze, "a liminal space".)
  *
- *   LIGHTS   strip lights, humming: one tube to each ear, not quite at one pitch. Now and then a tube somewhere goes, or comes on
- *   MUSIC    a tune for nobody, two rooms away. The shell writes it (easy chords, a melody that means well) and has it played on an electric
- *            piano, a bass and something like a clarinet; it goes on to a tape that has been going round for thirty years, and all that is ever
+ *   LIGHTS   strip lights, just to be heard: one tube to each ear, not quite at one pitch, and for long stretches none
+ *   MUSIC    a tune for nobody, two rooms away. The shell writes it (easy chords, a melody that means well) and has it played on an old
+ *            upright piano nobody has tuned, and a bass, plucked: struck strings, that die away. (It was an electric piano and a held reed:
+ *            "a bit loud and droney", "sounds like a synth line".) It goes on to a tape that has been going round for thirty years, and all that is ever
  *            heard of it is what comes through the walls: more when a door opens, less when it shuts. It sticks, and plays one bar over and
  *            over; it stops, in the middle; after a while it starts again, somewhere else. When it comes back it isn't quite the same tune
  *   PEOPLE   there are none. But somebody walks about upstairs, and stops; a door shuts, a long way off; and a telephone rings that is never
@@ -11,17 +12,17 @@
  *
  * With the MAZE on the screen the music has a place in it, and is walked towards and away from (snail_place). */
 #ifdef TYPES
-#define NEP 14u
+#define NEP 14u                          /* strings that can sound at once */
+#define NPA 7u                           /* and what sounds in each: its first partial twice (two strings to a note), then the next five */
 #define TAPE_N 2048u                     /* a tenth of a second of the tape: enough for it to be unsteady in */
-typedef struct { uint32_t ph, inc, wait; float a, b, da, db, m, dm, amp; } ep_t;
+typedef struct { uint32_t ph[NPA], inc[NPA], wait; float a[NPA], now[NPA], tau, t, hold, top; } ep_t;
 typedef struct {
     ep_t ep[NEP];
-    struct { uint32_t ph, inc; float env, to, amp, vib; } reed[2];
     int16_t tape[TAPE_N];
-    uint32_t tw, reed_now, step, bar, stuck, hph[4], turns, walks, rings, kn[3], bph[3];
+    uint32_t tw, step, bar, stuck, hph[2], turns, walks, rings, kn[3], bph[3];
     int8_t tune[4][16], prog[2][4];       /* four bars: 127 nothing new, or steps of the scale. And two rounds of chords */
     float wow1, wow2, key, playing, want, quiet, door, open, side, dist, lp[2], hp, ear[2], hum[2], hum_to[2], hum_t;
-    float walk_t, walk_side, walk_dt, ring_t, ring_side, bell, thud_t, room_t, k[3], ks[3], kd[3], khz[3], pan[3], nlp[3], reel, gl, gr;
+    float walk_t, walk_side, walk_dt, ring_t, ring_side, bell, thud_t, room_t, k[3], ks[3], kd[3], khz[3], pan[3], nlp[3], reel, gl, gr, ham, hams, haml;
     walk_t age, sway;
 } liminal_t;
 #else
@@ -54,33 +55,46 @@ static void tune_new(void)
             Q.prog[b][i] = EASY_ROUND[r][i];
     }
 }
-static void ep(float semis, float vel, float secs, uint32_t wait)
+/* a string, struck: its partials a little sharp of where they should be, the high ones first to go, all of them fast at first and then
+ * slow. The key is where the tuner left it; `late` is in blocks, 6 ms */
+static void ep(float semis, float vel, float secs, uint32_t late, uint32_t who)          /* 0 the left hand, 1 the right, 2 the bass */
 {
     ep_t *v = 0;
-    float lo = 1e9f, hz = S()->root * fm_exp2f(Q.key + semis * (1.0f / 12.0f)), A = 0.0045f * SR2, B, t0;
-    uint32_t i;
+    const uint32_t bass = who == 2u;
+    float lo = 1e9f, hz = S()->root * fm_exp2f(Q.key + semis * (1.0f / 12.0f)), soft;
+    uint32_t i, k = (uint32_t)(int32_t)(semis + 60.0f) * 2654435761u ^ snail_seed();
     for (i = 0; i < NEP; i++) {
-        float e = Q.ep[i].b * Q.ep[i].amp + (Q.ep[i].a > 1e-5f ? 1.0f : 0.0f);
+        float e = Q.ep[i].wait ? 9.0f : Q.ep[i].top;
         if (e < lo) {
             lo = e;
             v = &Q.ep[i];
         }
     }
-    if (!v || lo > 0.03f)
+    if (!v || lo > 0.02f)
         return;
-    B = secs * SR2;
-    t0 = A * B / (B - A) * fm_logf(B / A);
-    v->a = (1.0f / A - 1.0f / B) / (fm_expf(-t0 / B) - fm_expf(-t0 / A));
-    v->b = 0.0f;
-    v->da = fm_expf(-1.0f / A);
-    v->db = fm_expf(-1.0f / B);
-    v->ph = 0u;
-    v->inc = (uint32_t)(hz * turn * 0.5f);
-    v->wait = wait;
-    v->m = (0.75f + 1.1f * vel) * fm_minf(1.0f, 520.0f / hz);         /* how hard it was hit is how long it barks */
-    v->dm = fm_expf(-1.0f / (0.30f * SR2));
-    v->amp = vel * fm_minf(1.0f, 420.0f / hz + 0.25f);
-    tell(hz < 160.0f ? 2u : 0u, hz, 0.4f * vel + 0.2f * Q.open, secs * 0.7f);
+    k ^= k >> 15;
+    k *= 0x2C1B3C6Du;
+    k ^= k >> 13;
+    if (!bass)
+        hz *= 1.0f + ((float)(k & 255u) - 128.0f) * ((k >> 8 & 7u) == 0u ? 0.000075f : 0.000025f);         /* (one key in eight is worse) */
+    soft = 0.62f - 0.40f * vel + hz * 0.0007f;
+    v->top = 0.0f;
+    for (i = 0; i < NPA; i++) {
+        float n = i < 2u ? 1.0f : (float)i, f = hz * n * (1.0f + (bass ? 0.00005f : 0.00035f) * n * n) + (i == 1u ? 0.35f + 0.0011f * hz : 0.0f);
+        float a = vel * isin((uint32_t)(n * (bass ? 0.11f : 0.065f) * 65536.0f) << 16) / n * 2.2f * fm_expf(-(n - 1.0f) * soft) * (i < 2u ? 0.55f : 1.0f);
+        v->ph[i] = 0u;
+        v->inc[i] = (uint32_t)(f * turn * 0.5f);
+        v->a[i] = f > 6000.0f ? 0.0f : a < 0.0f ? -a : a;
+        v->now[i] = 0.0f;
+        v->top += v->a[i];
+    }
+    v->tau = (bass ? 0.55f : 1.25f) * fm_sqrtf(220.0f / hz);
+    v->t = 0.0f;
+    v->hold = secs;
+    v->wait = late + 1u;
+    if (!bass)
+        Q.ham += 0.10f * vel;
+    tell(who, hz, 0.4f * vel + 0.2f * Q.open, secs * 0.7f);
 }
 static float easy_scale(int32_t deg)                        /* a major scale, in semitones */
 {
@@ -92,33 +106,42 @@ static float easy_scale(int32_t deg)                        /* a major scale, in
 }
 static void band(void)                                       /* once a sixteenth: what they play */
 {
-    uint32_t s = Q.step & 15u, b = Q.bar & 3u, i;
-    const int8_t *c = EASY[(uint32_t)Q.prog[(Q.bar >> 2) % 4u == 2u][b]];
-    float at;
-    if (s == 0u || s == 6u || (s == 11u && unit() < 0.5f))
-        for (i = 1; i < 5u; i++) {                           /* four fingers, not quite together */
-            at = (float)c[i] + 36.0f;
-            while (at > 48.0f + 5.0f) at -= 12.0f;
-            while (at < 41.0f) at += 12.0f;
-            ep(at - 12.0f, s ? 0.34f : 0.50f, s ? 0.55f : 1.3f, i * 17u + die(30));
+    uint32_t s = Q.step & 15u, b = Q.bar & 3u, i, round_n = (Q.bar >> 2) % 4u, sw = s & 1u ? (uint32_t)(0.16f / (E.beat * DT)) : 0u;        /* (it swings, a little) */
+    const int8_t *c = EASY[(uint32_t)Q.prog[round_n == 2u][b]];
+    float at, beat = 1.0f / fm_maxf(E.beat, 2.0f);
+    if (s == 0u || (s == 10u && (b & 1u)))                   /* the left hand, rolled a little */
+        for (i = 1; i < 4u + (s == 0u); i++) {
+            at = (float)c[i] + 24.0f;
+            while (at > 41.0f) at -= 12.0f;
+            while (at < 29.0f) at += 12.0f;
+            ep(at, (s ? 0.22f : 0.30f) + 0.06f * unit(), beat * (s ? 4.0f : 7.0f), sw + (i - 1u) * (s ? 1u : 3u) + die(2), 0u);
         }
-    if (s == 0u || s == 6u || s == 8u)
-        ep((float)c[0] + (s == 6u ? 7.0f : 0.0f) + (c[0] > 6 ? -12.0f : 0.0f) + 12.0f, s == 6u ? 0.42f : 0.66f, 0.7f, 0u);
+    if (s == 0u || (s == 8u && b != 3u))
+        ep((float)c[0] + (s ? 7.0f : 0.0f) + (c[0] + (s ? 7 : 0) > 9 ? -12.0f : 0.0f) + 12.0f, s ? 0.40f : 0.55f, beat * 6.0f, die(3), 2u);
     i = (uint32_t)Q.tune[b][s];
-    if ((int32_t)(int8_t)i != 127 && (Q.bar >> 2) % 4u != 3u) {              /* (the last time round it is left out: you find you are humming it) */
-        uint32_t n = Q.reed_now ^= 1u;
-        float hz;
-        at = easy_scale((int32_t)(int8_t)i) + 36.0f + ((Q.bar >> 2) % 4u == 2u ? 5.0f : 0.0f);
-        hz = S()->root * fm_exp2f(Q.key + at * (1.0f / 12.0f));
-        hz = hz > 900.0f ? hz * 0.5f : hz;
-        Q.reed[n].inc = (uint32_t)(hz * turn * 0.5f);
-        Q.reed[n].to = 1.0f;
-        Q.reed[n].env = 0.0f;
-        Q.reed[n].vib = 0.0f;
-        Q.reed[n ^ 1u].to = 0.0f;
-        tell(1u, hz, 0.45f + 0.3f * Q.open, 0.6f);
-    } else if (s == 14u && unit() < 0.5f)
-        Q.reed[Q.reed_now].to = 0.0f;
+    if ((int32_t)(int8_t)i != 127 && round_n != 3u) {        /* (the last time round it is left out: you find you are humming it) */
+        float arc = 0.62f + 0.14f * isin((uint32_t)(((float)(b * 16u + s) * (1.0f / 128.0f)) * 65536.0f) << 16);        /* (a phrase leans in, and away) */
+        at = easy_scale((int32_t)(int8_t)i) + 36.0f + (round_n == 2u ? 5.0f : 0.0f);
+        if (!(s & 7u)) {                                     /* on the beat it is a note of the chord */
+            float best = 99.0f, near_by = at;
+            for (i = 0; i < 4u; i++) {
+                float d = (float)c[i] + 24.0f - at;
+                while (d < -6.0f) d += 12.0f;
+                while (d > 6.0f) d -= 12.0f;
+                if (fm_fabsf(d) < best) {
+                    best = fm_fabsf(d);
+                    near_by = at + d;
+                }
+            }
+            at = near_by;
+        }
+        if (S()->root * fm_exp2f(Q.key + at * (1.0f / 12.0f)) > 900.0f)
+            at -= 12.0f;
+        i = sw + 2u + die(5);                                /* (behind the beat: it is in no hurry) */
+        ep(at, arc, beat * 5.0f, i, 1u);
+        if (s == 0u && b != 2u)
+            ep(at - ((b & 1u) ? 4.0f : 9.0f), arc * 0.45f, beat * 5.0f, i + 1u, 0u);
+    }
 }
 static void knock(uint32_t n, float amp, float hz, float secs, float side)       /* something blunt, through a ceiling */
 {
@@ -161,7 +184,7 @@ static void liminal(void)
         Q.door = Q.door < 0.4f || unit() < 0.25f ? span(0.45f, 1.0f) : span(0.06f, 0.26f);        /* (never shut twice running: it would be as good as gone) */
         Q.room_t = Q.door > 0.4f ? span(9.0f, 24.0f) : span(12.0f, 28.0f);
         if (Q.door < 0.3f && Q.open > 0.4f && unit() < 0.7f)
-            knock(2, 0.42f, 62.0f, 0.16f, Q.side);           /* (and is heard to) */
+            knock(2, 0.24f, 62.0f, 0.16f, Q.side);           /* (and is heard to) */
     }
     if (places_used && place_to[0].dist >= 0.0f) {           /* the maze: it is somewhere in there */
         Q.side += (place_to[0].side - Q.side) * (DT / 0.15f);
@@ -213,43 +236,45 @@ static void liminal(void)
         bus[i] = es_l[i] = es_r[i] = 0.0f;
     for (v = 0; v < NEP; v++) {
         ep_t *p = &Q.ep[v];
-        float a = p->a, b = p->b, m = p->m;
-        uint32_t ph = p->ph;
-        if (a < 1e-8f && b * p->amp < 3e-5f) {
-            p->a = p->b = 0.0f;
+        uint32_t k;
+        float fast, top = 0.0f;
+        if (p->wait) {
+            if (--p->wait)
+                continue;
+        } else if (p->top < 4e-4f) {
+            p->top = 0.0f;
             continue;
         }
-        i = p->wait;
-        p->wait = 0u;
-        for (; i < N2; i++) {
-            float s = isin(ph);
-            b = (b + a) * p->db;
-            a *= p->da;
-            m *= p->dm;
-            bus[i] += b * p->amp * isin(ph + (uint32_t)(int32_t)(s * m * 6.0e8f));
-            ph += p->inc;
+        p->t += DT;
+        fast = DT / p->tau * (1.0f + 2.4f * fm_expf(-p->t * 4.0f));
+        fast += p->t > p->hold ? DT / 0.11f : 0.0f;          /* (the damper) */
+        for (k = 0; k < NPA; k++) {
+            float g = p->now[k], d;
+            uint32_t ph = p->ph[k], inc = p->inc[k];
+            if (p->a[k] < 4e-5f && g < 4e-5f)
+                continue;
+            p->a[k] *= 1.0f - fm_minf(0.9f, fast * (k < 2u ? 1.0f + 0.35f * (float)k : 0.75f + 0.45f * (float)k));
+            d = (p->a[k] - g) * (1.0f / (float)N2);          /* (a block to get there: a felt hammer) */
+            for (i = 0; i < N2; i++) {
+                g += d;
+                bus[i] += g * isin(ph);
+                ph += inc;
+            }
+            p->ph[k] = ph;
+            p->now[k] = p->a[k];
+            top += p->a[k];
         }
-        p->a = fm_flush(a);
-        p->b = fm_flush(b);
-        p->m = fm_flush(m);
-        p->ph = ph;
+        p->top = top;
     }
-    for (v = 0; v < 2u; v++) {                               /* the clarinet, or whatever it was */
-        float e0 = Q.reed[v].env, e1, d;
-        uint32_t inc;
-        e1 = e0 + (Q.reed[v].to - e0) * (DT / (Q.reed[v].to > 0.5f ? 0.05f : 0.09f));
-        if (e0 < 1e-4f && e1 < 1e-4f)
-            continue;
-        Q.reed[v].vib += DT;
-        inc = Q.reed[v].inc + (uint32_t)(int32_t)((float)Q.reed[v].inc * 0.0035f * fm_minf(1.0f, Q.reed[v].vib * 1.6f) * isin((uint32_t)(Q.reed[v].vib * 4.7f * 65536.0f) << 16));
-        d = (e1 - e0) * (1.0f / (float)N2);
+    if (Q.ham > 1e-5f || Q.hams > 1e-5f)                     /* the felt itself, and the wood */
         for (i = 0; i < N2; i++) {
-            e0 += d;
-            bus[i] += 0.34f * e0 * (isin(Q.reed[v].ph) + (0.10f + 0.24f * e0) * isin(Q.reed[v].ph * 3u) + 0.10f * e0 * isin(Q.reed[v].ph * 5u));
-            Q.reed[v].ph += inc;
+            Q.hams += (Q.ham - Q.hams) * 0.02f;
+            Q.ham *= 0.9955f;
+            Q.haml += ((2.0f * unit() - 1.0f) - Q.haml) * 0.16f;
+            bus[i] += Q.hams * Q.haml;
         }
-        Q.reed[v].env = e1;
-    }
+    else
+        Q.ham = Q.hams = 0.0f;
     /* on to the tape, and off it again: never quite at one speed (when it stops it runs down, a little) */
     Q.wow1 += DT * 0.31f;
     Q.wow1 -= fm_floorf(Q.wow1);
@@ -265,7 +290,7 @@ static void liminal(void)
     c = cut * (FM_TWO_PI / SR2);
     c = fm_clampf(c / (1.0f + c), 0.02f, 0.9f);
     hc = 170.0f * (FM_TWO_PI / SR2);
-    near_ = (0.42f + 0.58f * Q.open) * Q.playing;
+    near_ = (0.72f + 0.72f * Q.open) * Q.playing;
     f1 = 1.0f - 0.55f * fm_fabsf(Q.side);
     gl = near_ * (Q.side > 0.0f ? f1 : 1.0f);
     gr = near_ * (Q.side > 0.0f ? 1.0f : f1);
@@ -299,36 +324,30 @@ static void liminal(void)
     }
     for (i = 0; i < N; i++) {
         float a = es_l[2u * i] + es_l[2u * i + 1u], b = es_r[2u * i] + es_r[2u * i + 1u];
-        send_l[i] = a * (0.80f - 0.38f * Q.open);
-        send_r[i] = b * (0.80f - 0.38f * Q.open);
+        send_l[i] = a * (1.05f - 0.45f * Q.open);
+        send_r[i] = b * (1.05f - 0.45f * Q.open);
     }
     for (i = 0; i < N2; i++) {
-        air_l[i] = es_l[i] * (0.50f + 0.58f * Q.open);
-        air_r[i] = es_r[i] * (0.50f + 0.58f * Q.open);
+        air_l[i] = es_l[i] * (0.26f + 0.58f * Q.open);
+        air_r[i] = es_r[i] * (0.26f + 0.58f * Q.open);
     }
-    /* the lights: a tube an ear, and a second pair, further along, that come and go */
+    /* the lights: a tube an ear, only just there, and for long stretches not */
     Q.hum_t -= dt;
     if (Q.hum_t <= 0.0f) {
         i = die(2);
-        Q.hum_to[i] = Q.hum_to[i] > 0.5f ? span(0.05f, 0.35f) : span(0.7f, 1.0f);
-        Q.hum_t = span(9.0f, 34.0f);
+        Q.hum_to[i] = Q.hum_to[i] > 0.5f ? 0.0f : span(0.6f, 1.0f);
+        Q.hum_t = Q.hum_to[i] > 0.5f ? span(5.0f, 14.0f) : span(9.0f, 24.0f);
         if (Q.hum_to[i] > 0.5f)
             knock(1, 0.10f, 420.0f, 0.012f, i ? 0.6f : -0.6f);         /* (the starter: tick) */
     }
     hz = S()->root * 2.0f;
-    level = 0.055f * (1.0f + 0.15f * wander(&Q.sway)) * faded(6u, 1.0f);
-    for (v = 0; v < 4u; v++) {
-        float h = v < 2u ? 1.0f : 1.5f, g = level * (v < 2u ? 1.0f : 0.34f), g0, d;
-        uint32_t inc = (uint32_t)(hz * h * TURN) + (v & 1u ? E.beat_inc : 0u);
-        float *o = v & 1u ? near_r : near_l;
-        if (v < 2u) {
-            g0 = Q.hum[v] * g;
-            Q.hum[v] += (Q.hum_to[v] - Q.hum[v]) * (DT / 0.6f);
-            d = (Q.hum[v] * g - g0) * (1.0f / FN);
-        } else {
-            g0 = g * (1.0f - Q.hum[v & 1u] * 0.8f);
-            d = 0.0f;
-        }
+    level = 0.017f * (1.0f + 0.15f * wander(&Q.sway)) * faded(6u, 1.0f);
+    for (v = 0; v < 2u; v++) {
+        float g0 = Q.hum[v] * level, d;
+        uint32_t inc = (uint32_t)(hz * TURN) + (v ? E.beat_inc : 0u);
+        float *o = v ? near_r : near_l;
+        Q.hum[v] += (Q.hum_to[v] - Q.hum[v]) * (DT / 0.6f);
+        d = (Q.hum[v] * level - g0) * (1.0f / FN);
         for (i = 0; i < N; i++) {
             g0 += d;
             o[i] += tube(Q.hph[v]) * g0;
@@ -343,14 +362,14 @@ static void liminal(void)
             Q.walk_side = span(-0.8f, 0.8f);
             Q.walk_dt = span(0.58f, 0.74f);
         }
-        knock(0, span(0.34f, 0.50f), Q.walks & 1u ? 74.0f : 82.0f, 0.075f, Q.walk_side);
+        knock(0, span(0.19f, 0.28f), Q.walks & 1u ? 74.0f : 82.0f, 0.075f, Q.walk_side);
         Q.walk_side = fm_clampf(Q.walk_side + 0.09f * (Q.turns & 1u ? 1.0f : -1.0f), -0.95f, 0.95f);
         Q.walks--;
         Q.walk_t = Q.walks ? Q.walk_dt * span(0.96f, 1.05f) : span(40.0f, 120.0f);
     }
     Q.thud_t -= dt;
     if (Q.thud_t <= 0.0f) {
-        knock(2, span(0.25f, 0.5f), 58.0f, 0.18f, span(-0.9f, 0.9f));
+        knock(2, span(0.14f, 0.28f), 58.0f, 0.18f, span(-0.9f, 0.9f));
         Q.thud_t = span(25.0f, 80.0f);
     }
     for (v = 0; v < 3u; v++) {

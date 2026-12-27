@@ -1822,8 +1822,8 @@ static void places(void)
         e.late_r = (uint32_t)(fm_maxf(0.0f, -p->side) * hz * 0.00066f * 65536.0f) << 16;
         p->t += DT * (0.10f + 0.017f * (float)k);
         p->t -= fm_floorf(p->t);
-        near_ = (E.mode == SOUND_EDEN ? 0.050f : 0.085f) * p->on * (0.8f + 0.2f * isin((uint32_t)(p->t * 65536.0f) << 16)) / (0.35f + p->dist * (0.45f + 0.10f * p->dist));
-        f = (E.mode == SOUND_EDEN ? 0.007f : 0.012f) * p->on * fm_clampf(1.35f - 0.10f * p->dist, 0.0f, 1.0f);
+        near_ = (E.mode == SOUND_EDEN ? 0.050f : E.mode == SOUND_LIMINAL ? 0.013f : 0.085f) * p->on * (0.8f + 0.2f * isin((uint32_t)(p->t * 65536.0f) << 16)) / (0.35f + p->dist * (0.45f + 0.10f * p->dist));
+        f = (E.mode == SOUND_EDEN ? 0.007f : E.mode == SOUND_LIMINAL ? 0.0f : 0.012f) * p->on * fm_clampf(1.35f - 0.10f * p->dist, 0.0f, 1.0f);
         l = near_ * e.l;
         r = near_ * e.r;
         dl = (l - p->l) * (1.0f / FN);
@@ -1918,8 +1918,8 @@ static void block(void)
     }
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.66f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL ? 1.25f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL ? 0.9f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
@@ -2081,14 +2081,9 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
     }
     if (E.mode == SOUND_LIMINAL) {
         for (i = 0; i < NEP && n < max; i++)
-            if (one.liminal.ep[i].b * one.liminal.ep[i].amp > 0.01f) {
-                hz[n] = (float)one.liminal.ep[i].inc * (2.0f / TURN);
-                amp[n++] = one.liminal.ep[i].b * one.liminal.ep[i].amp * (0.2f + 0.5f * one.liminal.open) * one.liminal.playing;
-            }
-        for (i = 0; i < 2u && n < max; i++)
-            if (one.liminal.reed[i].env > 0.02f) {
-                hz[n] = (float)one.liminal.reed[i].inc * (2.0f / TURN);
-                amp[n++] = 0.3f * one.liminal.reed[i].env * one.liminal.playing;
+            if (one.liminal.ep[i].top > 0.02f) {
+                hz[n] = (float)one.liminal.ep[i].inc[0] * (2.0f / TURN);
+                amp[n++] = 0.7f * one.liminal.ep[i].top * (0.2f + 0.5f * one.liminal.open) * one.liminal.playing;
             }
         if (n < max) {
             hz[n] = S()->root * 4.0f;

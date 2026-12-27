@@ -51,8 +51,8 @@ nothing near you: only what the reverb and the echoes have made of them.
 **RUNES** is drawings, heard. Each rune is a line drawn in the air round your head by a shower of plinks: left and right is where you hear
 it, up and down is pitch. Some take ten seconds and fill the whole space, some are over in a third of one. No beat, no loop, nothing held.
 
-**LIMINAL** is a building with nobody in it. The lights hum. Two rooms away a tune is playing for no one, off a tape that has been going round for
-thirty years: more of it when a door opens, less when it shuts. It sticks; it stops; it starts again somewhere else. Somebody walks about upstairs.
+**LIMINAL** is a building with nobody in it. Two rooms away an old piano is playing for no one, off a tape that has been going round for thirty years:
+more of it when a door opens, less when it shuts. It sticks; it stops; it starts again somewhere else. Somebody walks about upstairs.
 
 **MAZE** is the picture you can hear: empty rooms, doorways, carpet, strip lights, some of them dead, and things that have no business to be there. Neon
 hums from where it hangs, past one ear and then behind you, and on a wall it is a map of the way you have just walked. With LIMINAL on, the tune
