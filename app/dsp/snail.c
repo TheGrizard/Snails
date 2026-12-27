@@ -1094,7 +1094,7 @@ int snail_new(uint32_t seed)
     if (E.want)
         return 0;
     shell_grow(&shells[E.cur ^ 1u], seed);
-    __asm__ volatile("" : : : "memory");
+    __asm__ volatile("" ::: "memory");
     E.want = 1;
     return 1;
 }
@@ -1164,7 +1164,7 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
     if (E.fade <= 0.0f && f0 <= 0.0f) {                   /* silent: asleep, or between two shells */
         if (E.state == DISSOLVE) {
             E.cur ^= 1u;
-            __asm__ volatile("" : : : "memory");
+            __asm__ volatile("" ::: "memory");
             E.want = 0;
             E.wipe = 0;
             E.state = WIPE;

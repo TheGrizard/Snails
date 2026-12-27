@@ -21,6 +21,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - `sh tests/run_tests.sh` before every push. The device build only runs on GitHub, when the owner publishes a release: no local
   device compiler. Freestanding C: no size_t, memmove, stdio or libm; floats only.
 - To release: give the owner https://github.com/TheGrizard/Snails/releases/new?tag=vX.Y, pre-release unticked, then check both workflows.
+- v0.1's release has no files: its build refused `__asm__ volatile("" : : : "memory")` (only `"" ::: "memory"` is allowed). It compiled and
+  fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
 - Not yet measured on an FM-1: CPU (docs/MACHINE.md, Numbers), frame rate, how the low end sits on its speaker.

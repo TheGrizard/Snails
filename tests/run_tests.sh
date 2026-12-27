@@ -15,18 +15,20 @@ cc -O2 -std=gnu11 -Wall -Wextra -Wshadow -Wdouble-promotion -Werror -ffp-contrac
 if grep -nE "\bsize_t\b|\bmemmove *\(|\b(printf|fprintf|sprintf|snprintf) *\(|#include <(stdio|stdlib|math)\.h>" app/app.c app/dsp/*.c app/dsp/*.h; then
     echo "FAIL: the app uses something the FM-1's compiler doesn't have"; fail=1
 fi
-# the device build's own source check (base/tools/build.py): no number that looks like a hardware register's address
+# the device build's own source rules (base/tools/build.py): no number like a hardware register's address, no volatile
+# pointer cast, no inline asm but the one barrier it allows, spelled its way
 python3 - <<'PY' || fail=1
 import re, sys, pathlib
 src = pathlib.Path("base/tools/build.py").read_text()
-MMIO_LIT = eval(re.search(r'MMIO_LIT = (re\.compile\(.*?\))\n', src, re.S).group(1))
+RULES = {n: eval(re.search(n + r' = (re\.compile\(.*?\))\n', src, re.S).group(1)) for n in ("MMIO_LIT", "MMIO_CAST", "MMIO_ASM")}
 bad = 0
 for f in sorted(pathlib.Path("app").rglob("*.[ch]")):
     if "build" in f.parts or "tools" in f.parts: continue
     s = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), f.read_text(), flags=re.S)
     for no, ln in enumerate(s.splitlines(), 1):
-        m = MMIO_LIT.search(ln)
-        if m: print(f"FAIL: {f}:{no}: {m.group(0)} looks like a hardware address to the FM-1's build"); bad = 1
+        for name, rule in RULES.items():
+            m = rule.search(ln)
+            if m: print(f"FAIL: {f}:{no}: {m.group(0)!r} breaks the FM-1 build's rule {name}"); bad = 1
 sys.exit(bad)
 PY
 if command -v clang > /dev/null; then

@@ -34,5 +34,5 @@ keeps five to eight steps.
 - About 42-52 million x86 instructions a second. By Expectation Reality's calibration that is roughly half of one FM-1 core.
   An estimate: not yet measured on an FM-1. One core, no radio.
 - The picture times itself at power-on and draws pixels in pairs if it takes more than 30 ms.
-- Memory: about 240 KB of the 336 KB pool.
+- Memory, from the FM-1 build: 238 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.
