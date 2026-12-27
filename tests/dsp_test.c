@@ -175,11 +175,11 @@ int main(void)
         CHECK(corr > 0.05 && corr < 0.85, "Eden's width");
         CHECK(rise > 1.1, "it never comes round");
     }
-    /* BABEL (drowned, as it comes) and RUNES: right round and into the next, in 16 languages each: level, no clicks, a silence once in it */
+    /* BABEL (drowned, as it comes) and RUNES: every one of its scenes, right round and into the next, in 16 languages each: level, no clicks, a silence once in it */
     for (int both = 0; both < 2; both++) {
         uint8_t f[NFX];
         double blo = 1e9, bhi = -99, btop = 0, step = 0, was = 0, hushed = 0;
-        unsigned said_ = 0, notes_ = 0, acts = 0;
+        unsigned said_ = 0, notes_ = 0, marks_ = 0, acts = 0;
         snail_sound(both ? SOUND_RUNES : SOUND_BABEL);
         for (seed = 1; seed <= 16; seed++) {
             double e = 0, q = 0;
@@ -194,8 +194,9 @@ int main(void)
             for (i = 0; i < 300 * 172; i++) {
                 double b = 0;
                 snail_render(lr, 256, 1.0e6f);
-                seen |= 1u << (both ? one.runes.act : one.babel.act);
+                seen |= 1u << (both ? one.runes.scene : one.babel.act);
                 while (snail_said(&w)) { said_++; CHECK(w.v < 8 && (w.c == 255 || w.c < 20) && (w.k == 255 || w.k < 20), "Babel wrote %u %u %u", w.c, w.v, w.k); }
+                { mark_t m; while (snail_mark(&m)) { marks_++; CHECK(m.c < 20 && m.x >= -126 && m.y >= -126, "a mark %d %d %u", m.x, m.y, m.c); } }
                 while (snail_note(&n)) notes_ += n.ch != 255 && n.vel;
                 for (k = 0; k < 512; k++) {
                     double v = lr[k] / 1.0e6;
@@ -209,14 +210,14 @@ int main(void)
             }
             e = 10 * log10(e);
             CHECK(e > -27 && e < -13, "Babel %u: %.1f dB", seed, e);
-            CHECK(seen == 31u, "Babel %u: acts %u", seed, seen);
+            CHECK(seen == (both ? 127u : 31u), "Babel %u: acts %u", seed, seen);
             CHECK(q / 172 < 20, "Babel %u: %.1f s of silence", seed, q / 172);
-            acts += seen == 31u;
+            acts += seen != 0u;
             hushed += q / 172 / 16;
             if (e < blo) blo = e;
             if (e > bhi) bhi = e;
         }
-        printf("%s, 16 languages: %.1f to %.1f dB, peak %.2f, the biggest step %.3f; %.1f s of silence in 300; %u letters written, %u notes\n", both ? "Runes" : "Babel", blo, bhi, btop, step, hushed, said_ / 16, notes_ / 16);
+        printf("%s, 16 languages: %.1f to %.1f dB, peak %.2f, the biggest step %.3f; %.1f s of silence in 300; %u letters written, %u notes, %u marks\n", both ? "Runes" : "Babel", blo, bhi, btop, step, hushed, said_ / 16, notes_ / 16, marks_ / 16);
         CHECK(step < 0.2, "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }
@@ -331,6 +332,40 @@ int main(void)
         CHECK(10 * log10(e) > -28 && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < 0.2, "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
+    }
+    /* the maze's things: heard on the side they are on, louder near than far, no clicks whatever they do, and gone without a trace */
+    for (seed = 0; seed < NSOUND; seed++) {
+        double was = 0, step = 0;
+        snail_sound((int)seed);
+        snail_init(9 + seed); snail_play(1);
+        for (i = 0; i < 172 * 90; i++) {
+            for (k = 0; k < NPLACE; k++) {
+                float a = 0.004f * (float)i * (1.0f + 0.3f * (float)k), r = 0.4f + (float)((i / 50 * 7 + k * 3) % 8);
+                snail_place(k, sinf(a), cosf(a), (i / (300 + 40 * k)) % 4 == 3 ? -1.0f : r);
+            }
+            snail_render(lr, 256, 1.0e6f);
+            for (k = 0; k < 512; k += 2) { double v = lr[k] / 1.0e6; CHECK(v == v && fabs(v) < 0.96, "a thing: %g", v); if (fabs(v - was) > step) step = fabs(v - was); was = v; }
+            if (fails > 20) return 1;
+        }
+        CHECK(step < 0.2, "a thing clicks: %.3f", step);
+        {
+            double e[2][3] = {{0}};
+            for (k = 0; k < NPLACE; k++) snail_place(k, 0, 0, -1);
+            for (i = 0; i < 172 * 12; i++) snail_render(lr, 256, 1.0e6f);
+            CHECK(!places_used, "things that are gone still sound");
+            for (int at = 0; at < 3; at++) {                  /* near on the right, near on the left, far on the right */
+                for (i = 0; i < 172 * 14; i++) {
+                    snail_place(0, at == 1 ? -0.95f : 0.95f, 0.3f, at == 2 ? 6.0f : 0.5f);
+                    for (k = 0; k < N; k++) near_l[k] = near_r[k] = far_l[k] = far_r[k] = 0;
+                    places();
+                    if (i > 172 * 4) for (k = 0; k < N; k++) { e[0][at] += near_l[k] * near_l[k]; e[1][at] += near_r[k] * near_r[k]; }
+                }
+            }
+            CHECK(e[1][0] > 1.8 * e[0][0] && e[0][1] > 1.8 * e[1][1] && e[1][0] > 30 * e[1][2], "a thing isn't where it is: %g %g, %g %g, %g", e[0][0], e[1][0], e[0][1], e[1][1], e[1][2]);
+            if (!seed) printf("the maze's things: %.1f dB louder in the nearer ear, %.0f dB louder half a step away than six; biggest step %.3f\n", 10 * log10(e[1][0] / e[0][0]), 10 * log10(e[1][0] / e[1][2]), step);
+        }
+        for (k = 0; k < NPLACE; k++) snail_place(k, 0, 0, -1);
+        for (i = 0; i < 400; i++) snail_render(lr, 256, 1.0e6f);
     }
     /* fully wet means it: at 100 nothing of the plain sound is left, at 60 all of it, and OUTPUT CLEAN has it back */
     {

@@ -5,9 +5,10 @@ endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
 world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; sand
-creeping on a shaken plate; or an alphabet nobody has ever read, whose letters are alive.
+creeping on a shaken plate; an alphabet nobody has ever read, whose letters are alive; a slab that the notes are cut into; or a maze to be lost
+in, where things sound from where they stand.
 
-![Script, lids, trails and sand](docs/shells.png)
+![The maze, the slab, script, lids, trails and sand](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -33,7 +34,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR, SCRIPT), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR, SCRIPT, SLAB, MAZE), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -47,9 +48,12 @@ who sing as they float past your head. It starts under, dull and swimming, and s
 **BABEL** is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is
 nothing near you: only what the reverb and the echoes have made of them.
 
-**RUNES** is music made the way a language is. Each shell grows an alphabet and a stock of words, a word being a few notes that always go
-together; lines are asked and answered, and rhyme. It plays them on three instruments of its own: strings bent into the shapes of the
-letters, notes that condense out of thin air, and a bass whose overtones eat one another. SCRIPT writes it all down, in the same letters.
+**RUNES** is drawings, heard. Each rune is a line drawn in the air round your head by a shower of plinks: left and right is where you hear
+it, up and down is pitch. Some take ten seconds and fill the whole space, some are over in a third of one. No beat, no loop, nothing held.
+SLAB shows every plink being cut where you hear it.
+
+**MAZE** is the picture you can hear. Things stand about in it, and each has a sound of its own that stays where it is: faint and full of echo
+a long way off, then nearer, past one ear, and behind you. Headphones.
 
 HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.

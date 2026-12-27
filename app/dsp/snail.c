@@ -251,6 +251,32 @@ int snail_said(said_t *q)
     return 1;
 }
 
+/* And where each pluck fell, for the picture that draws them (SLAB): across, up, how hard, which letter, and the line it is part of */
+#define NMARKED 64u
+static mark_t marked[NMARKED];
+static uint32_t marked_w, marked_r;
+static void mark_down(float x, float y, float amp, uint32_t c, uint32_t thread)
+{
+    mark_t *m = &marked[marked_w % NMARKED];
+    if (marked_w - marked_r >= NMARKED)
+        return;
+    m->x = (int8_t)(int32_t)(fm_clampf(x, -1.0f, 1.0f) * 126.0f);
+    m->y = (int8_t)(int32_t)(fm_clampf(y, -1.0f, 1.0f) * 126.0f);
+    m->amp = (uint8_t)(int32_t)(fm_clampf(amp, 0.0f, 1.0f) * 255.0f);
+    m->c = (uint8_t)c;
+    m->thread = (uint16_t)thread;
+    __asm__ volatile("" ::: "memory");
+    marked_w++;
+}
+int snail_mark(mark_t *m)
+{
+    if (marked_r == marked_w)
+        return 0;
+    *m = marked[marked_r % NMARKED];
+    __asm__ volatile("" ::: "memory");
+    marked_r++;
+    return 1;
+}
 /* What is played, told to whoever wants it as notes (MIDI, the app's): the audio puts them in, the audio takes them out */
 #define NNOTE 32u
 static note_t notes[NNOTE];
@@ -261,7 +287,9 @@ static void tell(uint32_t ch, float hz, float vel, float secs)               /* 
     int32_t k = (int32_t)(12.0f * fm_log2f(hz * (1.0f / 440.0f)) + 69.5f);
     if (k < 0 || k > 127)
         return;
-    if (secs > 0.0f && E.mode < SOUND_BABEL && (ch || E.mode != SOUND_DRONE))
+    if (secs > 0.0f && E.mode != SOUND_RUNES)
+        mark_down(0.9f * sn_sin[((uint32_t)k * 197u + note_w * 16u) & (SN_TAB - 1u)], ((float)k - 60.0f) * (1.0f / 32.0f), 0.3f + 0.7f * vel, 8u + (uint32_t)k % 12u, 0u);
+    if (secs > 0.0f && E.mode != SOUND_BABEL && (ch || E.mode != SOUND_DRONE))
         write_down(8u + (uint32_t)k % 12u, (uint32_t)k / 12u % 8u, 255u, note_w % 5u == 0u, ch, 0u);
     if (note_w - note_r >= NNOTE)
         return;
@@ -600,7 +628,7 @@ static void clocks(void)
         to = E.age < s->on[i] ? 0.0f : w * (i == O_SWARM ? 1.0f + 0.15f * sky : fm_maxf(0.0f, 0.78f + 0.5f * sky));
         to = faded(i, to);
         if (E.mode != SOUND_DRONE)                        /* no drone: only the trail, behind what the inverse plays, or Eden */
-            to = i == O_TRAIL ? 0.26f + 0.34f * w : 0.0f;
+            to = i == O_TRAIL && E.mode != SOUND_RUNES ? 0.26f + 0.34f * w : 0.0f;       /* (RUNES has none: slowed down and backwards, it moans) */
 #ifdef SNAIL_TOOL
         to *= sn_solo[i];
 #endif
@@ -934,7 +962,7 @@ static void plucks(void)
             L[i] += b * p->l * (isin(ph - p->ll) + p->m2 * isin(ph2 - p->ll2));
             R[i] += b * p->r * (isin(ph - p->lr) + p->m2 * isin(ph2 - p->lr2));
         }
-        p->a = a;
+        p->a = fm_flush(a);
         p->b = b;
         p->ph = ph;
         p->ph2 = ph2;
@@ -1109,7 +1137,7 @@ static void beads(void)
             i0 += (uint32_t)p->rise;
             i1 += (uint32_t)p->rise;
         }
-        p->a = a;
+        p->a = fm_flush(a);
         p->b = b;
         p->ph[0] = p0; p->ph[1] = p1; p->phm = pm;
         p->inc[0] = i0; p->inc[1] = i1;
@@ -1695,6 +1723,106 @@ static void lean(void)                                   /* DRIFT: near things t
     for (i = 0; i < 4u; i++)
         was[i] = to[i];
 }
+/* Things that stand somewhere (the maze's): each hums, and is struck now and then, where it is as you go past it. Heard the way anything
+ * is: later and duller at the further ear, duller again behind; near, itself; far, mostly the echo of it, from all round */
+static struct { float side, front, dist; } place_to[NPLACE];
+static uint32_t places_used;
+void snail_place(uint32_t i, float side, float front, float dist)
+{
+    place_to[i].side = side;
+    place_to[i].front = front;
+    place_to[i].dist = dist;
+    if (dist >= 0.0f)
+        places_used = 1u;
+}
+typedef struct { uint32_t ph, ph2, inc, late_l, late_r, seed; float l, r, l2, r2, f, side, front, dist, on, a, b, b2, t; } place_t;
+static place_t stood[NPLACE];
+static void places(void)
+{
+    static const int8_t STEP[NPLACE] = {0, 4, 2, 7, 5, 9};
+    static const float EVERY[NPLACE] = {2.3f, 3.1f, 3.7f, 2.7f, 4.3f, 3.3f};
+    uint32_t i, k, heard = 0;
+    if (!places_used)
+        return;
+    for (k = 0; k < NPLACE; k++) {
+        place_t *p = &stood[k];
+        float to = place_to[k].dist, hz, near_, l, r, l2, r2, f, dl, dr, dl2, dr2, df, db = fm_expf(-1.0f / (1.5f * SN_SR)), db2 = fm_expf(-1.0f / (0.35f * SN_SR));
+        int32_t sl, sr;
+        ear_t e, e2;
+        uint32_t ll, lr;
+        if (to >= 0.0f && p->on < 1e-4f) {               /* a new one: it comes up out of nothing, wherever it is */
+            p->side = place_to[k].side;
+            p->front = place_to[k].front;
+            p->dist = to;
+            p->t = EVERY[k] * (0.2f + 0.13f * (float)k);
+            p->b = p->b2 = p->a = 0.0f;
+        }
+        p->on += ((to >= 0.0f ? 1.0f : 0.0f) - p->on) * (DT / 0.7f);
+        if (p->on < 1e-4f) {
+            p->on = p->l = p->r = p->l2 = p->r2 = p->f = 0.0f;
+            continue;
+        }
+        heard = 1u;
+        if (to >= 0.0f) {
+            p->side += (place_to[k].side - p->side) * (DT / 0.06f);
+            p->front += (place_to[k].front - p->front) * (DT / 0.06f);
+            p->dist += (to - p->dist) * (DT / 0.12f);
+        }
+        hz = S()->root * fm_exp2f(2.0f + step_lg(S(), STEP[k]));
+        hz = hz > 800.0f ? hz * 0.5f : hz;
+        p->inc = (uint32_t)(hz * TURN);
+        e = head(hz, p->side);
+        e2 = head(hz * 2.76f, p->side);
+        near_ = 0.17f * p->on / (0.45f + p->dist * (0.55f + 0.09f * p->dist));
+        f = 0.040f * p->on * fm_clampf(1.35f - 0.10f * p->dist, 0.0f, 1.0f);
+        l = near_ * e.l;
+        r = near_ * e.r;
+        l2 = near_ * e2.l * (0.46f + 0.30f * p->front);
+        r2 = near_ * e2.r * (0.46f + 0.30f * p->front);
+        dl = (l - p->l) * (1.0f / FN);
+        dr = (r - p->r) * (1.0f / FN);
+        dl2 = (l2 - p->l2) * (1.0f / FN);
+        dr2 = (r2 - p->r2) * (1.0f / FN);
+        df = (f - p->f) * (1.0f / FN);
+        sl = (int32_t)(e.late_l - p->late_l) / (int32_t)N;
+        sr = (int32_t)(e.late_r - p->late_r) / (int32_t)N;
+        ll = p->late_l;
+        lr = p->late_r;
+        p->t -= DT * E.tempo;
+        if (p->t <= 0.0f) {
+            p->t += EVERY[k];
+            p->a = 1.0f;
+        }
+        for (i = 0; i < N; i++) {
+            float up_ = p->a * 0.010f, env, s, x;
+            p->a -= up_;
+            p->b = p->b * db + up_ * 0.9f;
+            p->b2 = p->b2 * db2 + up_;
+            env = 0.14f + p->b;
+            p->l += dl; p->r += dr; p->l2 += dl2; p->r2 += dr2; p->f += df;
+            ll += (uint32_t)sl;
+            lr += (uint32_t)sr;
+            s = env * isin(p->ph - ll);
+            x = p->b2 * isin(p->ph2 - ll * 3u);
+            near_l[i] += s * p->l + x * p->l2;
+            s = env * isin(p->ph - lr);
+            x = p->b2 * isin(p->ph2 - lr * 3u);
+            near_r[i] += s * p->r + x * p->r2;
+            s = env * isin(p->ph) * p->f;
+            far_l[i] += s;
+            far_r[i] += s;
+            p->ph += p->inc;
+            p->ph2 += p->inc * 2u + (p->inc >> 2) * 3u;
+        }
+        p->late_l = e.late_l;
+        p->late_r = e.late_r;
+        p->a = p->a < 1e-9f ? 0.0f : p->a;
+        p->b = fm_flush(p->b);
+        p->b2 = fm_flush(p->b2);
+    }
+    if (!heard && place_to[0].dist < 0.0f)
+        places_used = 0u;
+}
 static void block(void)
 {
     uint32_t i;
@@ -1728,6 +1856,7 @@ static void block(void)
     }
     if (drift > 0.0f)
         lean();
+    places();
     trail_run();
     /* (the air went into the room at the slow rate; the dry of it goes round, below, with all its breath) */
     space(slow_l, slow_r);
@@ -1751,7 +1880,7 @@ static void block(void)
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
     want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
@@ -1853,6 +1982,8 @@ void snail_view(view_t *v)
     v->loop = E.mode >= SOUND_BABEL ? T.loop_ : 0.0f;
     v->melt = E.mode >= SOUND_BABEL ? T.v_melt : 0.0f;
     v->crowd = E.mode >= SOUND_BABEL ? T.v_crowd : 0.0f;
+    v->pace = E.tempo;
+    v->pull = E.mode == SOUND_RUNES ? one.runes.pull : 0.0f;
     v->sound = E.mode;
     v->shell = &shells[E.cur];
 }
@@ -1916,16 +2047,14 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
         } else {
             for (i = 0; i < NRING && n < max; i++)
                 if (one.runes.rg[i].b * one.runes.rg[i].amp > 0.004f) {
-                    hz[n] = S()->root * fm_exp2f(one.runes.rg[i].lg);
-                    amp[n++] = one.runes.rg[i].b * one.runes.rg[i].amp * 0.6f;
+                    hz[n] = (float)one.runes.rg[i].inc * (2.0f / TURN);
+                    amp[n++] = one.runes.rg[i].b * one.runes.rg[i].amp * 0.8f;
                 }
-            for (i = 0; i < 2u; i++)
-                for (j = 0; j < EP; j++)
-                    n = put(hz, amp, n, max, &one.runes.ec[i].o[j]);
-            for (i = 0; i < NCOND; i++)
-                if (one.runes.cd[i].on)
-                    for (j = 0; j < CP; j += 2u)
-                        n = put(hz, amp, n, max, &one.runes.cd[i].o[j]);
+            for (i = 0; i < NSTONE && n < max; i++)
+                if (one.runes.sn[i].b[0] > 0.02f) {
+                    hz[n] = (float)one.runes.sn[i].inc[0] * (1.0f / TURN);
+                    amp[n++] = one.runes.sn[i].b[0] * one.runes.sn[i].l;
+                }
         }
         for (i = 0; i < NMELT && n < max; i++)
             if (T.m[i].lv > 0.01f && T.m[i].hop < 400.0f) {

@@ -353,7 +353,7 @@ static void harps(void)
             es_l[i] += s * p->l;
             es_r[i] += s * p->r;
         }
-        p->a = a;
+        p->a = fm_flush(a);
         p->b = b;
         p->ph = ph;
     }

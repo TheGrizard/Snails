@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Snails: the picture. Five small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
+/* Snails: the picture. Seven small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
  * nobody (its maker included) knows what it will do next.
  *   FUR     a hide of fine hairs, each an oscillator leaning towards its neighbours as the drone's do; something you
  *           never see goes about underneath, and the nap closes behind it
@@ -9,6 +9,10 @@
  *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
  *   SCRIPT  an alphabet nobody has ever read, grown with the shell; what is said is written down in it. The letters are alive:
  *           they come crawling to spell it, stand there for a while, then get up and go about their business
+ *   SLAB    a slab in the dark, and something cutting it: every pluck is a letter cut where it is heard (across is left to right, up is
+ *           pitch), with a scratch from the one before in the same line, so that what is drawn in the air can be seen. A low light goes
+ *           slowly round it. The slab heals. When all is on its way to one moment (RUNES' knots) it is dragged in, letters and all
+ *   MAZE    corridors, from inside, for ever; the walls are slabs too, and things stand about in it that are heard where they stand
  * Flat inks on the dark, no glow. Nothing flashes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
@@ -31,6 +35,13 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 #define NLET 54                                     /* letters alive */
 enum { LOOSE, CALLED, SET };
 typedef struct { float x, y, h, gx, gy, ph, m, wet, stay, slur, k[NJ]; uint8_t c, v, tail, alt, is, row, mark, pad; } letter_t;
+#define NDAB 48                                     /* cuts being made, and those a scratch may still start from */
+typedef struct { float x, y, t, size, deep, wide, c, s; uint32_t born; int32_t to; uint16_t thread; uint8_t letter, on, wall; } cut_t;
+typedef struct { cut_t d[NDAB]; int8_t rx[NLETTER][NJ * 2 + 1], ry[NLETTER][NJ * 2 + 1]; } cuts_t;     /* and the letters, each brought to one size about its middle */
+#define TW 128                                      /* the maze: a wall's own slab, so many dots each way */
+#define NWALL 2
+#define MZ 32                                       /* so many blocks round; what goes out at one side comes in at the other */
+typedef struct { float x, y, spin, turn, lit; uint8_t letter, on; } thing_t;
 static LK_POOL union {
     struct { float th[HN * HN], own[HN * HN]; int8_t jx[HN * HN], jy[HN * HN]; } fur;
     struct { uint16_t x[NGRAINS], y[NGRAINS]; uint8_t plate[(PG + 1) * (PG + 1)]; } sand;
@@ -40,6 +51,8 @@ static LK_POOL union {
         float kap[NLETTER][NJ], ang[NLETTER];                                  /* how each sound's letter bends, joint by joint; which way it starts */
         uint8_t stain[LOOK_W * LOOK_W / 2u];                         /* what letters leave behind where they stood: four bits a dot */
     } script;
+    cuts_t marks;                                   /* (its slab is fb itself: how high, 128 where nothing has touched it) */
+    struct { cuts_t c; uint8_t wall[NWALL][TW * TW], floor[64 * 64], map[MZ * MZ]; thing_t th[NPLACE]; float z[LOOK_W]; int16_t bot[LOOK_W]; } maze;
 } M;
 static struct {
     uint16_t lut[256];
@@ -52,6 +65,10 @@ static struct {
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
     float px, py, nib, due;                                     /* the script: where the next letter goes, the slant of its pen */
     uint32_t line, dir, srow, over, strung;
+    float drag, sun;                                            /* the slab: how far it is dragged in, and where its light stands */
+    uint32_t nborn;
+    int32_t bx, by, din, dout;                           /* the maze: the block we are in, the way we came and are going (0 along x, 1 y, 2 back, 3 up) */
+    float along, head, tilt, blur, pan, mx, my;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;
 
@@ -739,7 +756,8 @@ static void script_write(const said_t *q)
         for (i = 0; i < NLET; i++) {
             l = &M.script.l[i];
             if (l->is != LOOSE && l->c == (q->c < 20u ? q->c : q->v) && l->v == q->v && l->mark) {
-                l->slur += 0.085f;
+                if (q->again == 1u)
+                    l->slur += 0.085f;
                 l->wet = fm_minf(l->wet + 0.12f, 0.8f);
                 l->stay = fm_maxf(l->stay, 9.0f);
                 if (l->slur >= 1.0f) {
@@ -895,26 +913,31 @@ static void letter(letter_t *l, const view_t *v, int leave)          /* drawn; o
         }
     }
 }
-static void script(const view_t *v, float dt)
+/* the page, with what is left on it of everything that was ever put there; it wears away, some rows a frame */
+static void page(uint8_t *stain, uint32_t rows, uint32_t slow)
 {
-    said_t q;
     uint32_t i, j;
-    /* the page, with what is left on it of everything that was ever written there */
     for (i = 0; i < LOOK_W * LOOK_W / 2u; i++) {
-        uint32_t s = M.script.stain[i];
+        uint32_t s = stain[i];
         fb[2u * i] = (uint8_t)((s & 15u) * 2u);
         fb[2u * i + 1u] = (uint8_t)((s >> 4) * 2u);
     }
-    for (j = 0; j < 2u; j++) {                       /* it wears away: minutes */
-        uint8_t *p = M.script.stain + K.srow * (LOOK_W / 2u);
+    for (j = 0; j < rows; j++) {
+        uint8_t *p = stain + K.srow * (LOOK_W / 2u);
         for (i = 0; i < LOOK_W / 2u; i++) {
             uint32_t s = p[i], r = s ? rnd() : 1u;
-            if ((s & 15u) && !(r & 0x30u)) s -= 1u;
-            if ((s >> 4) && !(r & 0xC00u)) s -= 16u;
+            if ((s & 15u) && !(r & slow & 0xFFu)) s -= 1u;
+            if ((s >> 4) && !(r & slow & 0xFF00u)) s -= 16u;
             p[i] = (uint8_t)s;
         }
         K.srow = K.srow + 1u >= LOOK_W ? 0u : K.srow + 1u;
     }
+}
+static void script(const view_t *v, float dt)
+{
+    said_t q;
+    uint32_t i, j;
+    page(M.script.stain, 2u, 0xC30u);
     if (v->melt > 0.30f && !K.strung) {              /* a word has become a chord: everybody, end to end, into its strings */
         K.strung = 1u;
         for (i = 0; i < NLET; i++) {
@@ -940,7 +963,7 @@ static void script(const view_t *v, float dt)
     if (K.due <= 0.0f && snail_said(&q)) {
         script_write(&q);
         K.due = q.again ? 0.0f : 0.10f;
-        if (v->sound < SOUND_BABEL) {               /* notes come thicker than words: some of them written down, the rest let go */
+        if (v->sound != SOUND_BABEL) {              /* notes come thicker than words: some of them written down, the rest let go */
             K.due = 0.42f + 0.5f * unit();
             while (snail_said(&q))
                 ;
@@ -1006,11 +1029,608 @@ static void script(const view_t *v, float dt)
     }
 }
 
+/* ------------------------------------------------------------------- SLAB --- */
+static void cuts_born(cuts_t *u)
+{
+    mark_t q;
+    float kap[NLETTER][NJ], ang[NLETTER];
+    uint32_t i, j;
+    shell_letters(K.seed, kap, ang);
+    for (i = 0; i < NDAB; i++)
+        u->d[i].on = 0u;
+    for (i = 0; i < NLETTER; i++) {
+        float x[NJ * 2 + 1], y[NJ * 2 + 1], a = ang[i], x0 = 0.0f, x1 = 0.0f, y0 = 0.0f, y1 = 0.0f, big;
+        x[0] = y[0] = 0.0f;
+        for (j = 0; j < NJ * 2u; j++) {
+            a += kap[i][j >> 1] * 0.5f;
+            x[j + 1u] = x[j] + cosine(a);
+            y[j + 1u] = y[j] + sine(a);
+            x0 = fm_minf(x0, x[j + 1u]);
+            x1 = fm_maxf(x1, x[j + 1u]);
+            y0 = fm_minf(y0, y[j + 1u]);
+            y1 = fm_maxf(y1, y[j + 1u]);
+        }
+        big = 240.0f / fm_maxf(fm_maxf(x1 - x0, y1 - y0), 1.0f);
+        for (j = 0; j <= NJ * 2u; j++) {
+            u->rx[i][j] = (int8_t)(int32_t)((x[j] - 0.5f * (x0 + x1)) * big);
+            u->ry[i][j] = (int8_t)(int32_t)((y[j] - 0.5f * (y0 + y1)) * big);
+        }
+    }
+    K.srow = 0u;
+    K.nborn = 0u;
+    K.drag = 0.0f;
+    K.sun = unit();
+    while (snail_mark(&q))
+        ;
+}
+static void marks_born(void)
+{
+    uint32_t i;
+    cuts_born(&M.marks);
+    for (i = 0; i < LOOK_W * LOOK_W; i++)
+        fb[i] = 128u;
+}
+static int cut_new(cuts_t *u, const mark_t *q, float big, float w, uint32_t nwall)     /* a letter to be cut, on a slab w wide (or one of a few) */
+{
+    float x = w * (0.5f + (float)q->x * (0.417f / 126.0f)), y = w * (0.5f - (float)q->y * (0.392f / 126.0f)), low = 0.5f - (float)q->y * (0.5f / 126.0f), amp = (float)q->amp * (1.0f / 255.0f), tilt, old = -1.0f;
+    uint32_t i, best = 0;
+    int32_t to = -1;
+    cut_t *d;
+    for (i = 0; i < NDAB; i++) {
+        d = &u->d[i];
+        if (!d->on) {
+            if (old < 1.0e8f) { old = 1.0e9f; best = i; }
+            continue;
+        }
+        if (!q->thread && !d->thread && fm_fabsf(d->x - x) < 4.0f && fm_fabsf(d->y - y) < 4.0f) {      /* the same thing struck again: the same cut, again */
+            d->t = fm_minf(d->t, 0.10f);
+            return 0;
+        }
+        if (q->thread && d->thread == q->thread && (to < 0 || d->born > u->d[to].born))
+            to = (int32_t)i;
+        if (d->t > old) { old = d->t; best = i; }
+    }
+    d = &u->d[best];
+    d->to = to == (int32_t)best ? -1 : to;
+    d->x = x;
+    d->y = y;
+    d->born = ++K.nborn;
+    d->t = 0.0f;
+    d->size = (5.0f + 5.0f * low + 24.0f * low * low * low) * (0.65f + 0.50f * amp) * big;
+    d->wide = 1.5f + 0.17f * d->size;
+    d->deep = 44.0f + 44.0f * amp + 1.2f * d->size;
+    tilt = 0.06f * both();
+    d->c = cosine(tilt);
+    d->s = sine(tilt);
+    d->thread = q->thread;
+    d->letter = (uint8_t)(q->c < NLETTER ? q->c : NLETTER - 1u);
+    d->wall = (uint8_t)(q->thread ? q->thread % nwall : K.nborn % nwall);
+    d->on = 1u;
+    return 1;
+}
+static void chisel(uint8_t *slab, int32_t w, float cx, float cy, float rad, float deep)         /* a point pressed in: a small pit with sloping sides, and what it pushes up round it */
+{
+    float R = rad + 1.5f, k = deep / (rad * rad);
+    int32_t x0 = (int32_t)(cx - R), y0 = (int32_t)(cy - R), x1 = (int32_t)(cx + R) + 1, y1 = (int32_t)(cy + R) + 1, x, y;
+    if (cx < -8.0f || cy < -8.0f || cx > (float)w + 8.0f || cy > (float)w + 8.0f)
+        return;
+    x0 = x0 < 1 ? 1 : x0;
+    y0 = y0 < 1 ? 1 : y0;
+    x1 = x1 > w - 2 ? w - 2 : x1;
+    y1 = y1 > w - 2 ? w - 2 : y1;
+    for (y = y0; y <= y1; y++) {
+        float dy = (float)y + 0.5f - cy, rest = rad * rad - dy * dy;
+        uint8_t *p = slab + y * w;
+        for (x = x0; x <= x1; x++) {
+            float dx = (float)x + 0.5f - cx, e = (rest - dx * dx) * k;
+            if (e > 0.0f) {
+                int32_t h = 128 - (int32_t)e;
+                if (h < (int32_t)p[x])
+                    p[x] = (uint8_t)(h < 1 ? 1 : h);
+            } else if (e > -14.0f && p[x] >= 126u && p[x] < 140u)
+                p[x] = (uint8_t)(p[x] + 1u);
+        }
+    }
+}
+static void cut(const cuts_t *u, uint32_t c, uint8_t *slab, int32_t w, float cx, float cy, float ca, float sa, float z, float rad, float deep)      /* one whole letter */
+{
+    uint32_t j;
+    for (j = 0; j < NJ * 2u; j++) {
+        float x = (float)u->rx[c][j] * z, y = (float)u->ry[c][j] * z, thin = 1.0f - 0.028f * (float)j;       /* (a cut thins towards its end) */
+        float dx = (float)u->rx[c][j + 1u] * z - x, dy = (float)u->ry[c][j + 1u] * z - y, t,
+              n = fm_minf(1.0f, 0.42f * rad * thin / fm_maxf(fm_maxf(fm_fabsf(dx), fm_fabsf(dy)), 0.1f));
+        for (t = 0.0f; t < 1.0f; t += n) {
+            float ex = x + dx * t, ey = y + dy * t, q = thin - 0.028f * t;
+            chisel(slab, w, cx + ex * ca - ey * sa, cy + ex * sa + ey * ca, rad * q, deep * q);
+        }
+    }
+}
+static void cutting(cuts_t *u, float dt, uint8_t *slab, int32_t w)       /* those being cut now, a little further */
+{
+    uint32_t i;
+    for (i = 0; i < NDAB; i++) {
+        cut_t *d = &u->d[i];
+        uint8_t *on = slab + (int32_t)d->wall * w * w;
+        float g;
+        if (!d->on)
+            continue;
+        d->t += dt;
+        if (d->t > 6.0f)
+            d->on = 0u;
+        if (d->t > 0.42f)                            /* made; only remembered now, for the next one's scratch */
+            continue;
+        g = smooth_(fm_minf(d->t * 3.0f, 1.0f));
+        cut(u, d->letter, on, w, d->x, d->y, d->c, d->s, d->size * (1.0f / 120.0f), d->wide * (0.55f + 0.45f * g), d->deep * g);
+        if (d->to >= 0 && u->d[d->to].on && u->d[d->to].born < d->born && u->d[d->to].wall == d->wall) {
+            const cut_t *o = &u->d[d->to];
+            float dx = d->x - o->x, dy = d->y - o->y, len = fm_sqrtf(dx * dx + dy * dy + 0.01f), t, n = 1.2f / fm_maxf(len, 1.2f), far_ = fm_minf(1.0f, d->t * 5.0f), bow = 0.07f * ((d->born & 1u) ? 1.0f : -1.0f);
+            for (t = 0.0f; t < far_; t += n) {
+                float b = 4.0f * t * (1.0f - t) * bow;
+                chisel(on, w, o->x + dx * t - dy * b, o->y + dy * t + dx * b, 1.5f, 30.0f);
+            }
+        }
+    }
+}
+static void heal(uint8_t *p, uint32_t w)             /* one row of it: the deeper, the quicker; and what is left wears smooth */
+{
+    uint32_t i;
+    for (i = 1; i < w - 1u; i++) {
+        int32_t h = (int32_t)p[i], e = 128 - h, m;
+        if (!e)
+            continue;
+        m = ((int32_t)p[i - 1u] + p[i + 1u] + p[(int32_t)i - (int32_t)w] + p[i + w] - 4 * h) >> 5;            /* (towards what is round it) */
+        e = e > 0 ? (e * e >> 9) + (e >> 4) + ((rnd() & 0x300u) != 0u) : -((rnd() & 0x300u) == 0u);
+        h += m + e;
+        p[i] = (uint8_t)clamp_(h, 1, 250);
+    }
+}
+static void marks(const view_t *v, float dt)
+{
+    mark_t q;
+    while (snail_mark(&q))
+        (void)cut_new(&M.marks, &q, v->sound == SOUND_RUNES ? 1.0f : 1.55f, WF, 1u);      /* (where notes are few they are cut larger, and stay) */
+    ease(&K.drag, fm_clampf(v->pull, -0.45f, 1.0f), dt * (v->pull > K.drag ? 4.0f : 2.6f));
+    K.sun += dt * (0.0065f + 0.004f * v->crowd);
+    /* it heals: so many rows a second, not in order, so that nobody sees it done */
+    K.dry += dt * (v->sound == SOUND_RUNES ? 420.0f : 130.0f);
+    while (K.dry >= 1.0f) {
+        uint32_t y = K.srow * 77u % LOOK_W;
+        K.dry -= 1.0f;
+        K.srow = K.srow + 1u >= LOOK_W ? 0u : K.srow + 1u;
+        if (y != 0u && y != LOOK_W - 1u)
+            heal(fb + y * LOOK_W, LOOK_W);
+    }
+    cutting(&M.marks, dt, fb, W);
+}
+/* the slab as the light finds it: what faces the light in the first ink, what faces away in the second, and lower */
+static void marks_band(uint16_t *px, uint32_t y0, uint32_t rows)
+{
+    float drag = K.drag * 1.12f, lx = cosine(K.sun), ly = sine(K.sun);
+    int32_t ax = (int32_t)(lx * 256.0f), ay = (int32_t)(ly * 256.0f), still = fm_fabsf(drag) < 0.004f, x, y;
+    for (y = (int32_t)y0; y < (int32_t)(y0 + rows); y++) {
+        float dy = (float)y - 119.5f, dy2 = dy * dy;
+        for (x = 0; x < W; x++) {
+            int32_t gx, gy, l, bowl = 0;
+            uint32_t grain = (((uint32_t)x * 374761393u + (uint32_t)y * 668265263u) ^ 0x5bd1e995u) * 1274126177u >> 27, t;
+            if (still) {
+                const uint8_t *p = fb + clamp_(y, 2, W - 3) * W + clamp_(x, 2, W - 3);
+                gx = ((int32_t)p[1] - (int32_t)p[-1]) * 16;
+                gy = ((int32_t)p[W] - (int32_t)p[-W]) * 16;
+            } else {                                 /* dragged in: every point shows what lay further out */
+                float dx = (float)x - 119.5f, u = 1.0f - (dx * dx + dy2) * (1.0f / 27000.0f), k, sx, sy;
+                const uint8_t *p;
+                int32_t fx, fy, a, b, c, d;
+                u = fm_maxf(u, 0.0f);
+                k = 1.0f + drag * u * u;
+                sx = fm_clampf(119.5f + dx * k, 0.0f, WF - 2.01f);
+                sy = fm_clampf(119.5f + dy * k, 0.0f, WF - 2.01f);
+                fx = (int32_t)(sx * 16.0f);
+                fy = (int32_t)(sy * 16.0f);
+                p = fb + (fy >> 4) * W + (fx >> 4);
+                fx &= 15;
+                fy &= 15;
+                a = p[0];
+                b = p[1];
+                c = p[W];
+                d = p[W + 1];
+                gx = ((b - a) * (16 - fy) + (d - c) * fy) * 2;
+                gy = ((c - a) * (16 - fx) + (d - b) * fx) * 2;
+                bowl = (int32_t)(drag * u * (1.0f - u) * (dx * lx + dy * ly) * 0.95f);
+            }
+            l = ((gx * ax + gy * ay) >> 12) + bowl;
+            if (l > 0)
+                t = (uint32_t)(l * 3);
+            else
+                t = (uint32_t)(-l * 7 >> 2) | 0x100u;
+            t += grain & 7u;
+            {
+                uint32_t w = t & 0xFFu;
+                if (w > 127u || l > 40 || l < -69)
+                    w = 127u;
+                *px++ = K.lut[w | (t & 0x100u ? 128u : 0u)];
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------- MAZE --- */
+/* A maze to be lost in, a new one with each shell. Nobody steers but the music: where the way divides, it goes to the side the last note
+ * was on. The walls are slabs, and what is played is cut into them as you go by. Things stand here and there, and sound (snail.c,
+ * places): what is far off is far off in the ears too, comes nearer, goes by on one side and is left behind */
+static const int8_t DX[4] = {1, 0, -1, 0}, DY[4] = {0, 1, 0, -1};
+#define AT(x, y) M.maze.map[((uint32_t)(y) & (MZ - 1u)) * MZ + ((uint32_t)(x) & (MZ - 1u))]          /* 0: open */
+static float round_(float d) { return d - (float)MZ * fm_floorf(d / (float)MZ + 0.5f); }        /* the shorter way round */
+static void thing_put(uint32_t i, float near_, float far_)              /* it stands by a wall, somewhere between so near and so far */
+{
+    thing_t *t = &M.maze.th[i];
+    uint32_t n, k, d;
+    for (n = 0; n < 60u; n++) {
+        /* (found by going on ahead, one way and another: so it is somewhere we may well come to) */
+        int32_t x = K.bx, y = K.by, far = 4 + (int32_t)((rnd() >> 9) % 13u);
+        float dx, dy, r;
+        for (d = (uint32_t)K.dout; far > 0 || !(x & 1) || !(y & 1); far--) {
+            uint32_t w = (d + 3u + (rnd() >> 9) % 3u) & 3u;
+            for (k = 0; k < 4u && (AT(x + DX[w], y + DY[w]) || (w == ((d + 2u) & 3u) && k < 3u)); k++)
+                w = (w + 1u) & 3u;
+            if (k == 4u)
+                w = (d + 2u) & 3u;
+            d = w;
+            x = (x + DX[d]) & (MZ - 1);
+            y = (y + DY[d]) & (MZ - 1);
+        }
+        for (k = 0; k < NPLACE && (k == i || !M.maze.th[k].on || (int32_t)M.maze.th[k].x != x || (int32_t)M.maze.th[k].y != y); k++)
+            ;
+        if (k < NPLACE)                              /* (two don't stand together) */
+            continue;
+        dx = round_((float)x + 0.5f - K.mx);
+        dy = round_((float)y + 0.5f - K.my);
+        r = dx * dx + dy * dy;
+        if (r < near_ * near_ || r > far_ * far_)
+            continue;
+        d = (rnd() >> 9) & 3u;
+        for (k = 0; k < 4u && !AT(x + DX[d], y + DY[d]); k++)
+            d = (d + 1u) & 3u;
+        t->x = (float)x + 0.5f + (float)DX[d] * 0.30f;
+        t->y = (float)y + 0.5f + (float)DY[d] * 0.30f;
+        t->letter = (uint8_t)(8u + (rnd() >> 9) % 12u);
+        t->turn = (0.05f + 0.06f * unit()) * (unit() < 0.5f ? -1.0f : 1.0f);
+        t->lit = 0.0f;
+        t->on = 1u;
+        return;
+    }
+    t->on = 0u;
+}
+static void maze_born(void)
+{
+    uint32_t i, j, k, d, left = (MZ / 2) * (MZ / 2) - 1;
+    int32_t x = 1, y = 1;
+    float px[9], py[9], tone[9];
+    cuts_born(&M.maze.c);
+    /* grown like a root: on until it can't, then back along itself to where it can (a block remembers the way it was come into: 8 + d) */
+    for (i = 0; i < MZ * MZ; i++)
+        M.maze.map[i] = 1u;
+    AT(x, y) = 16u;
+    while (left) {
+        d = (rnd() >> 9) & 3u;
+        for (k = 0; k < 4u && AT(x + 2 * DX[d], y + 2 * DY[d]) != 1u; k++)
+            d = (d + 1u) & 3u;
+        if (k < 4u) {
+            AT(x + DX[d], y + DY[d]) = 0u;
+            x = (x + 2 * DX[d]) & (MZ - 1);
+            y = (y + 2 * DY[d]) & (MZ - 1);
+            AT(x, y) = (uint8_t)(8u + d);
+            left--;
+        } else {
+            d = AT(x, y) & 3u;
+            x = (x - 2 * DX[d]) & (MZ - 1);
+            y = (y - 2 * DY[d]) & (MZ - 1);
+        }
+    }
+    for (i = 0; i < 44u; i++) {                      /* and ways through, so that there is more than one way anywhere */
+        x = (int32_t)((rnd() >> 9) % (MZ / 2u)) * 2 + 1;
+        y = (int32_t)((rnd() >> 9) % (MZ / 2u)) * 2 + 1;
+        d = (rnd() >> 9) & 3u;
+        AT(x + DX[d], y + DY[d]) = 0u;
+    }
+    for (i = 0; i < MZ * MZ; i++)
+        M.maze.map[i] = M.maze.map[i] == 1u;
+    for (k = 0; k < NWALL; k++) {                    /* the walls: something is written on them already */
+        uint8_t *w = M.maze.wall[k];
+        for (i = 0; i < TW * TW; i++)
+            w[i] = 128u;
+        for (i = 0; i < 4u; i++)
+            cut(&M.maze.c, 8u + (rnd() >> 9) % 12u, w, TW, 34.0f + 60.0f * (float)(i & 1u), 38.0f + 52.0f * (float)(i >> 1), 1.0f, 0.0f, 0.13f + 0.05f * unit(), 4.0f, 70.0f);
+    }
+    for (i = 0; i < 9u; i++) {                       /* the floor: stones, no two alike, fitted together */
+        px[i] = ((float)(i % 3u) + 0.15f + 0.7f * unit()) * 21.33f;
+        py[i] = ((float)(i / 3u) + 0.15f + 0.7f * unit()) * 21.33f;
+        tone[i] = 60.0f + 36.0f * unit();
+    }
+    for (i = 0; i < 64u; i++)
+        for (j = 0; j < 64u; j++) {
+            float a = 1e9f, b = 1e9f, t = 0.0f, e;
+            for (k = 0; k < 9u; k++) {
+                float dx = fm_fabsf((float)j - px[k]), dy = fm_fabsf((float)i - py[k]);
+                dx = fm_minf(dx, 64.0f - dx);
+                dy = fm_minf(dy, 64.0f - dy);
+                e = fm_sqrtf(dx * dx + dy * dy + 0.01f);
+                if (e < a) { b = a; a = e; t = tone[k]; }
+                else if (e < b) b = e;
+            }
+            e = fm_clampf((b - a) * 0.42f, 0.0f, 1.0f);
+            M.maze.floor[i * 64u + j] = (uint8_t)(int32_t)(t * (0.16f + 0.84f * e) + 6.0f * unit());
+        }
+    K.bx = K.by = 1;
+    for (d = 0; d < 3u && AT(1 + DX[d], 1 + DY[d]); d++)
+        ;
+    K.din = K.dout = (int32_t)d;
+    K.along = 0.5f;
+    K.blur = 1.0f;
+    K.head = 0.25f * (float)d;
+    K.mx = K.my = 1.5f;
+    K.pan = 0.0f;
+    for (i = 0; i < NPLACE; i++)
+        M.maze.th[i].on = 0u;
+    for (i = 0; i < NPLACE; i++)
+        thing_put(i, 1.5f, 5.0f + 0.5f * (float)i);
+}
+/* one step of the walk: in at the middle of one side of a block, out at the middle of another, round in a curve if it turns */
+static void walk(float by)
+{
+    float in = 0.25f * (float)K.din, x, y, s;
+    K.along += by * (K.dout == K.din ? 1.0f : K.dout == ((K.din + 2) & 3) ? 0.42f : 0.95f);
+    if (K.along >= 1.0f) {
+        int32_t way[3], n = 0, i, best = 0;
+        K.along -= 1.0f;
+        K.bx = (K.bx + DX[K.dout]) & (MZ - 1);
+        K.by = (K.by + DY[K.dout]) & (MZ - 1);
+        K.din = K.dout;
+        for (i = -1; i <= 1; i++)
+            if (!AT(K.bx + DX[(K.din + i) & 3], K.by + DY[(K.din + i) & 3]))
+                way[n++] = i;
+        if (!n)
+            K.dout = (K.din + 2) & 3;                /* nowhere on: round, and back */
+        else {
+            float hi = -9.0f;
+            for (i = 0; i < n; i++) {
+                float good = (float)way[i] * K.pan * 1.6f + unit() - (way[i] == 0 ? 0.25f : 0.0f);
+                if (good > hi) { hi = good; best = i; }
+            }
+            K.dout = (K.din + way[best]) & 3;
+        }
+        in = 0.25f * (float)K.din;
+    }
+    s = K.along;
+    x = (float)K.bx + 0.5f - 0.5f * (float)DX[K.din];
+    y = (float)K.by + 0.5f - 0.5f * (float)DY[K.din];
+    if (K.dout == K.din) {
+        K.mx = x + (float)DX[K.din] * s;
+        K.my = y + (float)DY[K.din] * s;
+    } else if (K.dout == ((K.din + 2) & 3)) {        /* as far as the middle, and round, and out again */
+        float f = 0.5f * smooth_(s < 0.3f ? s / 0.3f : s > 0.7f ? (1.0f - s) / 0.3f : 1.0f);
+        K.mx = x + (float)DX[K.din] * f;
+        K.my = y + (float)DY[K.din] * f;
+        in += 0.5f * smooth_(fm_clampf((s - 0.22f) * 1.79f, 0.0f, 1.0f));
+    } else {                                         /* a quarter of a circle about the corner */
+        float a = 0.25f * s, turn = K.dout == ((K.din + 1) & 3) ? 1.0f : -1.0f, cx = x + 0.5f * (float)DX[K.dout], cy = y + 0.5f * (float)DY[K.dout], b = 0.25f * (float)K.dout + 0.5f + turn * a;
+        K.mx = cx + 0.5f * cosine(b);
+        K.my = cy + 0.5f * sine(b);
+        in += turn * a;
+    }
+    K.head = in;                                     /* (the way the feet point; the eyes follow) */
+}
+static float reach(float x, float y, float rx, float ry, int32_t *side, float *u, uint32_t *which)      /* how far to the first wall that way */
+{
+    int32_t ix = (int32_t)x, iy = (int32_t)y, sx = rx < 0.0f ? -1 : 1, sy = ry < 0.0f ? -1 : 1, n;
+    float ax = fm_fabsf(rx) < 1e-5f ? 1e5f : fm_fabsf(1.0f / rx), ay = fm_fabsf(ry) < 1e-5f ? 1e5f : fm_fabsf(1.0f / ry), d = 0.0f,
+          tx = (rx < 0.0f ? x - (float)ix : (float)ix + 1.0f - x) * ax, ty = (ry < 0.0f ? y - (float)iy : (float)iy + 1.0f - y) * ay;
+    *side = 0;
+    for (n = 0; n < 40; n++) {
+        if (tx < ty) { d = tx; tx += ax; ix += sx; *side = 0; }
+        else { d = ty; ty += ay; iy += sy; *side = 1; }
+        if (AT(ix, iy))
+            break;
+    }
+    *u = *side ? x + d * rx : y + d * ry;
+    *u -= fm_floorf(*u);
+    if (*side ? sy > 0 : sx < 0)                     /* (so that writing is never seen from behind) */
+        *u = 1.0f - *u;
+    *which = ((uint32_t)((ix & (MZ - 1)) * 73 + (iy & (MZ - 1)) * 151 + (*side ? 2 : 0) + (*side ? sy : sx)) * 2654435761u) >> 24;       /* (which slab it is, and how) */
+    return d;
+}
+static void ball(float cx, float cy, float r, float z, float tone, uint32_t second)       /* a round thing, where nothing nearer is in the way */
+{
+    int32_t x0 = (int32_t)(cx - r - 0.5f), y0 = (int32_t)(cy - r - 0.5f), x1 = (int32_t)(cx + r + 1.5f), y1 = (int32_t)(cy + r + 1.5f), x, y;
+    float R = r + 0.5f, k = 1.0f / (R * R);
+    if (cx < -30.0f || cy < -30.0f || cx > WF + 30.0f || cy > WF + 30.0f)
+        return;
+    x0 = x0 < 0 ? 0 : x0;
+    y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > W - 1 ? W - 1 : x1;
+    y1 = y1 > W - 1 ? W - 1 : y1;
+    for (x = x0; x <= x1; x++) {
+        float dx = (float)x + 0.5f - cx;
+        if (M.maze.z[x] < z)
+            continue;
+        for (y = y0; y <= y1; y++) {
+            float dy = (float)y + 0.5f - cy, e = 1.0f - (dx * dx + dy * dy) * k;
+            if (e > 0.0f) {
+                float l = 0.34f + 0.36f * e - (dx * 0.6f + dy * 0.8f) * 0.42f / R;       /* lit from above, on the left */
+                uint8_t *p = fb + y * W + x;
+                uint32_t t = (uint32_t)(int32_t)fm_clampf(tone * l, 2.0f, 127.0f);
+                if (!(*p & 0x80u) == !second && (*p & 127u) > t && e < 0.3f)
+                    continue;
+                *p = (uint8_t)(t | second);
+            }
+        }
+    }
+}
+static void maze(const view_t *v, float dt)
+{
+    mark_t q;
+    float c, s, wide, foc, sh, ch;
+    int32_t x, y, hor, first = W;
+    uint32_t i, j;
+    while (snail_mark(&q)) {
+        (void)cut_new(&M.maze.c, &q, v->sound == SOUND_RUNES ? 0.75f : 1.0f, (float)TW, NWALL);
+        K.pan += ((float)q.x * (1.0f / 126.0f) - K.pan) * 0.6f;
+    }
+    K.dry += dt * (v->sound == SOUND_RUNES ? 260.0f : 60.0f);
+    while (K.dry >= 1.0f) {
+        uint32_t row = K.srow * 77u % (NWALL * TW), yy = row % TW;
+        K.dry -= 1.0f;
+        K.srow = K.srow + 1u >= NWALL * TW ? 0u : K.srow + 1u;
+        if (yy != 0u && yy != TW - 1u)
+            heal(M.maze.wall[0] + row * TW, TW);
+    }
+    cutting(&M.maze.c, dt, M.maze.wall[0], TW);
+    ease(&K.drag, fm_clampf(v->pull, -0.45f, 1.0f), dt * (v->pull > K.drag ? 3.0f : 2.0f));
+    K.sun += dt * 0.004f;
+    walk(fm_minf(dt * v->pace * (0.40f + 0.22f * K.tide) * (1.0f + 0.5f * fm_maxf(K.drag, 0.0f)), 0.2f));
+    {
+        float was = K.tilt, sw;
+        K.tilt += turn_to(K.tilt, K.head) * fm_minf(dt * 3.0f * fm_maxf(v->pace, 1.0f), 1.0f);        /* the eyes, a little after the feet */
+        sw = fm_fabsf(K.tilt - was) / fm_maxf(dt, 0.001f);                                            /* (turns a second) */
+        ease(&K.blur, 1.0f / (1.0f + 700.0f * sw * sw + 0.5f * fm_maxf(v->pace - 1.0f, 0.0f)), dt * 9.0f);             /* what sweeps past is soft: nothing flickers by */
+    }
+    K.tilt -= fm_floorf(K.tilt);
+    c = cosine(K.tilt) ;
+    s = sine(K.tilt);
+    {   /* (between the table's steps: a turn of the head is smooth) */
+        float f = K.tilt * 6.2831853f;
+        c = fm_cosf(f);
+        s = fm_sinf(f);
+    }
+    wide = 0.74f * (1.0f + 0.75f * fm_maxf(K.drag, 0.0f) + 0.5f * fm_minf(K.drag, 0.0f));       /* a knot: the corridors stretch away */
+    foc = WF * 0.5f / wide;
+    hor = 120 + (int32_t)(4.0f * K.tide - 2.0f);
+    sh = cosine(K.sun);
+    ch = sine(K.sun);
+    /* the walls, a column at a time */
+    for (x = 0; x < W; x++) {
+        float cam = ((float)x + 0.5f - WF * 0.5f) / foc, u, d, fog;
+        float soft_near;
+        int32_t side, h, y0, y1, v0, dv, ux, fx, light, lx, ly, mip;
+        uint32_t which, second;
+        const uint8_t *t;
+        d = fm_maxf(reach(K.mx, K.my, c - s * cam, s + c * cam, &side, &u, &which), 0.04f);
+        M.maze.z[x] = d;
+        h = (int32_t)(foc / d + 0.5f);
+        y0 = hor - h / 2;
+        y1 = y0 + h;
+        M.maze.bot[x] = (int16_t)(y1 > W ? W : y1);
+        first = y1 < first ? y1 : first;
+        dv = (TW << 16) / (h < 1 ? 1 : h);
+        v0 = y0 < 0 ? -y0 * dv : 0;
+        y0 = y0 < 0 ? 0 : y0;
+        y1 = y1 > W ? W : y1;
+        mip = dv > 3 << 16 ? 3 : dv > 3 << 15 ? 2 : 1;            /* far off, only the larger shapes are to be seen */
+        ux = (int32_t)(u * (float)(TW * 16 - 1));
+        fx = ux & 15;
+        ux >>= 4;
+        ux = ux > TW - 1 - mip ? TW - 1 - mip : ux;
+        ux = which & 4u && ux < TW - 4 ? (ux + TW / 2) & (TW - 1) : ux;          /* (two slabs do for many: moved along, or worn nearly away) */
+        ux = ux > TW - 1 - mip ? TW - 1 - mip : ux;
+        t = M.maze.wall[which & 1u] + ux;
+        fog = 1.0f / (1.0f + 0.20f * d * d);
+        light = (int32_t)((side ? 58.0f : 56.0f) * fog * 256.0f);
+        if (u < 0.022f || u > 0.978f)                /* where two slabs meet */
+            light = (int32_t)((float)light * (1.0f - 0.62f * K.blur));
+        soft_near = fm_clampf(d * 1.1f - 0.25f, 0.30f, 1.0f);
+        lx = (int32_t)(sh * (which & 0x30u ? 620.0f : 150.0f) * K.blur * soft_near);
+        ly = (int32_t)((0.75f + 0.25f * ch) * (which & 0x30u ? 620.0f : 150.0f) * K.blur * soft_near);
+        second = side ? 0u : 128u;
+        {
+            uint8_t *p = fb + y0 * W + x;
+            uint32_t gr = ((uint32_t)x * 374761393u) ^ 0x5bd1e995u;
+            for (y = y0; y < y1; y++, p += W, v0 += dv) {
+                int32_t vy = v0 >> 16, fy = (v0 >> 12) & 15, a, b, e, f, gx, gy, l;
+                const uint8_t *k;
+                vy = vy > TW - 1 - mip ? TW - 1 - mip : vy;
+                k = t + vy * TW;
+                a = k[0];
+                b = k[mip];
+                k += mip * TW;
+                e = k[0];
+                f = k[mip];
+                gx = (b - a) * (16 - fy) + (f - e) * fy;
+                gy = (e - a) * (16 - fx) + (f - b) * fx;
+                l = 256 + ((gx * lx + gy * ly) >> 9);
+                a = vy < 64 ? vy : 127 - vy;             /* darker into the corners */
+                l = a < 40 ? l * (88 + a) >> 7 : l;
+                l = l < 60 ? 60 : l > 460 ? 460 : l;
+                gr = gr * 1103515245u + 12345u;
+                l = (light * l >> 8) + (int32_t)(gr >> 24);          /* (a grain, so that the dark has no edges in it) */
+                l >>= 8;
+                *p = (uint8_t)((uint32_t)(l > 127 ? 127 : l) | second);
+            }
+        }
+    }
+    /* the floor, and the same again overhead: a row at a time, wherever there is no wall */
+    first = first < hor + 1 ? hor + 1 : first;
+    for (y = first; y < W + 4; y++) {
+        int32_t up_ = 2 * hor - 1 - y, wx, wy, sx, sy;
+        float d = foc * 0.5f / ((float)(y - hor) + 0.5f), k = d / foc, fog = 1.0f / (1.0f + 0.20f * d * d), l = -119.5f;
+        uint8_t *p = y < W ? fb + y * W : 0, *o = up_ >= 0 ? fb + up_ * W : 0;
+        int32_t lo = (int32_t)(fog * 170.0f), hi = (int32_t)(fog * 104.0f);
+        wx = (int32_t)((K.mx + c * d - s * k * l) * 262144.0f);          /* 64 dots to a block, and 12 places after the point */
+        wy = (int32_t)((K.my + s * d + c * k * l) * 262144.0f);
+        sx = (int32_t)(-s * k * 262144.0f);
+        sy = (int32_t)(c * k * 262144.0f);
+        for (x = 0; x < W; x++, wx += sx, wy += sy)
+            if (y >= M.maze.bot[x]) {
+                uint32_t ix = (uint32_t)(wx >> 12) & 63u, iy = (uint32_t)(wy >> 12) & 63u, jx = (ix + 1u) & 63u, jy = (iy + 1u) & 63u;
+                int32_t fx = (wx >> 8) & 15, fy = (wy >> 8) & 15, t;
+                const uint8_t *f = M.maze.floor;
+                t = ((f[iy * 64u + ix] * (16 - fx) + f[iy * 64u + jx] * fx) * (16 - fy) + (f[jy * 64u + ix] * (16 - fx) + f[jy * 64u + jx] * fx) * fy) >> 4;
+                if (p)
+                    p[x] = (uint8_t)(t * lo >> 12);
+                if (o)
+                    o[x] = (uint8_t)((uint32_t)(t * hi >> 12) | 128u);
+            }
+    }
+    /* what stands there: a letter, turning slowly; and where it is, for the ears */
+    for (i = 0; i < NPLACE; i++) {
+        thing_t *t = &M.maze.th[i];
+        float dx = round_(t->x - K.mx), dy = round_(t->y - K.my), r = fm_sqrtf(dx * dx + dy * dy + 1e-4f), a = dx * c + dy * s, b = dy * c - dx * s, tone, u, far_, cs, sn;
+        int32_t side;
+        uint32_t which;
+        if (!t->on || r > 8.5f) {                   /* left too far behind: it is somewhere else now */
+            thing_put(i, 2.5f, 7.5f);
+            snail_place(i, 0.0f, 0.0f, -1.0f);
+            continue;
+        }
+        far_ = reach(K.mx, K.my, dx / r, dy / r, &side, &u, &which);
+        ease(&t->lit, 1.0f, dt * 1.5f);
+        snail_place(i, b / r, a / r, far_ < r - 0.35f ? r * 1.35f + 1.2f : r);        /* (round a corner it sounds further) */
+        t->spin += t->turn * dt;
+        t->spin -= fm_floorf(t->spin);
+        cs = cosine(t->spin);
+        sn = sine(t->spin);
+        tone = t->lit * 135.0f / (1.0f + 0.04f * r * r) * (0.35f + 0.65f * fm_clampf(r * 1.3f - 0.5f, 0.0f, 1.0f)) * (0.6f + 0.4f * K.blur);
+        for (j = 0; j < NJ * 2u; j++) {
+            float n, m, step;
+            for (m = 0.0f; m < 1.0f; m += step) {
+                float ex = ((float)M.maze.c.rx[t->letter][j] + (float)(M.maze.c.rx[t->letter][j + 1u] - M.maze.c.rx[t->letter][j]) * m) * (0.22f / 120.0f),
+                      ey = ((float)M.maze.c.ry[t->letter][j] + (float)(M.maze.c.ry[t->letter][j + 1u] - M.maze.c.ry[t->letter][j]) * m) * (0.24f / 120.0f), px = dx + ex * cs, py = dy + ex * sn, z = px * c + py * s, rad;
+                n = 0.030f - 0.0006f * (float)j;
+                step = z > 0.1f ? fm_clampf(0.022f / (z * 0.0f + 0.05f), 0.25f, 0.5f) : 1.0f;
+                if (z < 0.14f)
+                    continue;
+                rad = n * foc / z;
+                ball(WF * 0.5f + (py * c - px * s) * foc / z, (float)hor + (ey + 0.03f + 0.012f * sine(K.t * 0.11f + (float)i * 0.3f)) * foc / z, fm_minf(rad, 26.0f), z, tone, 0u);
+            }
+        }
+    }
+}
+
 uint32_t look_world(uint32_t seed)                  /* (the lids the owner's favourite: twice the chance. The fur only by choice) */
 {
     static const uint8_t DEAL[4] = {W_LIDS, W_LIDS, W_TRAILS, W_SAND};
-    if ((seed * 2654435769u >> 20) % 5u == 0u)
-        return W_SCRIPT;
+    static const uint8_t ODD[7] = {W_SCRIPT, W_MAZE, W_MAZE, NWORLD, NWORLD, NWORLD, NWORLD};
+    uint32_t odd = ODD[(seed * 2654435769u >> 20) % 7u];
+    if (odd != NWORLD)
+        return odd;
     return DEAL[((seed * 2654435769u) >> 13) & 3u];
 }
 void look_pick(int world) { K.pick = world; }
@@ -1038,6 +1658,11 @@ static void born(uint32_t seed)
     else if (K.world == W_SAND) sand_born();
     else if (K.world == W_LIDS) lids_born();
     else if (K.world == W_SCRIPT) script_born();
+    else if (K.world == W_SLAB) marks_born();
+    else if (K.world == W_MAZE) maze_born();
+    if (K.world != W_MAZE)
+        for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
+            snail_place(i, 0.0f, 0.0f, -1.0f);
 }
 void look_init(void) { K.seed = 0; K.rng = 1u; }   /* (the pick is set by then, and kept) */
 
@@ -1063,6 +1688,8 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_TRAILS) trails(v, slow);
     else if (K.world == W_SAND) sand(v, slow);
     else if (K.world == W_SCRIPT) script(v, slow);
+    else if (K.world == W_SLAB) marks(v, slow);
+    else if (K.world == W_MAZE) maze(v, slow);
     else lids(v, slow);
     ink();
 }
@@ -1070,6 +1697,10 @@ void look_frame(const view_t *v, float dt)
 void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
     const uint8_t *p = fb + y0 * LOOK_W, *e = p + rows * LOOK_W;
+    if (K.world == W_SLAB) {
+        marks_band(px, y0, rows);
+        return;
+    }
     while (p < e)
         *px++ = K.lut[*p++];
 }

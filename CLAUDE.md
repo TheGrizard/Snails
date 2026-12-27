@@ -33,9 +33,14 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.5 published; at once asked for (v0.6): "something more outlandish ... a fourth sound profile and another visualiser ... go crazy ... mind
   blowing not just you copying tropes of meditation/psychedelia". BABEL first spoke: "a neat idea but I just don't like the voices ... uncanny
   valley and ai ... stick to music ... interesting original synthesis engines and a language like melodic framework". So (v0.7) RUNES, a fifth SOUND:
-  runes.h, words made of notes, on three engines of its own. BABEL kept, his idea, "default to fully wet reverb": shell_fx gives it SPACE 100.
-  Never voices heard close. SCRIPT (look.c: its letters are alive) serves both, and RUNES plays the letters it draws.
+  runes.h, first words made of notes (gone, see below). BABEL kept, his idea, "default to fully wet reverb": shell_fx gives it SPACE 100.
+  Never voices heard close. SCRIPT (look.c: its letters are alive) is BABEL's picture.
   Also asked for: reverb and delay that "go fully wet": SPACE and TAPE past 60 (plain, drain in snail.c).
+- v0.7's first RUNES (never released, but pushed): "I like the plinky noise but there's this slow random pitched portamento kind of vocal moaning that
+  is awful"; its second, interlocking loops: "I asked you to break the mould and you are using quite predictable tropes I want something really
+  exciting". So the third (runes.h): drawings heard, plinks only, nothing held, no loop, no beat, NOTHING SLIDES. SLAB is its picture ("Amazing", told of it).
+- Asked for with it: "a 3d maze ... like the old 3d maze on windows ... but higher res"; "it would be cool if the binaural panning could place
+  distant objects as you move around". So MAZE (look.c) and its things (snail.c, places). Its walls are our own: never Microsoft's pictures.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
@@ -51,7 +56,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's and Runes' CPU, the frame rate since v0.5, MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's and Runes' CPU, the frame rate since v0.5 (MAZE and SLAB above all), MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 

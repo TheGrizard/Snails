@@ -26,22 +26,30 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![Script, lids, trails and sand](img/shells.png)
+![The maze, the slab, script, lids, trails and sand](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
 - **Script**: an alphabet nobody has ever read, a new one with each shell. The letters are alive. They come crawling to spell what is being
   said, stand for a while, then get up and wander off, leaving a faint mark where they stood.
+- **Slab**: dark stone, and something cutting it. Every note is a letter, cut where you hear it: across is left to right, up is higher. A low
+  light goes slowly round, and the stone heals. RUNES was made for this one.
+- **Maze**: corridors, from inside, a new maze with each shell. You can't steer; the music does. Where the way divides it goes to the side
+  the last notes were on, and what is played is cut into the walls as you pass. If it makes you queasy, pick another picture.
 - **Fur**: a hide of fine hairs, with something moving about underneath. REC never picks this one; you can.
 
 When you stop, it dims and nearly stops too.
+
+**In the maze, use headphones.** Six things stand in it, each a letter turning slowly, each with its own note. A thing sounds where it stands:
+far off, it is faint and mostly echo, and round a corner fainter still; then it comes nearer, goes past one ear and is left behind you. This
+goes on over whatever SOUND you have chosen, and only with MAZE on the screen.
 
 ## GLO: picture, speed, sound, drift
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, FUR or SCRIPT.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, FUR, SCRIPT, SLAB or MAZE.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
 - **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL or RUNES. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
@@ -59,23 +67,22 @@ nothing near you: only what the reverb and the echoes have made of them. You may
 Turning to BABEL sets SPACE to 100 and TAPE high, and turning away puts your own settings back; REC keeps it wet. If hearing voices has ever been
 a trouble to you, leave this one alone.
 
-**RUNES** is music made the way a language is. Each shell grows its own alphabet, and words made from it: a word is two to four notes that
-always come together, in the same shape and rhythm. Some are used all the time, most hardly ever. It starts with three and learns more, so
-after a while you begin to know them. Its lines come in fours, like a verse: one is left in the air, the next brings it home, and the
-second and fourth end on the same word, which is a rhyme.
+**RUNES** is drawings, heard. A shell has twelve runes, each one line made of one to three letters. A shower of plinks runs along the line the
+way a hand would draw it, slower round the bends: left and right is where you hear it, up and down is pitch. The same rune comes back tiny or
+enormous, on its side, upside down or in a mirror. Nothing is held, nothing loops, there is no beat to follow and nothing slides. What rings on
+is fourteen strings nobody touches, set going by the rest.
 
-It has three instruments that were made for it:
+It has seven ways to go on, in no fixed order:
 
-- **Letters**: a springy ring is bent into the shape of a letter and let go. What you hear is the shape itself, still wobbling. Every letter
-  has its own sound, and they are the letters you see on SCRIPT.
-- **Condensing notes**: the overtones start scattered, out of tune and all round your head, then fall together into a note. When it ends
-  they drift apart again.
-- **A living bass**: its overtones feed on each other, so its colour never stops changing and never repeats.
+- **Dust**: things dropped, each bouncing quicker and quicker until it lies still. Some fall upwards.
+- **Writing**: runes, one at a time or crossing.
+- **A knot**: four or five runes set out at different moments and speeds so as to arrive all at once. Then almost nothing.
+- **A burst**: the same turned round. Everything from one point, slowing as it goes.
+- **Orbits**: one rune, three hands, three speeds, quicker each time round and a quarter turned.
+- **A storm**: a plink may set off its neighbours, and they theirs. Mostly that dies at once. Now and then it doesn't.
+- **Hush**.
 
-It goes round in about four minutes: a few verses; one line played at four speeds at once; one word going round, each side half a turn
-behind the other; the word going round faster until its turning becomes a note, then a chord; everyone at once, falling into step; and a few
-seconds of nothing. With PICTURE at REC PICKS, BABEL and RUNES are always written
-down in SCRIPT.
+With PICTURE at REC PICKS, RUNES is shown on SLAB and BABEL in SCRIPT. As a knot tightens, the slab is dragged in with it.
 
 ## FX: reverb and tape
 
@@ -133,7 +140,7 @@ Press **ARP** twice. (A third press shuts it.)
 | INVERSE | the left ear | the right ear | the low pair |
 | EDEN | the strings | harp and bells | the angels |
 | BABEL | one voice | another | the lowest |
-| RUNES | the letters | the condensing notes | the slowest line |
+| RUNES | plinks on the left | plinks on the right | the low ones |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snails player</title>
-<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one, choose a picture, switch to a mode where each ear hears different sounds or to Eden, a dreamy orchestra with a choir and harp, to Babel, far-off voices drowned in reverb, or to Runes, melodies built like a language, with recurring words and rhymes, written down by living letters, or add reverb and tape delay. A slow living picture in two inks on a dark screen moves with the sound: half-seen shapes that melt into one another, snail trails, shaken sand or combed fur. Also known as a drone synth, ambient generator or sound bath.">
+<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one, choose a picture, switch to a mode where each ear hears different sounds or to Eden, a dreamy orchestra with a choir and harp, to Babel, far-off voices drowned in reverb, or to Runes, shapes drawn in the air by plinks, or walk a 3D maze where sounds stay where they stand, or add reverb and tape delay. A slow living picture in two inks on a dark screen moves with the sound: half-seen shapes that melt into one another, snail trails, shaken sand or combed fur. Also known as a drone synth, ambient generator or sound bath.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
@@ -39,7 +39,7 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <p id="now">Headphones on, lie back, press play.</p>
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
   <form id="set">
-    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="3">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="0">Fur</option><option value="4">Script</option></select></label>
+    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="3">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="0">Fur</option><option value="4">Script</option><option value="5">Slab</option><option value="6">Maze</option></select></label>
     <label class="two">Sound<select id="sound"><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option></select></label>
     <label class="two">Speed<input id="speed" type="range" min="0" max="100" step="5" value="50"></label>
     <label class="two">Drift<input id="drift" type="range" min="0" max="100" step="5" value="0"></label>
@@ -100,7 +100,7 @@ $('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.wo
 const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain', 'speed', 'drift'];
 const keep = () => { try { localStorage.setItem('snails', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
 try { (JSON.parse(localStorage.getItem('snails')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
-const apply = () => { x.pick(+$('picture').value < 0 && +$('sound').value > 2 ? 4 : +$('picture').value); x.sound(+$('sound').value); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); x.speed(+$('speed').value); x.drift(+$('drift').value); };
+const apply = () => { x.pick(+$('picture').value < 0 && +$('sound').value > 2 ? +$('sound').value + 1 : +$('picture').value); x.sound(+$('sound').value); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); x.speed(+$('speed').value); x.drift(+$('drift').value); };
 const rollFx = s => { const v = x.roll(s, +$('sound').value) >>> 0; IDS.slice(2, 6).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(); };      /* REC rolls the effects too */
 let last = $('sound').value, waiting = null;
 $('set').onsubmit = e => e.preventDefault();
