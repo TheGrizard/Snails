@@ -4,7 +4,7 @@
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
-world to the screen: faces that nearly come out of the murk behind your eyelids, then blur apart; snails writing the drone down as they crawl; or
+world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; or
 sand creeping on a shaken plate.
 
 ![Lids, trails and sand](docs/shells.png)
@@ -30,16 +30,19 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 
 | | |
 |---|---|
-| **REC** | a new shell; the old one dissolves into it |
+| **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR) and SOUND (DRONE, INVERSE) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR), SPEED, SOUND (DRONE, INVERSE, EDEN) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
-| **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN |
+| **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
 
 **INVERSE** is the drone's other half: no held sound at all. Each ear gets different sounds, and the rhythm is only there once your brain
 has put the two together. Headphones, always.
+
+**EDEN** is an orchestra heard while coming round: strings, a choir that hums and then opens, a horn, harp runs, bells far off, and angels
+who sing as they float past your head. It starts under, dull and swimming, and surfaces.
 
 HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.

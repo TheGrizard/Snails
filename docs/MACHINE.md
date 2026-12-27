@@ -26,11 +26,11 @@ beats, prime lengths, each holding one pitch for minutes.
 **The picture.** Four small worlds, one to a shell, never the same twice running; each a thing that behaves, drawn in two flat inks.
 *Fur*: 1,156 hairs, each an oscillator leaning towards its neighbours, so as the drone falls into step the nap settles; something goes
 about underneath and combs it. *Trails*: seven snails, each a stretch of the drone's pitch; a trail is as wide as its voice was
-loud, notched by the beat, and they follow one another's trails until they tire of it. *Sand*: 7,600 grains on a plate shaken by the
-six loudest notes, creeping to where it is still. *Lids*: murk made of grain, and in it a face,
-of 22 soft hills and hollows under one low light: no outline is drawn, so it is there only where the light catches it. Each part comes
-into focus, and goes out of it, in its own time; it is seen twice, the two drawing apart as it goes; no two faces are alike, and two may
-pass through each other. An eye tires of it, and its ghost stays. REC deals lids (most often), trails or sand; GLO, PICTURE holds one,
+loud, round, wet and lit low from one side, and they follow one another's trails until they tire of it. *Sand*: 10,900 grains, heaped and lit, on a plate shaken by the
+six loudest notes, creeping to where it is still. *Lids*: murk made of grain, and in it a shape
+of 22 soft hills and hollows under one low light. They lean towards the places a face's would have and mostly don't reach them: some are
+missing, one side is hardly there, and one shape in four is nothing like a face. Each part comes into focus, and goes out of it, in its
+own time; it is seen twice, the two drawing apart as it goes; two may pass through each other. An eye tires of it, and its ghost stays. REC deals lids (most often), trails or sand; GLO, PICTURE holds one,
 the fur too.
 
 **The inverse** (GLO, SOUND). No drone: events, and the time between them. Each ear gets its own line in its own voice (a pitch-modulated
@@ -39,7 +39,20 @@ the ears; two lengths that drift, left on the even beats, right on the odd; one 
 apart. Either ear has half the pulse; the whole is only in the head. Round them: flocks of small drops circling, a low soft pair in
 the middle, things that pass from one side to the other, and a snail eating, close to one ear.
 
-**The effects** (FX). SPACE: what the room gives back goes on into four mirrors of 0.2 to 0.4 s, all moving, so it swells up after the sound;
+**Eden** (GLO, SOUND; eden.h). An orchestra, made at 22 kHz. Six string parts of five players, each player with an error of pitch and a
+vibrato of their own; a choir of four parts through one pair of mouths (three resonances, from a hum to "ah"); a horn; a harp; bells; three
+angels, each with a mouth, a path past the head, and a far ear that hears late and duller. No tune is written: nine kinds of chord, how
+gladly each goes to each, every one tuned pure on its own root, every part taking the nearest note in its own time, and now and then the
+ground moving by a third. Over it all one slow arc, about three minutes: under, surfacing, out in the light, a little way back.
+
+**SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
+dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50
+and 0 the sound is bit for bit what it was without them.
+
+**MIDI** (ARP, twice). A pulse is a sixteenth, 6 clocks. OUT is sent from a 1 kHz tick, even to 2 ms. IN times the last 24 clocks and leans
+its pulse into step, never jumping. Notes are told by the sound as it plays them (snail_note), sent once a block.
+
+**The effects** (FX). REC rolls them from the shell's seed (shell_fx). SPACE: what the room gives back goes on into four mirrors of 0.2 to 0.4 s, all moving, so it swells up after the sound;
 SIZE takes it from 8 s to most of a minute. TAPE: heads 2, 3, 5 and 8 beats behind, each duller than the last, on alternate sides, the motor
 never steady. GRAIN: a head lets go of its place sooner and takes another near it, sometimes at half speed, double or backwards.
 
@@ -51,8 +64,10 @@ keeps five to eight steps.
 ## Numbers
 
 - Tones made at 11.025 kHz, air at 22.05, both brought up to 44.1. Blocks of 5.8 ms.
-- About 42-52 million x86 instructions a second. By Expectation Reality's calibration that is roughly half of one FM-1 core.
-  An estimate: not yet measured on an FM-1; HOME shows the real figure there. One core, no radio.
-- The picture: 0.4 to 2 million x86 instructions a frame (lids 1.6 to 2), up to 30 frames a second.
-- Memory, from v0.4's FM-1 build: 297 KB of the 336 KB pool, 49 KB of the 96 KB of RAM; the program 136 KB.
+- **Measured on the owner's FM-1 (v0.4, 27 December 2026): 19% of the processor, 21% at most, no drops, 23 frames a second** (held there by a
+  timer that asked every third tick; since then every second one, 31 at most).
+- On a computer the drone takes about 44 million x86 instructions a second, the inverse 27, Eden about twice the drone: so perhaps 35 to 40%
+  of the FM-1. Eden is an estimate: HOME shows the real figure.
+- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most).
+- Memory, from v0.4's FM-1 build: 297 KB of the 336 KB pool, 49 KB of the 96 KB of RAM; the program 136 KB. Since then about 14 KB more of the pool and 20 KB more of the RAM (estimated).
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.

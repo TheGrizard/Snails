@@ -12,9 +12,10 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It pulses**, sinking to four or five a second, as thirty-five oscillators fall into step.
 - **It surrounds you** on headphones: true binaural tones, and sounds that circle your head.
 - **It records** straight into a computer over USB, in stereo.
+- **It goes to heaven**: EDEN is an orchestra heard while coming round, with angels who sing as they float past.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
 - **It opens up**: a vast reverb and a granular tape delay.
-- **It shows you a small world**: faces that nearly surface behind your eyelids and blur apart, snail trails, shaken sand, combed fur.
+- **It shows you a small world**: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, shaken sand, combed fur.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.

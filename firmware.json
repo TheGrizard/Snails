@@ -5,7 +5,7 @@
   "author": "TheGrizard",
   "license": "MPL-2.0",
   "tagline": "a hypnotic drone machine for the snail in your ear",
-  "description": "Snails grows endless hypnotic drones for deep listening and meditation. REC grows a new shell, PLAY stops and starts it. Oscillators that fall into step with one another, breath at about six a minute, beats that sink into the theta range, true binaural tones and sounds that circle your head, with slow living pictures in plain ink: half-seen faces that surface and blur apart, snail trails, shaken sand. An inverse mode without any drone gives each ear different sounds; a vast reverb and a granular tape delay open it up. Best on headphones, lying down. Not a medical device; never while driving.",
+  "description": "Snails grows endless hypnotic sound for deep listening and meditation. REC grows a new shell, PLAY stops and starts it. DRONE falls into step with itself and sinks, with true binaural tones; INVERSE has no drone and gives each ear different sounds; EDEN is an orchestra heard while coming round, with angels who float past. Slow living pictures in plain ink, a vast reverb, a granular tape delay, SPEED and DRIFT, MIDI clock and notes. Best on headphones, lying down. Not a medical device; never while driving.",
   "tags": ["ambient", "generative", "experimental"],
   "install": "https://github.com/TheGrizard/Snails/releases/latest",
   "source": "https://github.com/TheGrizard/Snails",

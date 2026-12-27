@@ -22,9 +22,9 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 /* the worlds' own memory: one lives at a time */
 #define HN 34                                       /* hairs a side */
 #define NSNAIL 7
-#define NGRAINS 7600
+#define NGRAINS 10900
 #define PG 48                                       /* the plate's grid */
-#define LG 72                                       /* the lids' */
+#define LG 88                                       /* the lids' */
 #define NFEAT 22                                    /* what a face is made of */
 static LK_POOL union {
     struct { float th[HN * HN], own[HN * HN]; int8_t jx[HN * HN], jy[HN * HN]; } fur;
@@ -226,6 +226,23 @@ static void caps_off(void)
         K.cap[k].w = K.cap[k].h = 0;
     }
 }
+/* slime: round across, wet, and lit low from one side. at: -1 .. 1 across it; nx ny: which way across is; e: how far in from its edge */
+#define LX (-0.62f)
+#define LY (-0.78f)
+static uint32_t wet(float at, float nx, float ny, float e, float beat, int32_t x, int32_t y)
+{
+    float up, l, tone;
+    if (e < 0.0f)
+        return 2u;
+    at = fm_clampf(at, -1.0f, 1.0f);
+    up = fm_sqrtf(1.0f - at * at);
+    l = at * (nx * LX + ny * LY) * 0.80f + up * 0.55f;
+    tone = 15.0f + 62.0f * fm_maxf(l, 0.0f) + 13.0f * beat;
+    if (l > 0.80f)                                          /* where it shines */
+        tone += (l - 0.80f) * 260.0f;
+    tone += (float)((((uint32_t)x * 7u + (uint32_t)y * 13u) ^ ((uint32_t)x * (uint32_t)y)) & 7u) - 3.5f;      /* and is not quite smooth */
+    return (uint32_t)(int32_t)fm_clampf(e < 1.0f ? tone * 0.75f : tone, 6.0f, 126.0f);
+}
 static void cap_on(uint32_t i, float w, uint32_t second)
 {
     float c = cosine(K.s[i].h), s = sine(K.s[i].h), r = fm_minf(w + 1.6f, 10.5f), cx = K.s[i].x, cy = K.s[i].y;
@@ -246,7 +263,10 @@ static void cap_on(uint32_t i, float w, uint32_t second)
             float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, a = dx * c + dy * s, e = w - fm_sqrtf(dx * dx + dy * dy + 1e-6f);
             K.cap[i].under[(y - y0) * 23 + x - x0] = *p;
             if (a > -0.6f && e > -1.6f)
-                *p = (uint8_t)((e < 0.0f ? 2u : e < 1.4f ? 112u : 70u + (uint32_t)(int32_t)(22.0f * (1.0f - e / w))) | second);
+            {
+                float q = fm_sqrtf(dx * dx + dy * dy + 1e-6f);
+                *p = (uint8_t)(wet(q / w, dx / q, dy / q, e, 1.0f, x, y) | second);
+            }
         }
 }
 static void trails(const view_t *v, float dt)
@@ -300,14 +320,23 @@ static void trails(const view_t *v, float dt)
             w *= fm_sqrtf(fm_maxf(1.0f - q * q, 0.02f));
         }
         w *= 0.55f + 0.45f * beat;
+        for (step = 1.0f; step < 4.5f; step += 0.7f) {       /* its shadow, on whatever lies there, away from the light */
+            float far_ = w * (fm_fabsf(s * LX - c * LY)) + step, x = K.s[i].x - LX * far_, y = K.s[i].y - LY * far_;
+            int32_t ix = (int32_t)x, iy = (int32_t)y;
+            if (x >= 0.0f && y >= 0.0f && ix < W && iy < W) {
+                uint8_t *p = fb + iy * W + ix;
+                uint32_t v_ = *p & 127u;
+                if (v_ > 12u)
+                    *p = (uint8_t)((*p & 128u) | (v_ - ((v_ - 8u) >> (step < 2.6f ? 2 : 3))));
+            }
+        }
         for (step = -w - 1.6f; step <= w + 1.6f; step += 0.5f) {       /* laid over what is there, a dark line down each side */
             float e = w - fm_fabsf(step), x = K.s[i].x - s * step, y = K.s[i].y + c * step;
             int32_t ix = (int32_t)x, iy = (int32_t)y;
             if (x >= 0.0f && y >= 0.0f && ix < W && iy < W) {
                 uint8_t *p = fb + iy * W + ix;
-                float tone = e < 0.0f ? 2.0f : e < 1.3f ? 104.0f : 40.0f + 40.0f * beat - 18.0f * (step > 0.0f ? step / w : 0.0f);
                 if (e >= 0.0f || (*p & 127u) < 100u || *p >> 7 != ((i % 3u) == 1u))
-                    *p = (uint8_t)((uint32_t)(int32_t)tone | ((i % 3u) == 1u ? 128u : 0u));
+                    *p = (uint8_t)(wet(step / w, -s, c, e, beat, ix, iy) | ((i % 3u) == 1u ? 128u : 0u));
             }
         }
     }
@@ -331,6 +360,7 @@ static void sand_born(void)
         K.m[i].dir = unit();
     }
 }
+static void sand_light(void);
 static void sand(const view_t *v, float dt)
 {
     static float hz[96], amp[96];
@@ -376,7 +406,7 @@ static void sand(const view_t *v, float dt)
     for (i = 0; i < NGRAINS; i++) {
         uint32_t x = M.sand.x[i], y = M.sand.y[i], r = rnd(), g = ((y * PG) >> 16) * (PG + 1) + ((x * PG) >> 16), a = M.sand.plate[g];
         int32_t dx = (int32_t)M.sand.plate[g + 1] - (int32_t)a, dy = (int32_t)M.sand.plate[g + PG + 1] - (int32_t)a;
-        int32_t st = (int32_t)(shake * (float)(a + 16u) * 0.040f);
+        int32_t st = (int32_t)(shake * (float)(a + 34u) * 0.036f);
         int32_t nx = (int32_t)x + (((int32_t)(r & 255u) - 128) * st >> 7) - ((dx * st) >> 9),
                 ny = (int32_t)y + (((int32_t)(r >> 8 & 255u) - 128) * st >> 7) - ((dy * st) >> 9);
         if (nx < 0 || nx > 65535 || ny < 0 || ny > 65535) {          /* off the edge: a new one falls anywhere */
@@ -388,8 +418,38 @@ static void sand(const view_t *v, float dt)
         {                                            /* where they lie thick it is lighter: a heap, not a line */
             uint8_t *p = fb + ((ny * W) >> 16) * W + ((nx * W) >> 16);
             uint32_t t = *p & 127u;
-            t = t ? t + 24u : 44u + (i & 31u);
-            *p = (uint8_t)((t > 127u ? 127u : t) | (i % 7u ? *p & 128u : 128u));
+            uint32_t in = i % 9u ? 0u : 128u;
+            t = t ? t + 15u : 24u + (i & 15u);
+            *p = (uint8_t)((t > 127u ? 127u : t) | (*p & 128u) | in);
+            if (p + W + 1 < fb + W * W) {            /* and the dust round it: a grain is a little more than a dot */
+                p[1] = (uint8_t)((p[1] & 127u) < 100u ? p[1] + 9u : p[1]);
+                p[W] = (uint8_t)((p[W] & 127u) < 100u ? p[W] + 7u : p[W]);
+                p[W + 1] = (uint8_t)((p[W + 1] & 127u) < 100u ? p[W + 1] + 5u : p[W + 1]);
+            }
+        }
+    }
+    sand_light();
+}
+
+/* the heaps in a low light: a grain with none beyond it is lit, one behind a heap is in its shade; and heaps throw shade on the plate */
+static void sand_light(void)
+{
+    static uint8_t above[W];
+    uint32_t x, y;
+    for (x = 0; x < W; x++)
+        above[x] = 0u;
+    for (y = 0; y < W; y++) {
+        uint8_t *p = fb + y * W, corner = 0u, left = 0u;
+        for (x = 0; x < W; x++) {
+            uint32_t c = p[x], t = c & 127u, b = (uint32_t)((above[x] & 127u) + (corner & 127u) + (left & 127u));
+            corner = above[x];
+            above[x] = (uint8_t)c;
+            left = (uint8_t)c;
+            if (t) {
+                int32_t v = (int32_t)t + 26 + ((int32_t)t >> 1) - (int32_t)(b * 5u >> 4);
+                p[x] = (uint8_t)((uint32_t)clamp_(v, 14, 127) | (c & 128u));
+            } else if (b > 90u)
+                p[x] = 5u;
         }
     }
 }
@@ -429,7 +489,7 @@ static void face_new(uint32_t k, float gap)
     K.face[k].veil = unit() * unit() + 0.12f;                                  /* how far from clear it stays, even at its clearest */
     /* It is a shape first, and a face only nearly: its parts never quite find their places, some are missing, and one side of
      * it is hardly there. One in four strays so far that it is only a shape */
-    K.face[k].stray = unit() < 0.25f ? 1.5f : 0.45f + 0.45f * unit();
+    K.face[k].stray = unit() < 0.25f ? 1.6f : 0.75f + 0.45f * unit();
     K.face[k].half = both();
     for (i = 0; i < NFEAT; i++) {
         float side = (float)FEAT[i][0] * (1.0f / 34.0f) * (K.face[k].half < 0.0f ? -1.0f : 1.0f), there = i < 2u ? 1.0f : 1.15f - 0.75f * unit();
@@ -518,7 +578,7 @@ static void lids(const view_t *v, float dt)
         wander((uint32_t)k, dt, 8.0f, 84.0f);
     lx = cosine(0.56f + 0.10f * sine(K.t * 0.0113f));         /* the light goes slowly from one side to over the brow */
     ly = sine(0.56f + 0.10f * sine(K.t * 0.0113f));
-    for (row = 0; row < 5; row++) {                          /* a few rows a frame: all of it moves slowly */
+    for (row = 0; row < 6; row++) {                          /* a few rows a frame: all of it moves slowly */
         y = (int32_t)K.lrow;
         K.lrow = K.lrow + 1u >= LG ? 0u : K.lrow + 1u;
         for (x = 0; x < LG; x++) {
@@ -582,7 +642,7 @@ static void lids(const view_t *v, float dt)
         M.lids.tone[LG * (LG + 1) + x] = M.lids.tone[(LG - 1) * (LG + 1) + x];
     /* the grain: each speck comes or goes by itself, now and then, by how light it is there: nothing moves, all of it does */
     r = rnd() | 1u;
-    for (k = 0; k < (int32_t)(170000.0f * dt); k++) {
+    for (k = 0; k < (int32_t)(220000.0f * dt); k++) {
         uint32_t at, gx, gy, g, tx, ty, t;
         r = r * 1664525u + 1013904223u;
         at = ((r >> 16) * (LOOK_W * LOOK_W)) >> 16;

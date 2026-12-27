@@ -16,6 +16,8 @@ EX(grow) int grow(uint32_t seed) { return snail_new(seed); }
 EX(pick) void pick(int w) { look_pick(w); }
 EX(sound) void sound(int m) { snail_sound(m); }
 EX(fx) void fx(uint32_t k, uint32_t n) { snail_fx(k, n); }
+EX(speed) void speed(uint32_t n) { snail_speed(n); }
+EX(drift) void drift(uint32_t n) { snail_drift(n); }
 EX(roll) uint32_t roll(uint32_t seed) { uint8_t f[NFX]; shell_fx(seed, f); return f[0] | (uint32_t)f[1] << 8 | (uint32_t)f[2] << 16 | (uint32_t)f[3] << 24; }
 EX(seed) uint32_t seed_now(void) { return snail_seed(); }
 EX(world) uint32_t world(uint32_t seed) { return look_world(seed); }

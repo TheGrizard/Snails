@@ -24,6 +24,12 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   abstract ... just faces appearing out of the murk and melting away like ghostly images blurred apart". So look.c's lids: faces only,
   relief under a low light, no outlines, never quite clear. No pictures of things. "Have you got the processor measure when I hold home?":
   HOME held or tapped = CPU, PEAK, DROPS, FRAMES, saving (siblings: a tap).
+- v0.4 on his FM-1: CPU 19, peak 21, drops 0, frames 23. Then asked for (v0.5): REC rolls the effects each time; LIDS' faces "too obvious",
+  "somewhere between the random shapes and what we have now" (face_new's stray, half, own); EDEN, a third SOUND, "more orchestral ...
+  psychodosed and coming round high as hell sitting on a cloud in heaven with angels floating past" (eden.h); "improve the visuals a bit more"
+  (wet trails with light and shadow, heaped sand, finer lids); GLO K2 SPEED, K4 DRIFT ("density / panning and volume fades and just making
+  more weirdness"); MIDI clock and notes "on the arp menu" (ARP twice; the siblings' words). Settings version 4. DRONE and INVERSE at
+  SPEED 50, DRIFT 0 stay bit for bit as they were: check with app/tools/render before and after.
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules
@@ -38,8 +44,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): CPU (docs/MACHINE.md, Numbers), frame rate, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's CPU, the frame rate since v0.5, MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
