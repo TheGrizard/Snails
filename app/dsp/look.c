@@ -37,7 +37,7 @@ static struct {
     float lit, rest, tide, idle, t, dry;
     struct { float x, y, h, turn, sat, w, v, gone; } s[NSNAIL];       /* a creature: where, heading, its turning, tired of trails */
     struct { float kx, ky, ph, a, to, k, dir; } m[6];           /* the plate's waves */
-    struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil; float d[NFEAT][2], late[NFEAT]; int on; } face[2];
+    struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil, stray, half; float d[NFEAT][2], late[NFEAT], own[NFEAT][3]; int on; } face[2];
     uint32_t lrow;                                              /* the lids' next row */
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
@@ -419,7 +419,7 @@ static void face_new(uint32_t k, float gap)
     K.face[k].x = both() * (22.0f + 34.0f * (K.face[k].z - 1.0f));
     K.face[k].y = both() * (14.0f + 30.0f * (K.face[k].z - 1.0f));
     K.face[k].turn = both() * 0.95f;                          /* looking past you, one way or the other */
-    K.face[k].tip = both() * 0.055f;
+    K.face[k].tip = both() * 0.095f;
     K.face[k].wide = 0.88f + 0.24f * unit();
     K.face[k].jaw = 0.86f + 0.30f * unit();
     K.face[k].brow = 0.6f + 0.8f * unit();
@@ -427,6 +427,16 @@ static void face_new(uint32_t k, float gap)
     K.face[k].lean = both();
     K.face[k].seed = unit();
     K.face[k].veil = unit() * unit() + 0.12f;                                  /* how far from clear it stays, even at its clearest */
+    /* It is a shape first, and a face only nearly: its parts never quite find their places, some are missing, and one side of
+     * it is hardly there. One in four strays so far that it is only a shape */
+    K.face[k].stray = unit() < 0.25f ? 1.5f : 0.45f + 0.45f * unit();
+    K.face[k].half = both();
+    for (i = 0; i < NFEAT; i++) {
+        float side = (float)FEAT[i][0] * (1.0f / 34.0f) * (K.face[k].half < 0.0f ? -1.0f : 1.0f), there = i < 2u ? 1.0f : 1.15f - 0.75f * unit();
+        K.face[k].own[i][0] = both() * (i < 2u ? 9.0f : 11.0f) * K.face[k].stray;
+        K.face[k].own[i][1] = both() * (i < 2u ? 8.0f : 9.0f) * K.face[k].stray;
+        K.face[k].own[i][2] = there * (1.0f - 0.55f * fm_clampf(side, 0.0f, 1.0f)) * (i > 1u && unit() < 0.16f * K.face[k].stray ? 0.1f : 1.0f);
+    }
     for (i = 0; i < NFEAT; i++) {                             /* where each part goes when it comes apart, and when */
         K.face[k].d[i][0] = both() * 46.0f + K.face[k].lean * 26.0f;
         K.face[k].d[i][1] = both() * 34.0f + 12.0f;
@@ -462,7 +472,7 @@ static float face_now(uint32_t k, part_t *p)
         float blur, x = (float)f[0] * K.face[k].wide, y = (float)f[1], rx = (float)f[2], ry = (float)f[3], h = (float)f[4], bx, by, px;
         in = in * in * (3.0f - 2.0f * in);
         out *= out * (2.0f - out);
-        blur = 3.4f + 5.0f * K.face[k].veil + 34.0f * (1.0f - in) + 40.0f * out;
+        blur = 4.6f + 5.0f * K.face[k].veil + 34.0f * (1.0f - in) + 40.0f * out;
         if (i == 1u || i > 19u)
             y = 20.0f + (y - 20.0f) * K.face[k].jaw;
         if (i == 2u || i == 3u)
@@ -472,6 +482,9 @@ static float face_now(uint32_t k, part_t *p)
         if (i == 18u)
             ry *= 0.7f + 0.8f * K.face[k].mouth;
         x = x * (1.0f - 0.16f * turn * turn) + turn * (float)f[5] * 0.62f;          /* turned: what stands forward goes further */
+        h *= K.face[k].own[i][2];
+        x += K.face[k].own[i][0];
+        y += K.face[k].own[i][1];
         x += K.face[k].d[i][0] * out + (1.0f - in) * K.face[k].d[i][0] * -0.35f;
         y += K.face[k].d[i][1] * out + (1.0f - in) * 10.0f;
         bx = fm_sqrtf(rx * rx + blur * blur);
@@ -498,7 +511,7 @@ static void lids(const view_t *v, float dt)
         if (K.face[k].t > K.face[k].rise + K.face[k].hold + K.face[k].melt)
             face_new((uint32_t)k, 2.0f + 11.0f * unit());    /* nothing for a while; or the other, coming up through it */
         show[k] = face_now((uint32_t)k, part[k]);
-        spread[k] = 4.2f + 6.0f * K.face[k].veil + 2.0f * sine(K.t * 0.037f + K.face[k].seed) + 40.0f * fm_clampf((K.face[k].t - K.face[k].rise - K.face[k].hold) / K.face[k].melt, 0.0f, 1.0f)
+        spread[k] = 6.0f + 8.0f * K.face[k].veil + 2.0f * sine(K.t * 0.037f + K.face[k].seed) + 40.0f * fm_clampf((K.face[k].t - K.face[k].rise - K.face[k].hold) / K.face[k].melt, 0.0f, 1.0f)
                     + 16.0f * (1.0f - fm_clampf(K.face[k].t / K.face[k].rise, 0.0f, 1.0f));
     }
     for (k = 0; k < 4; k++)

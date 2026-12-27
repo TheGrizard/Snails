@@ -46,13 +46,13 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
     <label>Tape<input id="tape" type="range" min="0" max="100" value="0"></label>
     <label>Grain<input id="grain" type="range" min="0" max="100" value="25"></label>
   </form>
-  <p id="note">Rec grows a new track. No sound on an iPhone? Turn silent mode off. Never while driving.</p>
+  <p id="note">Rec grows a new track and rolls its effects. No sound on an iPhone? Turn silent mode off. Never while driving.</p>
 </main>
 <script>
 {
 const $ = i => document.getElementById(i), W = 240;
 const bytes = Uint8Array.from(atob("@@WASM@@"), c => c.charCodeAt(0));
-let x, ctx, at = 0, on = false, want = 0, t0 = 0, hold = [0, 0, 0, 0], pos = 0, fifo = null, fi = 256, noteT = 0, seen = -1;
+let x, ctx, at = 0, on = false, want = 0, t0 = 0, hold = [0, 0, 0, 0], pos = 0, fifo = null, fi = 256, noteT = 0, seen = -1, fresh = false;
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 1;
 const text = p => { const m = new Uint8Array(x.memory.buffer, p, 16); let s = ''; for (const c of m) { if (!c) break; s += String.fromCharCode(c); } return s; };
 const frame = () => { if (fi >= 256) { fifo = new Float32Array(x.memory.buffer, x.render(), 512); fi = 0; } const i = fi++ * 2; return [fifo[i], fifo[i + 1]]; };
@@ -73,7 +73,7 @@ function feed() {
   const ahead = document.hidden ? 4 : 0.45;                    /* (a page in the background is woken once a second) */
   if (at < ctx.currentTime + 0.02) at = ctx.currentTime + 0.06;
   while (at < ctx.currentTime + ahead) {
-    if (want && x.grow(want)) { want = 0; $('name').textContent = text(x.name()); }
+    if (want && x.grow(want)) { if (fresh) { rollFx(want); fresh = false; } want = 0; $('name').textContent = text(x.name()); }
     const n = Math.round(ctx.sampleRate * 0.1), s = ctx.createBufferSource();
     s.buffer = chunk(n); s.connect(ctx.destination); s.start(at); at += n / ctx.sampleRate;
   }
@@ -92,13 +92,14 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen && (seen !== 3 || Math.random() < .5)); seen = x.world(want); set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen && (seen !== 3 || Math.random() < .5)); seen = x.world(want); fresh = true; set(true); feed(); };
 
 /* the pages of the FM-1: GLO (picture, sound) and FX. Remembered in this browser */
 const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain'];
 const keep = () => { try { localStorage.setItem('snails', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
 try { (JSON.parse(localStorage.getItem('snails')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
 const apply = () => { x.pick(+$('picture').value); x.sound(+$('sound').value); IDS.slice(2).forEach((i, k) => x.fx(k, +$(i).value)); };
+const rollFx = s => { const v = x.roll(s) >>> 0; IDS.slice(2).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(); };      /* REC rolls the effects too */
 $('set').onsubmit = e => e.preventDefault();
 $('set').oninput = e => {
   keep();

@@ -188,3 +188,17 @@ void shell_grow(shell_t *s, uint32_t seed)
         s->slant[1] = -s->slant[0] + 1;
     s->turn = roll(&d) >> 31 ? 1 : -1;
 }
+
+/* What REC rolls for FX with a shell: its seed decides. Often no tape, now and then no reverb, never neither */
+void shell_fx(uint32_t seed, uint8_t *fx)
+{
+    dice_t d;
+    uint32_t i;
+    d.s = seed ^ 0x5EA5E11Fu;
+    for (i = 0; i < 6u; i++)
+        roll(&d);
+    fx[FX_SPACE] = pick(&d, 6) == 0u ? 0u : (uint8_t)(18u + pick(&d, 68));
+    fx[FX_SIZE] = (uint8_t)(20u + pick(&d, 81));
+    fx[FX_TAPE] = fx[FX_SPACE] && pick(&d, 5) < 2u ? 0u : (uint8_t)(16u + pick(&d, 60));
+    fx[FX_GRAIN] = (uint8_t)pick(&d, 91);
+}

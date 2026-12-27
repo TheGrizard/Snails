@@ -79,6 +79,7 @@ void snail_view(view_t *v);
 void snail_panic(void);
 uint32_t snail_partials(float *hz, float *amp, uint32_t max);   /* what sounds now, for the picture */
 void shell_grow(shell_t *s, uint32_t seed);       /* seed -> shell (trip.c) */
+void shell_fx(uint32_t seed, uint8_t *fx);        /* seed -> the NFX effects REC rolls with it (trip.c) */
 
 extern float sn_sin[SN_TAB + 1u];
 void sn_tables(void);

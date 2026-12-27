@@ -90,9 +90,12 @@ shot fx.png
 tap FX
 wait 100
 expect page 0
-# REC keeps the picture and the sound chosen
+# REC keeps the picture and the sound chosen, and rolls the effects; SOUND leaves them
+expect rolled 0
 tap REC
 wait 9000
+expect rolled 1
+expect frames 31
 expect changed 1
 expect sound 1
 expect picture 1
@@ -121,7 +124,4 @@ reboot
 wait 5000
 expect picture 1
 expect sound 0
-expect space 40
-expect size 40
-expect tape 60
-expect grain 0
+expect rolled 1

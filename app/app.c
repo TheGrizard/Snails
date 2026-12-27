@@ -146,6 +146,14 @@ void app_say(const char *a, const char *b)   /* the platform's own messages too 
 }
 
 /* --------------------------------------------------------------- the panel --- */
+/* REC rolls the effects with the shell (the owner's); FX changes them from there, until the next */
+static void roll_fx(uint32_t seed)
+{
+    uint32_t i;
+    shell_fx(seed, set.fx);
+    for (i = 0; i < NFX; i++)
+        snail_fx(i, set.fx[i]);
+}
 static void grow(void)
 {
     uint32_t i = 0;
@@ -310,6 +318,8 @@ static void input(void)
     }
     if (ui.want && snail_ready()) {              /* (one still coming in: the newest press waits its turn) */
         int fresh = ui.want == 1u;
+        if (fresh)
+            roll_fx(ui.want_seed);
         snail_sound(set.sound);
         snail_new(ui.want_seed);
         ui.peak = 0;
@@ -506,7 +516,7 @@ void app_frame(void)
     if (ann_on() && ann_where())
         ann_say(snail_playing() ? "SNAILS PLAYING" : "SNAILS STOPPED", snail_name(), ANN_NOW);
     ann_tick(now);
-    if (now - ui.last < 33u)
+    if (now - ui.last < 30u)                     /* (asked every 16 ms: every other time. At 33 it was every third) */
         return;
     dt = (float)(now - ui.last) * 0.001f;
     ui.last = now;
@@ -535,6 +545,11 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     } else if (!strcmp(what, "page")) *got = (int)ui.page;
     else if (!strcmp(what, "picture")) *got = set.picture;
     else if (!strcmp(what, "sound")) *got = snail_sounds();
+    else if (!strcmp(what, "rolled")) {      /* 1: the effects are what this shell's seed rolls */
+        uint8_t f[NFX];
+        shell_fx(snail_seed(), f);
+        *got = !memcmp(f, set.fx, NFX);
+    } else if (!strcmp(what, "frames")) *got = (int)(1.0f / ui.dt + 0.5f);
     else if (!strcmp(what, "space")) *got = set.fx[FX_SPACE];
     else if (!strcmp(what, "size")) *got = set.fx[FX_SIZE];
     else if (!strcmp(what, "tape")) *got = set.fx[FX_TAPE];

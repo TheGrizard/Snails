@@ -140,6 +140,44 @@ int main(void)
         CHECK(gap > 0.05, "it drones");
         snail_sound(SOUND_DRONE);
     }
+    /* the effects as REC rolls them: varied, never none at all, and level in every shell, either way */
+    {
+        double lo2 = 1e9, hi2 = -99, top2 = 0;
+        unsigned dry = 0, notape = 0, sum = 0, same = 0;
+        uint8_t f[NFX], g[NFX] = {0};
+        for (seed = 1; seed <= 4000; seed++) {
+            shell_fx(seed * 2654435761u | 1u, f);
+            CHECK(f[0] <= 100 && f[1] <= 100 && f[2] <= 100 && f[3] <= 100 && (f[0] || f[2]), "effects rolled %u %u %u %u", f[0], f[1], f[2], f[3]);
+            dry += !f[0]; notape += !f[2]; sum += f[0]; same += !memcmp(f, g, NFX);
+            memcpy(g, f, NFX);
+        }
+        CHECK(same == 0 && dry > 400 && dry < 950 && notape > 1000 && notape < 1700, "the roll: %u the same, %u dry, %u without tape", same, dry, notape);
+        for (seed = 1; seed <= 80; seed++) {
+            double e = 0;
+            shell_fx(seed * 2654435761u, f);
+            snail_sound((int)(seed & 1u));
+            for (i = 0; i < NFX; i++) snail_fx(i, f[i]);
+            snail_init(seed * 2654435761u);
+            snail_play(1);
+            for (i = 0; i < 60 * 172; i++) {
+                snail_render(lr, 256, 1.0e6f);
+                for (k = 0; k < 512; k++) {
+                    double v = lr[k] / 1.0e6;
+                    CHECK(v == v && fabs(v) < 0.96, "rolled %u: a sample of %g", seed, v);
+                    if (fabs(v) > top2) top2 = fabs(v);
+                    if (i >= 20 * 172) e += v * v / 512 / (40 * 172);
+                }
+                if (fails > 20) return 1;
+            }
+            e = 10 * log10(e);
+            CHECK(e > -29 && e < -11, "rolled %u: %.1f dB", seed, e);
+            if (e < lo2) lo2 = e;
+            if (e > hi2) hi2 = e;
+        }
+        printf("effects as REC rolls them, 80 shells: %.1f to %.1f dB, peak %.2f; %u%% without reverb, %u%% without tape\n", lo2, hi2, top2, dry / 40, notape / 40);
+        for (i = 0; i < NFX; i++) snail_fx(i, 0);
+        snail_sound(SOUND_DRONE);
+    }
     /* the effects flat out, both ways, ten minutes: never running away; and turned up and down without a step */
     for (seed = 0; seed < 2; seed++) {
         double e = 0, worst = 0, was = 0;
