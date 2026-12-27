@@ -11,6 +11,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - USB audio "in the same way as the other firmware" (v0.1, before its release): ARP opens USB AUDIO, as the siblings': K1 OUTPUT (MIX, or CLEAN:
   no reverb or trail, the speaker too), K3 CONTROL (MASTER, FIXED), K4 GAIN (FIXED's alone; from 80). `usb_full`, `usb_lvl` and
   the level carried across a CONTROL switch are Wavers' ways. Settings version 2 (1 was never released).
+- v0.2 heard: "a great first version", but the breathing wind "way too loud": "barely perceptible in the background" (v0.3: about
+  29 dB under the rest, A-weighted, from 8; it never leads a shell). Keep it there.
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules

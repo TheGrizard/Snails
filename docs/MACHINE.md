@@ -16,7 +16,7 @@ with depth they lock, and the pulse appears because they agree on it. Every half
 **Thread, well, bloom.** A slow walk on the tuning, one step a breath; octaves sinking under a fixed hump of loudness, resting
 on every step; swells of six parts, on the ladder or a golden ratio apart.
 
-**Air.** Noise through two moving resonances, as in a mouth. Louder and higher as you'd breathe in, falling as you'd breathe out.
+**Air.** Noise through two moving resonances, as in a mouth, about 29 dB under the rest as the ear weighs it. Louder and higher as you'd breathe in, falling as you'd breathe out.
 
 **Foot, drops.** Low swells shaped t e^-t, so they have no click, landing where the drone's own pulse peaks. Three rings of 13 to 43
 beats, prime lengths, each holding one pitch for minutes.

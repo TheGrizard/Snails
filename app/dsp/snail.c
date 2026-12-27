@@ -620,11 +620,11 @@ static inline float svf_bp(svf_t *f, const svfc_t *c, float x)
     return v1 * c->k;
 }
 /* Noise through two moving resonances, as a mouth has: it leans towards vowels without reaching one, and the ear at
- * the edge of sleep does the rest. It rises as you should breathe in and falls as you should breathe out. */
+ * the edge of sleep does the rest. Kept at the edge of hearing (the owner, v0.3). It rises as you should breathe in and falls as you should breathe out. */
 static void air(void)
 {
     uint32_t c, i;
-    float amp = 4.2f * E.org[O_AIR] * (0.16f + 0.84f * E.tide * E.tide), a = wander(&E.fw[0]), b = wander(&E.fw[1]), w, dg;
+    float amp = 0.50f * E.org[O_AIR] * (0.40f + 0.60f * E.tide * E.tide), a = wander(&E.fw[0]), b = wander(&E.fw[1]), w, dg;
     float hiss = 0.055f * (1.0f - 0.5f * E.depth), sea = 0.30f;
     dg = (amp - E.airg) * (0.5f / FN);
     for (i = 0; i < N2; i++)

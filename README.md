@@ -39,11 +39,11 @@ the same shell is there next time.
 
 ## What is inside
 
-Eight organs round one breath and one beat. Each shell puts one of them in front.
+Eight organs round one breath and one beat. Each shell puts one of them in front (never the air).
 
 - **Swarm**: 35 oscillators that listen to one another and slowly fall into step, as fireflies do.
 - **Thread**: one line, one note a breath. **Well**: a stair that sinks for ever and never gets lower.
-- **Air**: breath through a mouth that never quite says a word. **Foot**: a soft pulse, four to five a second when deep.
+- **Air**: a breath at the edge of hearing, through a mouth that never quite says a word. **Foot**: a soft pulse, four to five a second when deep.
 - **Drops**: three rings of notes, prime lengths, repeated like a mantra. **Bloom**: slow swells, some in golden ratio.
 - **Trail**: what was played comes back, slower or backwards.
 

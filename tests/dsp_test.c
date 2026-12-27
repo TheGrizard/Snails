@@ -36,6 +36,7 @@ int main(void)
         for (i = 1; i < s->ndeg; i++) CHECK(s->deg[i] > s->deg[i - 1] && s->deg[i] < 1.0f, "seed %u: tuning out of order", seed);
         for (i = 0; i < NORG; i++) { if (s->w[i] > s->w[best]) best = i; CHECK(s->on[i] >= 0.0f && s->on[i] < 95.0f, "seed %u: organ %u wakes at %g", seed, i, (double)s->on[i]); }
         for (i = 0; i < 3; i++) for (k = 0; k < i; k++) CHECK(s->ring[i] != s->ring[k], "seed %u: two rings alike", seed);
+        CHECK(s->w[O_AIR] <= 0.4f, "seed %u: air at %.2f", seed, (double)s->w[O_AIR]);
         leads[best]++; fam[s->family]++; same += !strcmp(last, s->name); strcpy(last, s->name);
         for (i = 0; i < 20 * 172; i++) {
             snail_render(lr, 256, 1.0e6f);
@@ -53,7 +54,7 @@ int main(void)
         if (e > hi) hi = e;
     }
     printf("300 shells: %.1f to %.1f dB, peak %.2f; leads", lo, hi, top);
-    for (i = 0; i < NORG; i++) { printf(" %u", leads[i]); CHECK(leads[i] > 5, "organ %u hardly ever leads", i); }
+    for (i = 0; i < NORG; i++) { printf(" %u", leads[i]); if (i == O_AIR) CHECK(!leads[i], "the air leads"); else CHECK(leads[i] > 5, "organ %u hardly ever leads", i); }
     printf("; families");
     for (i = 0; i < 6; i++) printf(" %u", fam[i]);
     printf("\n");

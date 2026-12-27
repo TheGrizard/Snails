@@ -104,10 +104,21 @@ void shell_grow(shell_t *s, uint32_t seed)
     do
         second = pick(&d, NORG);
     while (second == lead);
+    {   /* the air never leads (the owner, v0.3: barely there, underneath): its turn goes to another, by the seed alone,
+         * so every other thing about a shell stays as it was */
+        static const uint32_t INSTEAD[4] = {O_THREAD, O_WELL, O_BLOOM, O_TRAIL};
+        uint32_t *who = lead == O_AIR ? &lead : second == O_AIR ? &second : 0;
+        if (who) {
+            i = (seed >> 7) & 3u;
+            if (INSTEAD[i] == (who == &lead ? second : lead))
+                i = (i + 1u) & 3u;
+            *who = INSTEAD[i];
+        }
+    }
     s->w[lead] = 1.0f;
     s->w[second] = span(&d, 0.75f, 0.95f);
     s->w[O_SWARM] = fm_maxf(s->w[O_SWARM], 0.6f);      /* the drone is the ground: always there */
-    s->w[O_AIR] = fm_maxf(s->w[O_AIR], 0.35f);         /* and something always breathes */
+    s->w[O_AIR] = 0.30f + 0.25f * (s->w[O_AIR] - 0.25f);   /* and something always breathes, far off */
     if (lead != O_STEP && second != O_STEP && unit(&d) < 0.3f)
         s->w[O_STEP] = 0.0f;                           /* some shells have no foot */
     if (lead != O_DROPS && second != O_DROPS && unit(&d) < 0.2f)
