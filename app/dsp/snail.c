@@ -53,12 +53,13 @@ static const uint32_t APL[6] = {59, 113, 167, 61, 131, 179};
 enum { RUN, DISSOLVE, WIPE };
 static struct {
     /* shared with the main loop */
-    volatile uint32_t playing, want, cur;
+    volatile uint32_t playing, want, cur, clean;
     volatile float v_tide, v_depth, v_sync, v_vol, v_beat, v_breath, v_secs;
     uint32_t state, wipe;
     uint32_t rng;
     float fade;                                    /* 0..1, straight; the ear gets its smooth curve */
     float gain;
+    float fx;                                      /* the room and the trail: 1 in the mix .. 0 (OUTPUT CLEAN), glided */
     /* time */
     float age, depth, tide_ph, tide, breath, beat;
     uint32_t beat_ph, beat_inc, beats, breaths;
@@ -818,11 +819,16 @@ static void blooms(void)
 
 /* ------------------------------------------------------------------ trail --- */
 /* Three seconds of memory, read by three heads that never agree on which way time runs. */
+static float fx_step(void)                        /* what E.fx moves by a sample, this block (space() ends it) */
+{
+    float d = (E.clean ? 0.0f : 1.0f) - E.fx, m = DT / 0.8f;
+    return fm_clampf(d, -m, m) * (1.0f / FN);
+}
 static void trail_run(void)
 {
     static const float RATE[6] = {-1.0f, 0.5f, 1.0f, -0.5f, 2.0f, 0.5f};
     uint32_t g, i, w = E.tr_w;
-    float amp = E.org[O_TRAIL] * 0.8f, fb = 0.34f + 0.3f * E.org[O_TRAIL], lp = E.tr_lp, hp = E.tr_hp;
+    float fx = E.fx, dfx = fx_step(), amp = E.org[O_TRAIL] * 0.8f, fb = 0.34f + 0.3f * E.org[O_TRAIL], lp = E.tr_lp, hp = E.tr_hp;
     for (i = 0; i < N; i++)
         tr_l[i] = tr_r[i] = 0.0f;
     for (g = 0; g < NGRAIN; g++) {
@@ -883,8 +889,9 @@ static void trail_run(void)
     E.tr_lp = lp;
     E.tr_hp = hp;
     for (i = 0; i < N; i++) {
-        far_l[i] += tr_l[i] * amp;
-        far_r[i] += tr_r[i] * amp;
+        fx += dfx;
+        far_l[i] += tr_l[i] * amp * fx;
+        far_r[i] += tr_r[i] * amp * fx;
     }
 }
 
@@ -908,7 +915,7 @@ static void space(float *L, float *R)
     static float in[2][N], y[8][N], sum[N];
     float g, c = 0.86f - 0.42f * s->damp - 0.14f * E.depth, rt = s->space * (0.75f + 0.45f * E.depth);
     float wet = 0.36f + 0.16f * E.depth, dry = 0.62f - 0.12f * E.depth, hl = E.rhl, hr = E.rhr;
-    float *b = ap_buf;
+    float *b = ap_buf, fx = E.fx, dfx = fx_step();
     uint32_t i, k;
     for (i = 0; i < N; i++) {
         float l = near_l[i] * 0.10f + far_l[i] * 0.42f, r = near_r[i] * 0.10f + far_r[i] * 0.42f;
@@ -975,9 +982,14 @@ static void space(float *L, float *R)
     for (i = 0; i < N; i++) {
         float ol = y[0][i] - y[2][i] + y[4][i] - y[6][i] + 0.35f * (y[1][i] - y[5][i]);
         float or_ = y[1][i] - y[3][i] + y[5][i] - y[7][i] + 0.35f * (y[2][i] - y[4][i]);
-        L[i] = near_l[i] + far_l[i] * dry + ol * wet;
-        R[i] = near_r[i] + far_r[i] * dry + or_ * wet;
+        float w, d;
+        fx += dfx;                                           /* (without the room, the far organs come a little nearer) */
+        w = wet * fx;
+        d = dry + (0.85f - dry) * (1.0f - fx);
+        L[i] = near_l[i] + far_l[i] * d + ol * w;
+        R[i] = near_r[i] + far_r[i] * d + or_ * w;
     }
+    E.fx = fm_clampf(fx, 0.0f, 1.0f);
 }
 
 /* ---------------------------------------------------------------- the way out --- */
@@ -1067,11 +1079,14 @@ void snail_init(uint32_t seed)
     E.wipe = 0;
     E.fade = 0.0f;
     E.gain = 0.0f;
+    E.fx = 1.0f;
     E.playing = 0;
     E.want = 0;
     born();
 }
 void snail_play(int on) { E.playing = on != 0; }
+void snail_clean(int on) { E.clean = on != 0; }
+void snail_carry(float k) { E.gain *= k; }
 int snail_playing(void) { return (int)E.playing; }
 int snail_asleep(void) { return !E.playing && E.v_vol <= 0.0f; }
 int snail_new(uint32_t seed)

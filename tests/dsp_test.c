@@ -92,6 +92,21 @@ int main(void)
         printf("REC and PLAY: the biggest step between samples %.3f\n", worst);
         CHECK(worst < 0.14, "a click");
     }
+    /* OUTPUT CLEAN: the room and the trail gone within a second, back again as smoothly */
+    {
+        double worst = 0, was = 0;
+        snail_init(11); snail_play(1);
+        for (i = 0; i < 172 * 40; i++) {
+            if (i == 172 * 25) snail_clean(1);
+            if (i == 172 * 30) CHECK(E.fx == 0.0f, "CLEAN still has %.3f of the room", (double)E.fx);
+            if (i == 172 * 32) snail_clean(0);
+            if (i == 172 * 34) CHECK(E.fx > 0.999f, "MIX came back to %.3f", (double)E.fx);
+            snail_render(lr, 256, 1.0e6f);
+            for (k = 0; k < 256; k++) { double v = lr[2 * k] / 1.0e6, d = fabs(v - was); was = v; if (d > worst) worst = d; }
+        }
+        printf("CLEAN and back: the biggest step between samples %.3f\n", worst);
+        CHECK(worst < 0.14, "a click");
+    }
     /* two hours of one shell */
     {
         double q = 0, m = 1e9;

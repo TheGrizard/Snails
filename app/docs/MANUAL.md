@@ -10,8 +10,9 @@ Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. Y
   name shows for a moment. No two are the same, and a shell you leave behind is gone.
 - **PLAY** stops the sound with a slow breath out, and starts it again from where it was.
 - **MASTER** is the volume.
+- **ARP** opens USB AUDIO, for recording (below).
 
-No other button, key or knob does anything. The keys' lights spread and draw back with the breath.
+Nothing else does anything. The keys' lights spread and draw back with the breath.
 
 ## Listening
 
@@ -30,9 +31,24 @@ It opens as the breath comes in. When you stop it, the snail draws in and sleeps
 
 Press PLAY and wait until the shell has drawn in, about five seconds. The FM-1 then remembers it, and wakes with it next time.
 
-## Recording
+## Recording: USB AUDIO
 
-Connected by USB, the FM-1 is a stereo audio input to a computer. Record it as you would any interface.
+![The USB AUDIO page](img/usb.png)
+
+Plugged into a computer by USB, the FM-1 is a stereo audio input: choose it in your DAW and record. **ARP** opens its page, the
+same one as on After Images, Expectation Reality, Wavers and Bubble Gardens. The shell plays on above it.
+
+| Knob | Setting |
+|---|---|
+| K1 | **OUTPUT**: MIX (all of it), or CLEAN (without the reverb and the trail's echoes, to add your own; the speaker hears the same) |
+| K3 | **CONTROL**: MASTER (the volume knob sets the recording's level too), or FIXED (GAIN does, whatever the volume knob says) |
+| K4 | **GAIN**: the level when FIXED, 0 to 100. 80 leaves your DAW some headroom |
+
+For most recording, set CONTROL to FIXED: you can then turn the speaker down, or off, and the recording doesn't change. GAIN turns
+the speaker down too, under the volume knob. ARP again or HOME closes the page; left alone, it closes after twenty seconds.
+Your choices are kept with the shell when you stop with PLAY. The FM-1 doesn't play the computer's sound.
+
+Record in stereo, and keep it stereo: the binaural part is lost in mono.
 
 ## Take care
 

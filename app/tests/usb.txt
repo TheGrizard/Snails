@@ -1,0 +1,87 @@
+# Snails: USB AUDIO (ARP), as on its siblings: OUTPUT MIX / CLEAN, CONTROL MASTER / FIXED, GAIN.
+wait 300
+master 2048
+wait 12000
+expect usb_full 0
+expect usb_lvl 80
+expect usb_audio_full 0
+# off the page the knobs do nothing, and a turn made there never lands later
+turn K1 3
+turn K3 2
+turn K4 -4
+expect usb_full 0
+tap ARP
+wait 900
+expect page 1
+expect usb_full 0
+expect usb_lvl 80
+shot usb_master.png
+# GAIN is FIXED's alone
+turn K4 -2
+expect usb_lvl 80
+usbwav usb_sw.wav
+wav spk_sw.wav
+wait 2000
+turn K3 1
+expect usb_full 1
+expect usb_audio_full 1
+wait 2000
+shot usb_fixed.png
+turn K3 -1
+expect usb_full 0
+expect usb_audio_full 0
+wait 2000
+turn K1 1
+expect usb_full 2
+wait 2500
+shot usb_clean.png
+turn K1 -1
+expect usb_full 0
+wait 1500
+wavstop
+usbwavstop
+turn K3 1
+turn K4 4
+expect usb_lvl 100
+turn K4 3
+expect usb_lvl 100
+turn K4 -8
+expect usb_lvl 60
+# FIXED: MASTER right down silences the speaker, never the recording
+turn K4 8
+master 0
+wait 1500
+usbwav usb_m0.wav
+wav spk_m0.wav
+wait 3000
+wavstop
+usbwavstop
+master 4096
+# HOME shuts it; so does ARP; and so do twenty seconds alone
+tap HOME
+wait 100
+expect page 0
+tap ARP
+wait 50
+tap ARP
+wait 50
+expect page 0
+tap ARP
+wait 20500
+expect page 0
+# kept, with the shell, once stopped
+turn K3 -1
+expect usb_full 1
+tap ARP
+turn K1 1
+expect usb_full 3
+tap PLAY
+wait 5000
+expect saved 1
+expect changed 1
+reboot
+wait 3000
+expect usb_full 3
+expect usb_lvl 100
+expect changed 0
+expect usb_audio_full 1

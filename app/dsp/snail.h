@@ -66,6 +66,8 @@ int snail_new(uint32_t seed);                     /* main loop: grow a shell; th
 uint32_t snail_seed(void);                        /* the newest shell's */
 const char *snail_name(void);
 void snail_render(int32_t *lr, uint32_t n, float gain);   /* 256 frames, 24-bit, in the audio interrupt */
+void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
+void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
 void snail_view(view_t *v);
 void snail_panic(void);
 uint32_t snail_partials(float *hz, float *amp, uint32_t max);   /* what sounds now, for the picture */

@@ -27,6 +27,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
+| **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN |
 
 Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.

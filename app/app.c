@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Snails: the app. Two buttons: REC grows a new shell, PLAY stops and starts it; MASTER is the volume. Everything else
- * on the panel only breathes. Part of the unity build (device/unity.c, host/plat_host.c): gfx.c, announce.c in scope. */
+/* Snails: the app. Two buttons: REC grows a new shell, PLAY stops and starts it; MASTER is the volume. ARP opens the one
+ * page there is, USB AUDIO, as on its siblings (After Images, Expectation Reality, Wavers, Bubble Gardens). Everything
+ * else on the panel only breathes. Part of the unity build (device/unity.c, host/plat_host.c): gfx.c, announce.c in scope. */
 #include "fastmath.h"
 #include "dsp/snail.h"
 #include "dsp/look.h"
@@ -8,9 +9,11 @@
 #define SET_MAGIC 0x314C4E53u            /* "SNL1" */
 typedef struct {
     uint32_t magic;
-    uint32_t version;                    /* 1 */
+    uint32_t version;                    /* 2 (1: before USB AUDIO) */
     uint32_t seed;                       /* the shell it was on when it was last stopped */
-    uint32_t rsv[5];
+    uint8_t usb_full, usb_lvl;           /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN); GAIN 0..100 */
+    uint8_t rsv8[2];
+    uint32_t rsv[4];
 } settings_t;
 static settings_t set;
 
@@ -19,7 +22,8 @@ static struct {
     uint8_t want, saved, pairs, slow, timed;   /* pairs: the picture drawn two pixels at a time (draw) */
     char msg[24];
     uint32_t msg_t, msg_ms;              /* when the words came, how long they stay */
-    float t;
+    uint32_t page, page_t;               /* USB AUDIO open; when it was last touched */
+    float t, page_a;                     /* page_a: how far the page has faded in, 0..1 */
 } ui;
 #define WORD_H 26u
 static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the words, to fade them over it */
@@ -29,9 +33,23 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t pkt;
     int port;
+    float g;
     while (plat_midi_in(&pkt, &port))
         ;                                /* nobody plays a snail */
-    snail_render(lr, n, (float)master_q12 / 4096.0f * 8300000.0f);
+    g = (float)master_q12 * (1.0f / 4096.0f);
+    if (set.usb_full & 1u)
+        g *= (float)set.usb_lvl * (float)set.usb_lvl * 0.0001f;      /* GAIN, on MASTER's own curve; 100 is full scale */
+    {   /* CONTROL switched: MASTER moves at once between here and the platform (after the computer's copy is taken),
+         * so the level is carried across, then glided: no step, whatever MASTER is at */
+        static int was;
+        int full = (set.usb_full & 1u) && master_q12 >= 4096u;
+        if (full != was) {
+            float m = (float)APP_GAIN(plat_master()) * (1.0f / 4096.0f);
+            snail_carry(full ? 1.0f / fm_maxf(m, 0.0025f) : m);
+            was = full;
+        }
+    }
+    snail_render(lr, n, g * 8300000.0f);
 }
 void app_panic(void) { snail_panic(); }
 
@@ -47,17 +65,26 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
     return mix32(ui.seeds) | 1u;
 }
 
+static void usb_set(void) { plat_usb_audio_full(set.usb_full & 1u); snail_clean(set.usb_full >> 1 & 1u); }
+
 void app_init(void)
 {
     const uint8_t *id = plat_chip_uid();
     uint32_t i;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version != 1u || !set.seed) {
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version < 1u || set.version > 2u) {
         set.magic = SET_MAGIC;
-        set.version = 1u;
+        set.version = 0u;
         set.seed = 0u;
-        for (i = 0; i < 5u; i++)
+        for (i = 0; i < 4u; i++)
             set.rsv[i] = 0u;
     }
+    if (set.version < 2u || set.usb_full > 3u || set.usb_lvl > 100u) {   /* new, or from before USB AUDIO: its shell kept */
+        set.usb_full = 0u;                                               /* as the siblings start: MIX, MASTER, 80 */
+        set.usb_lvl = 80u;
+        set.rsv8[0] = set.rsv8[1] = 0u;
+        set.version = 2u;
+    }
+    usb_set();
     ui.seeds = set.seed;
     for (i = 0; i < 16u && id; i++)
         ui.seeds = ui.seeds * 31u + id[i];
@@ -98,10 +125,59 @@ static void grow(void)
     ui.want_seed = fresh_seed();
     ui.want = 1;
 }
+static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
+/* USB AUDIO, knob for knob as on the siblings: K1 OUTPUT, K3 CONTROL, K4 GAIN (FIXED's alone). Off the page the knobs
+ * are read and let go, so a turn made earlier never lands here */
+static void page_input(uint32_t down)
+{
+    int32_t k1 = way(plat_enc(EN_K1)), k3 = way(plat_enc(EN_K3)), k4 = plat_enc(EN_K4);
+    uint32_t full = set.usb_full, lvl = set.usb_lvl;
+    const char *say = 0;
+    if (down >> B_ARP & 1u) {
+        ui.page = !ui.page;
+        ui.page_t = plat_ms();
+        ui.msg[0] = 0;
+        if (ann_on())
+            ann_say(ui.page ? "USB AUDIO" : "SNAILS", 0, ANN_NOW);
+        return;
+    }
+    if (down >> B_HOME & 1u)
+        ui.page = 0;
+    if (!ui.page)
+        return;
+    if (k1) {
+        full = (full & 1u) | (k1 > 0 ? 2u : 0u);
+        say = k1 > 0 ? "CLEAN" : "MIX";
+    }
+    if (k3) {
+        full = (full & 2u) | (k3 > 0 ? 1u : 0u);
+        say = k3 > 0 ? "FIXED" : "MASTER";
+    }
+    if (k4 && (full & 1u)) {
+        int32_t v = (int32_t)lvl + k4 * 5;
+        lvl = (uint32_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+    }
+    if (k1 || k3 || k4)
+        ui.page_t = plat_ms();
+    else if (plat_ms() - ui.page_t > 20000u)     /* left alone, it goes: only the shell should be there */
+        ui.page = 0;
+    if (full == set.usb_full && lvl == set.usb_lvl)
+        return;
+    if (!(full & 1u))                            /* (going back to MASTER, the platform first; to FIXED, it last: the
+                                                  * sound's interrupt between the two never sees half of it) */
+        plat_usb_audio_full(0);
+    set.usb_full = (uint8_t)full;
+    set.usb_lvl = (uint8_t)lvl;
+    usb_set();
+    ui.saved = 0;
+    if (say && ann_on())
+        ann_say(say, 0, ANN_NOW);
+}
 static void input(void)
 {
     uint32_t btn = plat_buttons(), down = btn & ~ui.btn;
     ui.btn = btn;
+    page_input(down);
     if (down >> B_REC & 1u)
         grow();
     else if (down >> B_PLAY & 1u) {
@@ -120,7 +196,7 @@ static void input(void)
 }
 void app_input_only(void) { input(); }
 
-static void keep(void)                       /* the shell remembered, once it is silent: a write stops the sound */
+static void keep(void)                       /* the shell and USB AUDIO remembered, once it is silent: a write stops the sound */
 {
     uint32_t now = plat_ms();
     if (!snail_asleep()) {
@@ -144,7 +220,7 @@ static void lights(const view_t *v)
         if (k - 13 <= r && 13 - k <= r)
             keys |= 1u << k;
     plat_dim_ns(500u + (uint32_t)(int32_t)(2300.0f * tide));
-    plat_lights(ui.want ? 1u << B_REC : 0u, 0u, 1u << B_REC | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
+    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page ? 1u << B_ARP : 0u), 0u, 1u << B_REC | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
 }
 
 /* -------------------------------------------------------------- the screen --- */
@@ -176,10 +252,49 @@ static void draw_words(uint32_t top)         /* over the band just drawn, at row
         if (px[i] != behind[i])
             px[i] = (uint16_t)blend(behind[i], px[i], a);
 }
+#define PAGE_Y 134                           /* the page: from here down, as on the siblings */
+static void page_text(int32_t x, int32_t y, int32_t room, const char *t, uint16_t c)     /* the large letters if they fit */
+{
+    if (text_w(&FONT_B, t) <= room)
+        cv_text(x, y, &FONT_B, t, c);
+    else
+        cv_text(x, y + 4, &FONT_XS, t, c);
+}
+static void draw_page(uint32_t y0)           /* over the band from row y0: the shell dimmed under it, never gone */
+{
+    int32_t top = PAGE_Y - (int32_t)y0;
+    uint32_t i, a = (uint32_t)(int32_t)(ui.page_a * 27.0f);
+    uint16_t val = (uint16_t)look_text(ui.page_a), lab = swap16(blend(0u, swap16(val), 21u));
+    char n[4];
+    if (top >= 60)
+        return;
+    for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 60u; i++)
+        cv_px[i] = (uint16_t)blend(cv_px[i], 0u, a);
+    cv_text(6, top + 4, &FONT_B, "USB AUDIO", val);
+    cv_text(6, top + 27, &FONT_XS, set.usb_full & 2u ? "CLEAN: NO REVERB, NO ECHO" : "MIX: EVERYTHING", lab);
+    cv_text(10, top + 50, &FONT_XS, "OUTPUT", lab);
+    page_text(10, top + 64, 108, set.usb_full & 2u ? "CLEAN" : "MIX", val);
+    cv_text(126, top + 50, &FONT_XS, "CONTROL", lab);
+    page_text(126, top + 64, 66, set.usb_full & 1u ? "FIXED" : "MASTER", val);
+    if (set.usb_full & 1u) {
+        uint32_t v = set.usb_lvl, k = 0;
+        if (v >= 100u)
+            n[k++] = '1';
+        if (v >= 10u)
+            n[k++] = (char)('0' + v / 10u % 10u);
+        n[k++] = (char)('0' + v % 10u);
+        n[k] = 0;
+        cv_text(198, top + 50, &FONT_XS, "GAIN", lab);
+        page_text(198, top + 64, 42, n, val);
+        cv_rect(198, top + 90, 34, 3, (uint16_t)look_text(0.25f * ui.page_a));
+        cv_rect(198, top + 90, (int32_t)(v * 34u / 100u), 3, val);
+    }
+}
 static void draw(const view_t *v, float dt)
 {
     uint32_t b, t0 = plat_ticks24(), t = 0u;
     look_frame(v, dt);
+    ui.page_a += ((ui.page ? 1.0f : 0.0f) - ui.page_a) * fm_minf(1.0f, dt * 7.0f);
     for (b = 0; b < 4u; b++) {
         lcd_sync();                          /* (cv_begin without its fill: every pixel is drawn) */
         cv_w = 240u;
@@ -189,7 +304,9 @@ static void draw(const view_t *v, float dt)
         t0 = plat_ticks24();
         look_band(cv_px, b * 60u, 60u, ui.pairs);
         t += plat_ticks24() - t0;
-        if (b == 3u)
+        if (ui.page_a > 0.03f)
+            draw_page(b * 60u);
+        else if (b == 3u)
             draw_words(27u);
         cv_blit(0, b * 60u);
     }
@@ -248,6 +365,9 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     else if (!strcmp(what, "seed")) *got = (int)(snail_seed() & 0xFFFFu);
     else if (!strcmp(what, "vol")) *got = (int)(v.vol * 100.0f);
     else if (!strcmp(what, "saved")) *got = ui.saved && set.seed == snail_seed();
+    else if (!strcmp(what, "page")) *got = (int)ui.page;
+    else if (!strcmp(what, "usb_full")) *got = set.usb_full;
+    else if (!strcmp(what, "usb_lvl")) *got = set.usb_lvl;
     else if (!strcmp(what, "changed")) {     /* 1: another shell since this was last asked */
         static uint32_t seen;
         *got = snail_seed() != seen;
