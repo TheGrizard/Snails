@@ -8,6 +8,11 @@ out along it, and the screen shows it, low notes at the centre, glowing where th
 
 ![Twelve shells](docs/shells.png)
 
+**[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
+**[Install it](https://thegrizard.github.io/Snails/install/)** ·
+[User guide](https://thegrizard.github.io/Snails/manual/) ·
+[Releases](https://github.com/TheGrizard/Snails/releases)
+
 ## How to listen
 
 - **Headphones**, lying down or sitting still. Two of its tricks (tones that meet only inside your head, sounds that
