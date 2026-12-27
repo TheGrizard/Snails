@@ -56,6 +56,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   an out-of-tune upright piano and a plucked bass, struck and dying away; about 5 dB down; the lights and the maze's neon nearly gone in it. Hold nothing in LIMINAL.
 - Asked for next (v0.8): "a raindrop visualiser ... droplets landing on water from above and the ripples expanding and merging into each other". RAIN (look.c): real water
   (the wave equation), each note a drop, a night sky and bare branches reflected in it.
+- And (v0.8): "one like maze but like a woodcarving lino carving walk through a winding forest path with the same shadow figure morphing in and out of the
+  shadows round the corner". WOOD (wood.h): cuts that belong to things, never a filter; the figure is where the cuts are thinner.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 

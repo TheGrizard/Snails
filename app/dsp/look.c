@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Snails: the picture. Five small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
+/* Snails: the picture. Six small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
  * nobody (its maker included) knows what it will do next.
  *   TRAILS  snails, each a voice of the drone, writing it down as they go: the width of a trail is how loud that voice
  *           was as it passed. They follow one another's trails, as snails do. The old ones dry
@@ -7,6 +7,7 @@
  *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
  *   MAZE    corridors and halls, from inside, for ever, in the dark; smoke, and neon somewhere in it that is heard where it stands
  *   RAIN    water, from above, in the dark, and what it reflects; each note is a drop
+ *   WOOD    a path through a wood at night, walked, and cut in lino (wood.h)
  * All but the maze in flat inks on the dark, the maze in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
@@ -40,7 +41,9 @@ typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors; struct { i
 #define SKY 128                                     /* the rain's: what is reflected, so many dots across */
 #define RG 120                                      /* the water: so many cells across, two dots each. Its height, now and just before, lies in fb */
 #define NDROP 12u
+#define NTRUNK 72                                   /* the wood's: so many trees at once */
 typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBOX][7]; int16_t rgb[3], from, to; } odd_t;      /* a thing of boxes: x0 y0 x1 y1, 1/128 of a block; from, to, 1/100 up from the eye; what it is made of */
+typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 static LK_POOL union {
     struct { uint16_t x[NGRAINS]; int16_t y[NGRAINS], wave[NLOOP][LP + 1u], at[NLOOP][LP + 1u][2]; int8_t in[2][512]; float band[512]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
@@ -57,6 +60,7 @@ static LK_POOL union {
     } maze;
     struct { uint8_t sky[SKY * SKY], mist[64 * 64]; int16_t g[2][RG + 1][2], line[LOOK_W]; struct { float x, y, way, thick, len; } q[24];
         struct { float x, y, r, a, f, t; uint32_t left; } drop[NDROP]; } rain;              /* falling (t < 0), or ringing the water. In cells */
+    struct { uint8_t n[128 * 128], thin[60 * 60], dark[LOOK_W]; int32_t l[62]; int16_t w[62]; float kap[52]; uint32_t id[52]; trunk_t t[NTRUNK]; } wood;
 } M;
 static struct {
     uint16_t lut[256];
@@ -80,6 +84,8 @@ static struct {
     int16_t core[NPLACE][3], whiten;
     float gap, step, shower;                                    /* the rain: until the next, and how far the water is behind */
     uint32_t flip;
+    float w_s, w_kap, w_to, w_turn, w_look, w_face, w_bear, w_moon, w_who, w_whos, w_whoside, w_whoz;      /* the wood */
+    uint32_t w_at, w_left;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;
 
@@ -2171,10 +2177,11 @@ static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
 }
 
+#include "wood.h"
 /* ----------------------------------------------------------------- outside --- */
 uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's favourite) */
 {
-    static const uint8_t DEAL[16] = {W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_RAIN, W_RAIN, W_RAIN, W_RAIN, W_MAZE, W_MAZE, W_MAZE, W_TRAILS, W_TRAILS, W_SAND, W_SAND};
+    static const uint8_t DEAL[16] = {W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_RAIN, W_RAIN, W_RAIN, W_WOOD, W_WOOD, W_WOOD, W_MAZE, W_MAZE, W_MAZE, W_TRAILS, W_SAND};
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
 }
 void look_pick(int world) { K.pick = world; }
@@ -2203,6 +2210,7 @@ static void born(uint32_t seed)
     else if (K.world == W_LIDS) lids_born();
     else if (K.world == W_MAZE) maze_born();
     else if (K.world == W_RAIN) rain_born();
+    else if (K.world == W_WOOD) wood_born();
     if (K.world != W_MAZE)
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -2231,6 +2239,7 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_SAND) sand(v, slow);
     else if (K.world == W_MAZE) maze(v, slow);
     else if (K.world == W_RAIN) rain(v, slow);
+    else if (K.world == W_WOOD) wood(v, slow);
     else lids(v, slow);
     ink();
 }

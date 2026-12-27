@@ -5,10 +5,11 @@ endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
 world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; shapes
-drawn in sand by the sound's own waves; rain on dark water, a drop to a note; or an empty building with no way out, neon where
+drawn in sand by the sound's own waves; rain on dark water, a drop to a note; a path through a wood,
+cut in lino; or an empty building with no way out, neon where
 there should be none, and somebody just ahead of you in it.
 
-![Rain, the maze, sand, lids and trails](docs/shells.png)
+![The wood, rain, the maze, sand, lids and trails](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -34,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL) and DRIFT (how far it strays) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
