@@ -29,7 +29,6 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 #define LG 88                                       /* the lids' */
 #define NFEAT 22                                    /* what a face is made of */
 #define NLET 54                                     /* letters alive */
-#define NJ 13                                       /* joints in one */
 enum { LOOSE, CALLED, SET };
 typedef struct { float x, y, h, gx, gy, ph, m, wet, stay, slur, k[NJ]; uint8_t c, v, tail, alt, is, row, mark, pad; } letter_t;
 static LK_POOL union {
@@ -38,7 +37,7 @@ static LK_POOL union {
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
     struct {
         letter_t l[NLET];
-        float kap[20][NJ], ang[20];                                  /* how each sound's letter bends, joint by joint; which way it starts */
+        float kap[NLETTER][NJ], ang[NLETTER];                                  /* how each sound's letter bends, joint by joint; which way it starts */
         uint8_t stain[LOOK_W * LOOK_W / 2u];                         /* what letters leave behind where they stood: four bits a dot */
     } script;
 } M;
@@ -700,21 +699,7 @@ static void script_line(uint32_t n)                 /* the pen goes to the head 
 static void script_born(void)
 {
     uint32_t i, j;
-    for (i = 0; i < 20u; i++) {                     /* a letter is one stroke, bending as it goes: seven ways to bend, no two alike */
-        uint32_t way = i < 8u ? 0u : (rnd() >> 9) % 7u, at = 2u + (rnd() >> 9) % 4u;
-        float side = rnd() >> 16 & 1u ? 1.0f : -1.0f, much = 0.75f + 0.5f * unit();
-        M.script.ang[i] = 0.25f * (float)((rnd() >> 9) & 3u) + 0.09f * both();
-        for (j = 0; j < NJ; j++) {
-            float b = way == 0u ? (j > at + 2u ? 0.17f : 0.01f)                       /* a hook */
-                    : way == 1u ? (j < NJ / 2 ? 0.095f : -0.115f)                     /* two bows */
-                    : way == 2u ? (j >= at && j < at + 5u ? 0.21f : 0.0f)             /* a loop in the stem */
-                    : way == 3u ? (j == at || j == at + 4u ? (j == at ? 0.36f : -0.36f) : 0.0f)     /* corners */
-                    : way == 4u ? 0.075f                                              /* an arch */
-                    : way == 5u ? (j == at + 1u ? 0.40f : j > at + 1u ? -0.07f : 0.03f)             /* a stem and a belly */
-                    : (j & 3u) == 1u ? 0.25f : (j & 3u) == 3u ? -0.25f : 0.0f;        /* a flame */
-            M.script.kap[i][j] = b * side * much;
-        }
-    }
+    shell_letters(K.seed, M.script.kap, M.script.ang);      /* (the same letters RUNES' strings are bent into) */
     for (i = 0; i < sizeof M.script.stain; i++)
         M.script.stain[i] = 0u;
     for (i = 0; i < NLET; i++) {
@@ -955,7 +940,7 @@ static void script(const view_t *v, float dt)
     if (K.due <= 0.0f && snail_said(&q)) {
         script_write(&q);
         K.due = q.again ? 0.0f : 0.10f;
-        if (v->sound != SOUND_BABEL) {               /* notes come thicker than words: some of them written down, the rest let go */
+        if (v->sound < SOUND_BABEL) {               /* notes come thicker than words: some of them written down, the rest let go */
             K.due = 0.42f + 0.5f * unit();
             while (snail_said(&q))
                 ;

@@ -12,7 +12,7 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It pulses**, sinking to four or five a second, as thirty-five oscillators fall into step.
 - **It surrounds you** on headphones: true binaural tones, and sounds that circle your head.
 - **It records** straight into a computer over USB, in stereo.
-- **It speaks**: BABEL grows a language that has never existed, and beings who talk it round your head until a word turns into a song, then a chord. SCRIPT writes it down in letters that are alive.
+- **It has a language**: RUNES makes melodies out of words that recur, answer and rhyme, on instruments nobody has heard, and SCRIPT writes them down in letters that are alive.
 - **It goes to heaven**: EDEN is an orchestra heard while coming round, with angels who sing as they float past.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
 - **It opens up**: a vast reverb and a granular tape delay.

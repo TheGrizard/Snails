@@ -4,6 +4,7 @@
  * bright and wide for a while, slips a little way back, and comes round again. Nothing is recorded and no tune is written: the
  * harmony finds its own way, each chord tuned pure on its own root, every part moving to the nearest note in its own time.
  * Made at 22 kHz, twice the drone's rate: bows and voices need the top. */
+#ifdef TYPES
 #define NPART 6u                         /* bass, cello, viola, two violins, one high */
 #define NPLY 5u                          /* players to a part */
 #define NSING 3u
@@ -24,7 +25,7 @@ typedef struct {
     int on, third;
 } angel_t;
 typedef struct { uint32_t ph, inc, wait; float a, b, da, db, l, r, br; uint32_t mul; const float *w; } harp_t;
-static struct {
+typedef struct {
     sect_t st[NPART][NVO], ch[NCHO][NVO], hn[NVO];
     uint32_t sn[NPART], cn[NCHO], hnn;
     float part[NPART];                   /* where each part is: log2 above the tonic's lowest */
@@ -37,7 +38,9 @@ static struct {
     walk_t vow, woo[3], sec[4];
     osc_t ped[2];
     float ped_lg, ped_on;
-} D;
+} eden_t;
+#else
+#define D one.eden
 #ifdef SNAIL_TOOL
 #define ALONE(i) sn_solo[i]              /* the desktop renderer: strings, horn, choir, harp and bells, angels, the low pair */
 #else
@@ -59,7 +62,6 @@ static const uint8_t GO[9][9] = {                         /* how gladly each goe
 static const float PURE[12] = {0.0f, 0.0931f, 0.169925f, 0.263034f, 0.321928f, 0.415037f, 0.491853f, 0.584963f, 0.678072f, 0.736966f, 0.847997f, 0.906891f};
 static const float MIDDLE[NPART] = {0.9f, 1.75f, 2.4f, 2.95f, 3.4f, 3.95f};
 
-static void clear(uint32_t *w, uint32_t n) { while (n--) *w++ = 0u; }
 static void eden_tables(void)
 {
     static const uint32_t TOP[4] = {48, 24, 12, 6};
@@ -202,7 +204,7 @@ static void eden_chord(void)
 static void eden_born(void)
 {
     uint32_t i;
-    clear((uint32_t *)(void *)&D, sizeof D / 4u);
+    clear(&D, sizeof D);
     D.key = 0.0f;
     D.qual = (rnd() >> 9) & 1u;
     D.lift = 5u + (rnd() >> 8) % 4u;
@@ -537,7 +539,7 @@ static void eden(void)
         if (!p->on) {
             if (D.agap > 0.0f)
                 continue;
-            clear((uint32_t *)(void *)p, sizeof *p / 4u);
+            clear(p, sizeof *p);
             p->on = 1;
             p->dt = DT / span(13.0f, 23.0f);
             p->from = unit() < 0.5f ? -1.0f : 1.0f;
@@ -572,9 +574,9 @@ static void eden(void)
     }
     E.sync += (0.25f + 0.65f * D.wake - E.sync) * (DT / 3.0f);
 }
-static void eden_twin(float *L, float *R)
+static void eden_twin(float *L, float *R, float left)
 {
-    float hz = S()->root * fm_exp2f(D.ped_lg + 1.0f), v = 0.045f * ALONE(5) * smooth(D.ped_on) * fm_minf(1.0f, E.age * 0.05f) * (0.7f + 0.3f * E.tide);
+    float hz = S()->root * fm_exp2f(D.ped_lg + 1.0f), v = 0.045f * left * ALONE(5) * smooth(D.ped_on) * fm_minf(1.0f, E.age * 0.05f) * (0.7f + 0.3f * E.tide);
     D.ped[0].inc = (uint32_t)(hz * turn);
     D.ped[1].inc = D.ped[0].inc + E.beat_inc;
     osc_to(&D.ped[0], v, 0.0f);
@@ -582,3 +584,5 @@ static void eden_twin(float *L, float *R)
     osc_run(&D.ped[0], sn_sin, L, R);
     osc_run(&D.ped[1], sn_sin, L, R);
 }
+#undef D
+#endif

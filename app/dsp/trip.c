@@ -190,15 +190,47 @@ void shell_grow(shell_t *s, uint32_t seed)
 }
 
 /* What REC rolls for FX with a shell: its seed decides. Often no tape, now and then no reverb, never neither */
-void shell_fx(uint32_t seed, uint8_t *fx)
+void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
 {
     dice_t d;
     uint32_t i;
     d.s = seed ^ 0x5EA5E11Fu;
     for (i = 0; i < 6u; i++)
         roll(&d);
-    fx[FX_SPACE] = pick(&d, 6) == 0u ? 0u : (uint8_t)(18u + pick(&d, 68));
+    fx[FX_SPACE] = pick(&d, 6) == 0u ? 0u : (uint8_t)(18u + pick(&d, 53));      /* (up to 70: past 60 the dry begins to go) */
     fx[FX_SIZE] = (uint8_t)(20u + pick(&d, 81));
-    fx[FX_TAPE] = fx[FX_SPACE] && pick(&d, 5) < 2u ? 0u : (uint8_t)(16u + pick(&d, 60));
+    fx[FX_TAPE] = fx[FX_SPACE] && pick(&d, 5) < 2u ? 0u : (uint8_t)(16u + pick(&d, 53));
     fx[FX_GRAIN] = (uint8_t)pick(&d, 91);
+    if (sound == SOUND_BABEL) {                              /* its voices only from far inside the reverb and the echoes (the owner's) */
+        fx[FX_SPACE] = 100u;
+        fx[FX_SIZE] = (uint8_t)(60u + pick(&d, 41));
+        fx[FX_TAPE] = (uint8_t)(72u + pick(&d, 29));
+        fx[FX_GRAIN] = (uint8_t)(35u + pick(&d, 51));
+    }
+}
+
+/* An alphabet: a letter is one stroke, bending as it goes, seven ways to bend, no two alike. The picture draws them (SCRIPT);
+ * BABEL plays them */
+void shell_letters(uint32_t seed, float kap[][NJ], float *ang)
+{
+    dice_t d;
+    uint32_t i, j;
+    d.s = seed ^ 0x1E77E45Bu ? seed ^ 0x1E77E45Bu : 9u;
+    for (i = 0; i < 8u; i++)
+        roll(&d);
+    for (i = 0; i < NLETTER; i++) {
+        uint32_t way = i < 8u ? 0u : pick(&d, 7), at = 2u + pick(&d, 4);
+        float side = roll(&d) >> 31 ? 1.0f : -1.0f, much = 0.75f + 0.5f * unit(&d);
+        ang[i] = 0.25f * (float)pick(&d, 4) + 0.09f * (2.0f * unit(&d) - 1.0f);
+        for (j = 0; j < NJ; j++) {
+            float b = way == 0u ? (j > at + 2u ? 0.17f : 0.01f)                       /* a hook */
+                    : way == 1u ? (j < NJ / 2 ? 0.095f : -0.115f)                     /* two bows */
+                    : way == 2u ? (j >= at && j < at + 5u ? 0.21f : 0.0f)             /* a loop in the stem */
+                    : way == 3u ? (j == at || j == at + 4u ? (j == at ? 0.36f : -0.36f) : 0.0f)     /* corners */
+                    : way == 4u ? 0.075f                                              /* an arch */
+                    : way == 5u ? (j == at + 1u ? 0.40f : j > at + 1u ? -0.07f : 0.03f)             /* a stem and a belly */
+                    : (j & 3u) == 1u ? 0.25f : (j & 3u) == 3u ? -0.25f : 0.0f;        /* a flame */
+            kap[i][j] = b * side * much;
+        }
+    }
 }

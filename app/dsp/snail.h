@@ -48,7 +48,7 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
@@ -91,7 +91,10 @@ void snail_view(view_t *v);
 void snail_panic(void);
 uint32_t snail_partials(float *hz, float *amp, uint32_t max);   /* what sounds now, for the picture */
 void shell_grow(shell_t *s, uint32_t seed);       /* seed -> shell (trip.c) */
-void shell_fx(uint32_t seed, uint8_t *fx);        /* seed -> the NFX effects REC rolls with it (trip.c) */
+#define NLETTER 20u                     /* the shell's alphabet: eight vowels', twelve consonants' */
+#define NJ 13                           /* a letter is one stroke of so many joints */
+void shell_letters(uint32_t seed, float kap[][NJ], float *ang);   /* seed -> how each letter bends at each joint, which way it starts; in turns */
+void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx);        /* seed -> the NFX effects REC rolls with it, for that sound (trip.c) */
 
 extern float sn_sin[SN_TAB + 1u];
 void sn_tables(void);

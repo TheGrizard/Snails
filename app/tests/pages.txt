@@ -161,14 +161,25 @@ turn K3 1
 wait 14000
 expect sound 3
 expect vol 100
+expect space 100
+expect rolled 1
 shot babel.png
 tap GLO
 wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 14000
+expect sound 4
+expect rolled 1
+shot runes.png
+tap GLO
 wait 100
-expect sound 3
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 4
 turn K4 -40
 expect drift 0
 wait 300

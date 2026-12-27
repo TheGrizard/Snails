@@ -36,6 +36,25 @@ if command -v clang > /dev/null; then
         clang -ffreestanding -nostdlibinc -fsyntax-only -Wno-everything -Ibase/include "$f" || { echo "FAIL: $f won't build freestanding"; fail=1; }
     done
 fi
+# the FM-1's memory, as its build counts it (tools/build.py keeps 8192 bytes of the pool spare: v0.6 was refused for 244).
+# The rest of the firmware's share is v0.6's own build's figure less these three files'
+python3 - <<'PY' || fail=1
+import subprocess, sys
+pool = ram = 0
+for f in ("snail", "look", "trip"):
+    o = f"/tmp/snails_{f}.o"
+    subprocess.run(["cc", "-O2", "-w", "-ffreestanding", "-Ibase/include", "-c", f"app/dsp/{f}.c", "-o", o], check=True)
+    for ln in subprocess.run(["size", "-A", o], capture_output=True, text=True).stdout.splitlines():
+        w = ln.split()
+        if w and w[0].startswith(".pool"): pool += int(w[1])
+        if w and (w[0].startswith(".bss") or w[0].startswith(".data")): ram += int(w[1])
+pool += 41544
+ram += 18752
+print(f"memory, estimated: pool {pool} of 344064 (8192 kept spare), RAM {ram} of 98304")
+if pool > 344064 - 8192 or ram > 98304 - 1024:
+    print("FAIL: it won't fit the FM-1")
+    sys.exit(1)
+PY
 echo "== the sound engine"
 cc -O2 -std=gnu11 -ffp-contract=off -DSNAIL_TOOL -Ibase/include -o tests/dsp_test tests/dsp_test.c app/dsp/trip.c -lm
 tests/dsp_test || fail=1

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] [0 drone, 1 inverse, 2 Eden]
+/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] [0 drone, 1 inverse, 2 Eden, 3 Babel, 4 Runes]
  * [SPACE SIZE TAPE GRAIN, 0..100 each] [SPEED, 50 as grown] [DRIFT] */
 #include <stdio.h>
 #include <stdlib.h>

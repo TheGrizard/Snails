@@ -33,7 +33,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR, SCRIPT), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL) and DRIFT (how far it strays) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR, SCRIPT), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -44,9 +44,12 @@ has put the two together. Headphones, always.
 **EDEN** is an orchestra heard while coming round: strings, a choir that hums and then opens, a horn, harp runs, bells far off, and angels
 who sing as they float past your head. It starts under, dull and swimming, and surfaces.
 
-**BABEL** grows a language with each shell, one that has never existed, and beings who speak it: a giant, a fly, and some in between. A
-phrase said over and over turns into song. A word goes round until you hear other words in it. Then it goes round so fast that it becomes
-a note, and then a chord, still saying itself. SCRIPT writes it all down.
+**BABEL** is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is
+nothing near you: only what the reverb and the echoes have made of them.
+
+**RUNES** is music made the way a language is. Each shell grows an alphabet and a stock of words, a word being a few notes that always go
+together; lines are asked and answered, and rhyme. It plays them on three instruments of its own: strings bent into the shapes of the
+letters, notes that condense out of thin air, and a bass whose overtones eat one another. SCRIPT writes it all down, in the same letters.
 
 HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.

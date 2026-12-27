@@ -31,12 +31,13 @@ static struct {
     uint32_t home_t, cpu, peak, read_t;  /* HOME's reading: when it was pressed; the load now, and the most this shell took */
     uint32_t xr_seen, xr_save, save_t;   /* the sound's drops: a save makes one that nobody hears, kept apart */
     float dt;                            /* a frame's length, smoothed */
+    uint8_t fx_was[NFX], fx_kept;        /* the effects as they were before BABEL, for after it */
     uint8_t store;                       /* 0 nothing saved yet since switched on, 1 it worked, 2 it didn't */
 } ui;
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
 #define NPICTURE 6
 static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR", "SCRIPT"};
@@ -222,8 +223,8 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 static void chosen(void)                 /* GLO's and FX's settings, to the picture and the sound */
 {
     uint32_t i;
-    /* (left to REC, BABEL is written down: the two were made for each other) */
-    look_pick(!set.picture && set.sound == SOUND_BABEL ? W_SCRIPT : WORLD[set.picture]);
+    /* (left to REC, BABEL and RUNES are written down: they were made for each other) */
+    look_pick(!set.picture && set.sound >= SOUND_BABEL ? W_SCRIPT : WORLD[set.picture]);
     snail_sound(set.sound);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
@@ -306,7 +307,7 @@ void app_say(const char *a, const char *b)   /* the platform's own messages too 
 static void roll_fx(uint32_t seed)
 {
     uint32_t i;
-    shell_fx(seed, set.fx);
+    shell_fx(seed, set.sound, set.fx);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
 }
@@ -363,6 +364,19 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
     }
     p = (int32_t)set.sound + k3;
     if (k3 && p >= 0 && p < (int32_t)NSOUND) {
+        if (p == SOUND_BABEL || set.sound == SOUND_BABEL) {      /* BABEL comes with effects of its own, fully wet; the others' wait */
+            uint32_t i;
+            uint8_t f[NFX];
+            for (i = 0; i < NFX; i++) {
+                f[i] = ui.fx_was[i];
+                ui.fx_was[i] = set.fx[i];
+            }
+            if (p == SOUND_BABEL || !ui.fx_kept)
+                shell_fx(snail_seed(), (uint32_t)p, f);
+            ui.fx_kept = p == SOUND_BABEL;
+            for (i = 0; i < NFX; i++)
+                set.fx[i] = f[i];
+        }
         set.sound = (uint8_t)p;
         chosen();
         ui.saved = 0;
@@ -630,7 +644,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         }
     } else if (ui.shown == PG_GLO) {
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : set.sound == SOUND_BABEL ? "A TONGUE NOBODY SPEAKS" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "MELODIES MADE OF WORDS" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);
@@ -766,7 +780,7 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     else if (!strcmp(what, "sound")) *got = snail_sounds();
     else if (!strcmp(what, "rolled")) {      /* 1: the effects are what this shell's seed rolls */
         uint8_t f[NFX];
-        shell_fx(snail_seed(), f);
+        shell_fx(snail_seed(), set.sound, f);
         *got = !memcmp(f, set.fx, NFX);
     } else if (!strcmp(what, "frames")) *got = (int)(1.0f / ui.dt + 0.5f);
     else if (!strcmp(what, "speed")) *got = set.speed;

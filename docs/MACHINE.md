@@ -33,7 +33,7 @@ missing, one side is hardly there, and one shape in four is nothing like a face.
 own time; it is seen twice, the two drawing apart as it goes; two may pass through each other. An eye tires of it, and its ghost stays. *Script*: 54 letters, each one stroke of 13 joints whose
 bends spell a consonant, with its vowel riding on it. Called, a letter crawls to its place and straightens into itself; after a quarter of a
 minute it gets up, leaves its mark on the page, and goes about with others of its kind. Said again, a letter is misread a little more each
-time. When a word becomes a chord they all join end to end into its four strings. REC deals lids (most often), trails, sand or script (BABEL always script); GLO, PICTURE holds one,
+time. When a word becomes a chord they all join end to end into its four strings. REC deals lids (most often), trails, sand or script (BABEL and RUNES always script); GLO, PICTURE holds one,
 the fur too.
 
 **The inverse** (GLO, SOUND). No drone: events, and the time between them. Each ear gets its own line in its own voice (a pitch-modulated
@@ -48,13 +48,18 @@ angels, each with a mouth, a path past the head, and a far ear that hears late a
 gladly each goes to each, every one tuned pure on its own root, every part taking the nearest note in its own time, and now and then the
 ground moving by a third. Over it all one slow arc, about three minutes: under, surfacing, out in the light, a little way back.
 
-**Babel** (GLO, SOUND; babel.h). The shell's dice choose 3 to 5 vowels, 6 to 9 consonants (none of them a hiss) and how syllables may end, then
-two dozen words, the commonest the shortest. Six beings, each a throat (a buzz with 6 to 48 overtones) and a mouth of four resonances of its own
-size, gliding from sound to sound and never quite arriving. Two talk; the giant says the same phrase six times slower, the fly four times
-faster. SONG: the same phrase up to twelve times, its pitches drawn on to the tuning, its syllables on to the beat. LOOP: two syllables taken
-down to memory and turned, the sides half a turn apart. MELT: the length of that turn shrinks over thirteen seconds from 0.7 s to 1/110 s or so:
-a rhythm until it is a pitch, with no moment between; the place it reads from then creeps through the word. CROWD: seven echoes of all that was
-said, and everyone, falling into step.
+**Babel** (GLO, SOUND; babel.h). Six beings, each a throat (a buzz of 6 to 48 overtones) and a mouth of four resonances of its own size, gliding
+from sound to sound; the shell's dice choose the sounds of their language and two dozen words. Heard close it was uncanny, so it starts with
+SPACE at 100 and TAPE at 72 or more (shell_fx).
+
+**Runes** (GLO, SOUND; runes.h). The shell's seed grows an alphabet (shell_letters, shared with SCRIPT); its dice, 24 words of one to four
+notes, each with fixed steps, lengths and letters. Words are drawn by a square law, the first learnt the likeliest; a line is moved, never
+changed, so that it ends in the air or at home; verses rhyme. *Letter*: 32 weights on a ring of springs, pushed into the letter's outline
+and let go, simulated 172 times a second and read round at the note's pitch. *Condenser*: seven overtones that start up to most of an octave
+off and anywhere round the head, and fall in over a sixth of a second. *Ecology*: eight overtones under competition (May and Leonard's kind,
+where each beats the next in a ring), so their levels chase each other for ever. SAY; ROUND, a canon at 1/2, 1, 2 and 4 times the length;
+LOOP, a word of 0.66 s, the sides half a turn apart; MELT, that turn shrunk over thirteen seconds to 1/100 s or so, a rhythm until it is a
+pitch, while the place it reads from creeps through the word; CROWD.
 
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
 dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50
@@ -65,7 +70,7 @@ its pulse into step, never jumping. Notes are told by the sound as it plays them
 
 **The effects** (FX). REC rolls them from the shell's seed (shell_fx). SPACE: what the room gives back goes on into four mirrors of 0.2 to 0.4 s, all moving, so it swells up after the sound;
 SIZE takes it from 8 s to most of a minute. TAPE: heads 2, 3, 5 and 8 beats behind, each duller than the last, on alternate sides, the motor
-never steady. GRAIN: a head lets go of its place sooner and takes another near it, sometimes at half speed, double or backwards.
+never steady. Past 60 SPACE and TAPE take the plain sound away, all of it at 100 (REC rolls neither past 70). GRAIN: a head lets go of its place sooner and takes another near it, sometimes at half speed, double or backwards.
 
 **The head.** Well, blooms and drops circle you: the far ear hears them up to 0.66 ms late and duller, as a real head does it.
 
@@ -80,6 +85,7 @@ keeps five to eight steps.
 - On a computer the drone takes about 44 million x86 instructions a second, the inverse 27, Eden about twice the drone: so perhaps 35 to 40%
   of the FM-1; Babel less than the drone. These are estimates: HOME shows the real figure.
 - The picture: 0.5 to 3 million x86 instructions a frame (trails least, script 1.5, sand and lids most).
-- Memory, from v0.5's FM-1 build: 310 KB of the 336 KB pool, 70 KB of the 96 KB of RAM; the program 163 KB. BABEL adds 18 KB of pool and about 7
-  KB of RAM (estimated): 8 KB of the pool left.
+- Memory, from v0.6's FM-1 build (refused: it left 7,948 bytes of the pool, and 8,192 must be spare): 328 of 336 KB of pool, 77 of 96 KB of
+  RAM, the program 186 KB. Since then the word that goes round is 2 KB
+  shorter, and EDEN, BABEL and RUNES share their RAM; tests/run_tests.sh now counts.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.

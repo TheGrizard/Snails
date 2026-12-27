@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* BABEL (part of snail.c): every shell grows a language nobody has ever spoken: which sounds it has, how they may stand together,
+/* BABEL (part of snail.c). The owner found its voices uncanny close to, and right only drowned: so it starts with SPACE at 100 (shell_fx).
+ * Every shell grows a language nobody has ever spoken: which sounds it has, how they may stand together,
  * two dozen words, a few of them said all the time, and beings who speak it, from a giant to something the size of a
  * fly. Nothing is recorded: each being is a throat and a mouth of its own size, moving from sound to sound.
  *
@@ -9,16 +10,33 @@
  *   LOOP   two syllables, round and round, each side half a turn behind the other: the brain begins to hear words that aren't there
  *   MELT   the loop goes round faster until its turning is a note; four of them, a chord, that is still that word, said very slowly
  *   CROWD  everyone at once, murmuring; bit by bit in step; one word, all together. Then nothing, for a breath or two */
-enum { TALK, SONG, LOOP, MELT, CROWD, NACT };
+#ifdef TYPES
+enum { TALK, SONG };
 #define NBEING 6u
 #define NWORD 24u
 #define NSAY 14u                         /* syllables in a phrase */
-#define WBUF 9216u                       /* the word that goes round: 0.84 s */
-#define NMELT 4u
-#define NMURM 7u
 /* the sounds: vowels, then consonants, none of them a hiss. Three resonances, how strong each, how loud, how long (ms) */
 #define NVOW 8u
 #define NCON 12u
+typedef struct { uint8_t c, v, k; } syl_t;                    /* onset, vowel, coda: PHONE's; 255 none */
+typedef struct { uint8_t n, end[NSAY], beats[NSAY]; int8_t up[NSAY]; syl_t s[NSAY]; } say_t;     /* end: a word ends here; up: its pitch, 1/24 octaves */
+typedef struct {
+    say_t say;
+    spot_t at;
+    svf_t f[4];
+    float F[4], G[4], amp, lg, base, size, pace, side, near_, level, t, len, wait, sing, vib, tune, loud;
+    uint32_t ph, pos, on, deg, told, ch;
+} being_t;
+typedef struct {
+    uint8_t vow[5], con[9], nv, nc, coda;
+    struct { uint8_t n; syl_t s[3]; } word[NWORD];
+    being_t b[NBEING], scribe;
+    say_t phrase, last, two;
+    uint32_t act, turn_, reps, bar, count;
+    float at, gap, sync;
+} babel_t;
+#else
+#define B one.babel
 static const struct { uint16_t f[3]; uint8_t g[4], amp, ms; } PHONE[NVOW + NCON] = {
     {{780, 1180, 2600}, {100, 72, 26, 10}, 100, 150}, {{520, 1780, 2520}, {100, 42, 30, 12}, 96, 140}, {{300, 2220, 2960}, {100, 26, 28, 14}, 88, 130},
     {{480, 860, 2480}, {100, 52, 10, 5}, 98, 150}, {{330, 740, 2320}, {100, 28, 5, 3}, 90, 140}, {{520, 1420, 2460}, {100, 48, 24, 9}, 90, 110},
@@ -28,34 +46,7 @@ static const struct { uint16_t f[3]; uint8_t g[4], amp, ms; } PHONE[NVOW + NCON]
     {{280, 2220, 3000}, {100, 20, 18, 8}, 54, 66}, {{240, 820, 2250}, {60, 6, 2, 1}, 9, 62}, {{250, 1740, 2640}, {60, 7, 4, 2}, 9, 56},           /* y b d */
     {{250, 2000, 2350}, {60, 8, 4, 2}, 9, 64}, {{560, 1500, 2500}, {40, 34, 24, 10}, 24, 70}, {{330, 1320, 2380}, {80, 16, 12, 6}, 34, 72},       /* g h v */
 };
-typedef struct { uint8_t c, v, k; } syl_t;                    /* onset, vowel, coda: PHONE's; 255 none */
-typedef struct { uint8_t n, end[NSAY], beats[NSAY]; int8_t up[NSAY]; syl_t s[NSAY]; } say_t;     /* end: a word ends here; up: its pitch, 1/24 octaves */
-typedef struct { uint32_t ring; float d[32], far, sh, l, r; } spot_t;
-typedef struct {
-    say_t say;
-    spot_t at;
-    svf_t f[4];
-    float F[4], G[4], amp, lg, base, size, pace, side, near_, level, t, len, wait, sing, vib, tune, loud;
-    uint32_t ph, pos, on, deg, told, ch;
-} being_t;
-typedef struct { float hop, to, from, p, lv, at, want; uint32_t a, b; } melt_t;
-static SN_POOL int16_t word_buf[WBUF];
-static struct {
-    uint8_t vow[5], con[9], nv, nc, coda;
-    struct { uint8_t n; syl_t s[3]; } word[NWORD];
-    being_t b[NBEING], scribe;
-    spot_t sp[2 + NMELT];
-    melt_t m[NMELT];
-    struct { float pos, rate, w, dw, l, r; } mu[NMURM];
-    say_t phrase, last, two;
-    uint32_t act, turn_, reps, bar, count, wlen, wrote, wait_word;
-    float thick[33];                     /* how loud the word is along its length, 1 at its loudest */
-    float from, till, way;               /* the part of it worth stopping in, and which way the slow saying of it goes */
-    float at, gap, murm, loop_, lpos, sync, melt, hush_, scan, lastlp;
-    float v_loop, v_melt, v_crowd;
-} B;
 /* ---- the language ---- */
-static uint32_t die(uint32_t n) { return (rnd() >> 8) % n; }
 static syl_t syllable(int first)
 {
     syl_t s;
@@ -114,32 +105,6 @@ static void phrase(say_t *p, uint32_t words)
 }
 
 /* ---- a being ---- */
-static void place(spot_t *p, const float *y, float side, float *L, float *R)       /* somewhere round the head */
-{
-    float s = fm_fabsf(side), shade = 1.0f - 0.62f * s, lag = 1.0f + 14.0f * s, l0 = p->l, r0 = p->r, far0 = p->far, one = fm_minf(1.0f, s * 6.0f);
-    float dl = ((side > 0.0f ? shade : 1.0f + 0.15f * s) - l0) * (1.0f / (float)N2), dr = ((side > 0.0f ? 1.0f + 0.15f * s : shade) - r0) * (1.0f / (float)N2);
-    uint32_t i;
-    for (i = 0; i < N2; i++) {
-        float q = far0 + (lag - far0) * ((float)i * (1.0f / (float)N2)), f, u, v, mid;
-        uint32_t m = (uint32_t)(int32_t)q;
-        f = q - (float)(int32_t)m;
-        p->ring = (p->ring + 1u) & 31u;
-        p->d[p->ring] = y[i];
-        u = p->d[(p->ring - m) & 31u];
-        u += (p->d[(p->ring - m - 1u) & 31u] - u) * f;
-        p->sh += (u - p->sh) * 0.5f;
-        l0 += dl;
-        r0 += dr;
-        mid = (y[i] + p->sh) * 0.5f;
-        v = side > 0.0f ? p->sh : y[i];
-        u = side > 0.0f ? y[i] : p->sh;
-        L[i] += (mid + (v - mid) * one) * l0;
-        R[i] += (mid + (u - mid) * one) * r0;
-    }
-    p->far = lag;
-    p->l = l0;
-    p->r = r0;
-}
 static void speak(being_t *b, const say_t *p, float wait, float sing, uint32_t deg)
 {
     b->say = *p;
@@ -247,120 +212,6 @@ static int voice(being_t *b, float *y, float woo)
     return (int)b->on;
 }
 
-/* ---- the turning word ---- */
-static float round_word(float pos)                            /* the word, going round for ever */
-{
-    uint32_t i, j;
-    float f;
-    while (pos >= (float)B.wlen)
-        pos -= (float)B.wlen;
-    i = (uint32_t)(int32_t)pos;
-    f = pos - (float)(int32_t)i;
-    j = i + 1u >= B.wlen ? 0u : i + 1u;
-    return ((float)word_buf[i] + ((float)word_buf[j] - (float)word_buf[i]) * f) * (1.0f / 14000.0f);
-}
-/* A loop whose length is a rhythm becomes, when it is short enough, a loop whose length is a pitch. In between there is no
- * place where the one stops and the other starts. Two overlapping windows, begun every hop */
-static void melting(void)
-{
-    static float y[N2];
-    uint32_t k, i;
-    for (k = 0; k < NMELT; k++) {
-        melt_t *m = &B.m[k];
-        float lv0 = m->lv, d, dp;
-        {   /* (as loud through the word's quiet places, once it is a note) */
-            float note = fm_clampf(2.0f - m->hop * (1.0f / 500.0f), 0.0f, 1.0f), e = B.thick[(uint32_t)(int32_t)(fm_clampf(B.scan, 0.0f, 0.99f) * 32.0f)];
-            m->lv += (m->want * (1.0f + note * (0.85f / fm_maxf(e, 0.32f) - 1.0f)) - m->lv) * (DT / 0.7f);
-        }
-        if (m->lv < 1e-4f && m->want <= 0.0f)
-            continue;
-        m->hop = fm_expf(fm_logf(m->from) + (fm_logf(m->to) - fm_logf(m->from)) * smooth(fm_clampf(m->at, 0.0f, 1.0f)));
-        d = (m->lv - lv0) * (1.0f / FN);
-        dp = 1.0f / m->hop;
-        for (i = 0; i < N; i++) {
-            float x, u;
-            m->p += dp;
-            if (m->p >= 1.0f) {
-                float start = B.scan * (float)B.wlen;
-                m->p -= 1.0f;
-                m->b = m->a;
-                m->a = (uint32_t)(int32_t)start;
-            } else {
-                m->a++;
-                m->b++;
-            }
-            if (m->a >= B.wlen) m->a -= B.wlen;
-            if (m->b >= B.wlen) m->b -= B.wlen;
-            u = 0.5f - 0.5f * icos((uint32_t)(int32_t)(m->p * 1073741824.0f) * 2u);
-            lv0 += d;
-            x = ((float)word_buf[m->a] * u + (float)word_buf[m->b] * (1.0f - u)) * (lv0 * (1.0f / 14000.0f));
-            y[2u * i] = 0.5f * (x + B.sp[2u + k].d[0]);               /* (up to the mouths' rate; its last sample kept in a corner) */
-            y[2u * i + 1u] = x;
-            B.sp[2u + k].d[0] = x;
-        }
-        for (i = 0; i < N2; i++) {
-            static const float SEAT[NMELT] = {0.05f, 0.62f, -0.62f, -0.10f};
-            float p = SEAT[k];
-            es_l[i] += y[i] * (0.62f - 0.40f * p);
-            es_r[i] += y[i] * (0.62f + 0.40f * p);
-        }
-    }
-}
-static void looping(void)                                     /* each side half a turn behind the other, and a little of each at the other: as from two loudspeakers */
-{
-    static float a[N2], b[N2];
-    float dv = (B.v_loop - B.loop_) * (1.0f / (float)N2), len = (float)B.wlen;
-    uint32_t i;
-    if (B.v_loop < 1e-4f && B.loop_ < 1e-4f)
-        return;
-    for (i = 0; i < N2; i++) {
-        B.loop_ += dv;
-        a[i] = round_word(B.lpos) * B.loop_;
-        b[i] = round_word(B.lpos + len * 0.5f) * B.loop_;
-        B.lpos += 0.5f;
-        if (B.lpos >= len)
-            B.lpos -= len;
-    }
-    place(&B.sp[0], a, -0.62f, es_l, es_r);
-    place(&B.sp[1], b, 0.62f, es_l, es_r);
-}
-static void murmur(void)                                      /* the crowd: what has been said, still being said, by others, further off */
-{
-    uint32_t k, i;
-    if (B.murm < 0.002f)
-        return;
-    for (k = 0; k < NMURM; k++) {
-        float pos = B.mu[k].pos;
-        for (i = 0; i < N; i++) {
-            uint32_t j;
-            float x, e;
-            if (B.mu[k].w >= 1.0f) {
-                float len = span(0.35f, 0.8f) * SN_SR, p = span(-0.95f, 0.95f);
-                B.mu[k].rate = fm_exp2f(span(-0.42f, 0.40f));
-                pos = (float)(int32_t)((E.tr_w + i) & (TRAIL_N - 1u)) - span(len * 1.5f + 400.0f, (float)TRAIL_N - 600.0f);
-                if (pos < 0.0f)
-                    pos += (float)TRAIL_N;
-                B.mu[k].w = 0.0f;
-                B.mu[k].dw = 1.0f / len;
-                B.mu[k].l = 0.7f - 0.45f * p;
-                B.mu[k].r = 0.7f + 0.45f * p;
-            }
-            j = (uint32_t)(int32_t)pos;
-            x = (float)trail[j & (TRAIL_N - 1u)];
-            x += ((float)trail[(j + 1u) & (TRAIL_N - 1u)] - x) * (pos - (float)(int32_t)j);
-            e = 4.0f * B.mu[k].w * (1.0f - B.mu[k].w);
-            x *= e * e * B.murm * (1.0f / 14000.0f);
-            far_l[i] += x * B.mu[k].l;
-            far_r[i] += x * B.mu[k].r;
-            B.mu[k].w += B.mu[k].dw;
-            pos += B.mu[k].rate;
-            if (pos >= (float)TRAIL_N)
-                pos -= (float)TRAIL_N;
-        }
-        B.mu[k].pos = pos;
-    }
-}
-
 /* ---- how it goes round ---- */
 static void act_to(uint32_t a)
 {
@@ -374,7 +225,8 @@ static void babel_born(void)
     static const float BASE[NBEING] = {2.02f, 1.42f, 0.12f, 2.78f, 2.36f, 3.55f}, SIZE[NBEING] = {1.10f, 0.96f, 0.74f, 1.32f, 1.17f, 1.62f},
                        PACE[NBEING] = {1.0f, 0.92f, 0.16f, 1.15f, 1.04f, 3.6f}, SIDE[NBEING] = {-0.92f, 0.92f, 0.0f, 0.45f, -0.4f, 0.8f};
     uint32_t i, j;
-    clear((uint32_t *)(void *)&B, sizeof B / 4u);
+    clear(&B, sizeof B);
+    turning_born(0u);
     language();
     for (i = 0; i <= NBEING; i++) {
         being_t *b = i < NBEING ? &B.b[i] : &B.scribe;
@@ -391,14 +243,6 @@ static void babel_born(void)
     }
     B.scribe.pace = 1.0f;
     B.scribe.level = B.scribe.loud = 1.0f;
-    for (i = 0; i < 2u + NMELT; i++)
-        B.sp[i].far = 1.0f;
-    for (i = 0; i < NMURM; i++) {
-        B.mu[i].w = unit();
-        B.mu[i].dw = 1.0f / (0.5f * SN_SR);
-        B.mu[i].rate = 1.0f;
-    }
-    B.wlen = WBUF / 2u;
     phrase(&B.phrase, 3u);
     act_to(TALK);
 }
@@ -463,7 +307,7 @@ static void babel(void)
                 B.bar = (beats + 5u) & ~3u;
                 B.count = 0;
                 B.reps = 1;
-                B.wait_word = 0;
+                T.wait_word = 0;
             }
         } else if (tick && !(E.beat > 5.6f && (E.beats & 1u))) {        /* (while the pulse is quick, on every other one) */
             if (B.count == 0u && B.reps > 12u) {
@@ -478,8 +322,8 @@ static void babel(void)
                 }
                 B.scribe.base = B.b[0].base - 0.2f;
                 speak(&B.scribe, &B.two, 0.0f, 0.55f, 0u);
-                B.wrote = 0;
-                B.wait_word = 1;
+                T.wrote = 0;
+                T.wait_word = 1;
                 act_to(LOOP);
             } else {
                 if (B.count == 0u) {
@@ -500,22 +344,22 @@ static void babel(void)
             }
         }
     } else if (B.act == LOOP) {
-        if (!B.wait_word) {
+        if (!T.wait_word) {
             loop_to = 0.95f;
             if (B.at > 32.0f) {
                 float lg[NMELT] = {1.0f, 1.0f, 2.0f, 2.0f};
                 act_to(MELT);
                 for (k = 0; k < NMELT; k++) {
-                    melt_t *m = &B.m[k];
+                    melt_t *m = &T.m[k];
                     m->to = SN_SR / (s->root * fm_exp2f(lg[k] + step_lg(s, (int32_t)(k == 0u ? 0u : k * s->ndeg / 4u + die(2)) % (int32_t)s->ndeg)));
-                    m->from = (float)B.wlen;
+                    m->from = (float)T.wlen;
                     m->at = 0.0f;
-                    m->p = B.lpos / (float)B.wlen;
-                    m->a = (uint32_t)(int32_t)B.lpos;
+                    m->p = T.lpos / (float)T.wlen;
+                    m->a = (uint32_t)(int32_t)T.lpos;
                     m->b = m->a;
                 }
-                B.scan = B.from;
-                B.way = 1.0f;
+                T.scan = T.from;
+                T.way = 1.0f;
             }
         }
     } else if (B.act == MELT) {
@@ -523,20 +367,20 @@ static void babel(void)
         melt_to = B.at > 4.0f && B.at < 52.0f ? 1.0f : 0.0f;
         for (k = 0; k < NMELT; k++) {
             float begin = 2.0f + 3.5f * (float)k, turn_back = 48.0f + 1.5f * (float)k;
-            melt_t *m = &B.m[k];
+            melt_t *m = &T.m[k];
             m->want = B.at > (float)k * 2.5f && B.at < 58.0f + (float)k ? (k == 0u ? 0.62f : 0.42f) * faded(k, 1.0f) : 0.0f;
             m->at = B.at < turn_back ? (B.at - begin) * (1.0f / 13.0f) : 1.0f - (B.at - turn_back) * (1.0f / 11.0f);
         }
-        i = (uint32_t)(int32_t)(B.scan * 32.0f);
+        i = (uint32_t)(int32_t)(T.scan * 32.0f);
         if (B.at > 12.0f && B.at < 48.0f)                     /* the chord says the word: once, very slowly, and quicker where there is little of it */
         {
-            B.scan += B.way * dt * (B.thick[i] < 0.30f ? 0.22f : 0.030f);
-            if (B.scan >= B.till || B.scan <= B.from)
-                B.way = B.scan >= B.till ? -1.0f : 1.0f;
-            B.scan = fm_clampf(B.scan, B.from, B.till);
+            T.scan += T.way * dt * (T.thick[i] < 0.30f ? 0.22f : 0.030f);
+            if (T.scan >= T.till || T.scan <= T.from)
+                T.way = T.scan >= T.till ? -1.0f : 1.0f;
+            T.scan = fm_clampf(T.scan, T.from, T.till);
         }
         else if (B.at >= 48.0f)
-            B.scan = fm_maxf(B.scan - dt * 0.11f, B.from);
+            T.scan = fm_maxf(T.scan - dt * 0.11f, T.from);
         murm_to = B.at > 46.0f ? 0.7f : 0.05f;
         if (B.at > 62.0f) {
             act_to(CROWD);
@@ -575,58 +419,47 @@ static void babel(void)
         }
     }
     /* the word being taken down, out of hearing */
-    if (B.wait_word) {
+    if (T.wait_word) {
         (void)voice(&B.scribe, y, 0.0f);
-        for (i = 0; i < N && B.wrote < WBUF; i++) {
+        for (i = 0; i < N && T.wrote < WBUF; i++) {
             float x = fm_clampf((y[2u * i] + y[2u * i + 1u]) * 0.5f * 1.5f, -2.2f, 2.2f);
-            word_buf[B.wrote++] = (int16_t)(int32_t)(x * 14000.0f);
+            word_buf[T.wrote++] = (int16_t)(int32_t)(x * 14000.0f);
         }
-        if ((!B.scribe.on && B.scribe.amp < 0.003f) || B.wrote >= WBUF) {
-            B.wlen = B.wrote > 2400u ? B.wrote : 2400u;
-            while (B.wrote < B.wlen)
-                word_buf[B.wrote++] = 0;
+        if ((!B.scribe.on && B.scribe.amp < 0.003f) || T.wrote >= WBUF) {
+            T.wlen = T.wrote > 2400u ? T.wrote : 2400u;
+            while (T.wrote < T.wlen)
+                word_buf[T.wrote++] = 0;
             for (i = 0; i < 160u; i++) {                      /* its ends let down, so that it goes round without a seam */
                 float e = smooth((float)i * (1.0f / 160.0f));
                 word_buf[i] = (int16_t)(int32_t)((float)word_buf[i] * e);
-                word_buf[B.wlen - 1u - i] = (int16_t)(int32_t)((float)word_buf[B.wlen - 1u - i] * e);
+                word_buf[T.wlen - 1u - i] = (int16_t)(int32_t)((float)word_buf[T.wlen - 1u - i] * e);
             }
+            weigh();
             {
-                float top = 1.0f;
-                for (k = 0; k < 32u; k++) {
-                    uint32_t from = k * B.wlen / 32u;
-                    float e = 1.0f;
-                    for (i = 0; i < B.wlen / 32u; i++)
-                        e += (float)word_buf[from + i] * (float)word_buf[from + i];
-                    B.thick[k] = fm_sqrtf(e);
-                    top = fm_maxf(top, B.thick[k]);
-                }
-                for (k = 0; k < 32u; k++)
-                    B.thick[k] /= top;
-                B.thick[32] = B.thick[31];
-                for (k = 0; k < 28u && B.thick[k] < 0.35f; k++)
+                for (k = 0; k < 28u && T.thick[k] < 0.35f; k++)
                     ;
-                B.from = ((float)k + 0.5f) * (1.0f / 32.0f);
-                for (k = 31u; k > 4u && B.thick[k] < 0.35f; k--)
+                T.from = ((float)k + 0.5f) * (1.0f / 32.0f);
+                for (k = 31u; k > 4u && T.thick[k] < 0.35f; k--)
                     ;
-                B.till = fm_maxf((float)k * (1.0f / 32.0f), B.from + 0.05f);
+                T.till = fm_maxf((float)k * (1.0f / 32.0f), T.from + 0.05f);
             }
-            B.lpos = 0.0f;
-            B.wait_word = 0;
+            T.lpos = 0.0f;
+            T.wait_word = 0;
         }
     }
-    if (B.act == LOOP && !B.wait_word) {                      /* each time round is written down again (and the picture mishears) */
-        if (B.lpos < B.lastlp) {
+    if (B.act == LOOP && !T.wait_word) {                      /* each time round is written down again (and the picture mishears) */
+        if (T.lpos < T.lastlp) {
             for (i = 0; i < 2u; i++)
                 write_down(B.two.s[i].c, B.two.s[i].v, B.two.s[i].k, i, 0u, 1u);
             tell(0u, s->root * fm_exp2f(B.scribe.base), 0.5f, 0.2f);
         }
-        B.lastlp = B.lpos;
+        T.lastlp = T.lpos;
     }
-    B.v_loop += (loop_to - B.v_loop) * (DT / 1.5f);
-    B.melt += (melt_to - B.melt) * (DT / 3.0f);
-    B.v_melt = B.melt;
-    B.v_crowd += (crowd_to - B.v_crowd) * (DT / 3.0f);
-    B.murm += (murm_to - B.murm) * (DT / 3.0f);
+    T.v_loop += (loop_to - T.v_loop) * (DT / 1.5f);
+    T.melt += (melt_to - T.melt) * (DT / 3.0f);
+    T.v_melt = T.melt;
+    T.v_crowd += (crowd_to - T.v_crowd) * (DT / 3.0f);
+    T.murm += (murm_to - T.murm) * (DT / 3.0f);
     for (i = 0; i < NBEING; i++) {
         being_t *b = &B.b[i];
         float wet = i == 2u ? 0.30f : i > 2u ? 0.55f : B.act == CROWD ? 0.5f : 0.16f, side = b->side;
@@ -657,3 +490,5 @@ static void babel(void)
     }
     E.sync += (0.2f + 0.7f * (B.act == SONG ? fm_minf(1.0f, (float)B.reps * 0.09f) : B.act == CROWD ? B.sync : 0.4f) - E.sync) * (DT / 3.0f);
 }
+#undef B
+#endif

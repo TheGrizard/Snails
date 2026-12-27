@@ -43,7 +43,7 @@ When you stop, it dims and nearly stops too.
 
 - **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, FUR or SCRIPT.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: DRONE, INVERSE, EDEN or BABEL. The shell you are on dissolves into its other self.
+- **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL or RUNES. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -54,28 +54,41 @@ eating close by. Neither ear is given the whole rhythm; you hear it only because
 strings open, the choir goes from a hum to an "ah", the harp runs up into a chord, bells ring a long way off, and angels float past,
 singing, from one side of your head to the other. Then it slips a little way back, and comes round again.
 
-**BABEL** grows a language with each shell: its own sounds, its own words, some said all the time and some hardly ever. None of it means
-anything in any language on Earth. It goes round in about three and a half minutes:
+**BABEL** is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is
+nothing near you: only what the reverb and the echoes have made of them. You may think you hear words. They aren't there.
+Turning to BABEL sets SPACE to 100 and TAPE high, and turning away puts your own settings back; REC keeps it wet. If hearing voices has ever been
+a trouble to you, leave this one alone.
 
-1. Two beings **talk** across you. Under them a giant says the same thing, six times slower; now and then a fly says it too, much faster.
-2. One phrase is said **again and again**, exactly the same. Said often enough, speech turns into song. Others join in.
-3. One word **goes round**, each side half a turn behind the other. Listen for a while and you may hear other words in it. They aren't there:
-   your brain is making them. Different people hear different ones, often in their own language. On SCRIPT, the letters are misread too.
-4. The word goes round **faster, until its turning is a note**. Four of them make a chord, and the chord says the word, very slowly.
-5. **Everyone** speaks at once. Bit by bit they fall into step, say one word all together, and stop. A few seconds of nothing.
+**RUNES** is music made the way a language is. Each shell grows its own alphabet, and words made from it: a word is two to four notes that
+always come together, in the same shape and rhythm. Some are used all the time, most hardly ever. It starts with three and learns more, so
+after a while you begin to know them. Its lines come in fours, like a verse: one is left in the air, the next brings it home, and the
+second and fourth end on the same word, which is a rhyme.
 
-With PICTURE at REC PICKS, BABEL is always written down in SCRIPT. The word going round is said to work better from speakers than headphones,
-so in headphones each ear is given a little of the other side.
+It has three instruments that were made for it:
+
+- **Letters**: a springy ring is bent into the shape of a letter and let go. What you hear is the shape itself, still wobbling. Every letter
+  has its own sound, and they are the letters you see on SCRIPT.
+- **Condensing notes**: the overtones start scattered, out of tune and all round your head, then fall together into a note. When it ends
+  they drift apart again.
+- **A living bass**: its overtones feed on each other, so its colour never stops changing and never repeats.
+
+It goes round in about four minutes: a few verses; one line played at four speeds at once; one word going round, each side half a turn
+behind the other; the word going round faster until its turning becomes a note, then a chord; everyone at once, falling into step; and a few
+seconds of nothing. With PICTURE at REC PICKS, BABEL and RUNES are always written
+down in SCRIPT.
 
 ## FX: reverb and tape
 
 ![The EFFECTS page](img/fx.png)
 
-REC rolls all four with each new shell; the knobs change them from there. Turning SOUND leaves them alone.
+REC rolls all four with each new shell; the knobs change them from there. Turning SOUND leaves them alone, but for BABEL.
 
 - **K1, SPACE**: a vast reverb that swells up behind the sound. **K2, SIZE**: how long it lasts, from eight seconds to most of a minute.
 - **K3, TAPE**: a tape delay with four heads, in time with the pulse, wandering a little as tape does. **K4, GRAIN**: breaks the repeats into
   grains, some slower, faster or backwards.
+
+Up to 60, each adds to the plain sound. Past 60 the plain sound begins to go, and at **100 there is none left**: SPACE is then only reverb, TAPE only
+echoes. Both at 100 dissolve anything.
 
 At SPACE 0 and TAPE 0 you hear the shell as it was grown. Recording with OUTPUT at CLEAN leaves both out.
 
@@ -119,7 +132,8 @@ Press **ARP** twice. (A third press shuts it.)
 | DRONE | the low steps | the drops | the slow line |
 | INVERSE | the left ear | the right ear | the low pair |
 | EDEN | the strings | harp and bells | the angels |
-| BABEL | the voice on the left | the voice on the right | the giant |
+| BABEL | one voice | another | the lowest |
+| RUNES | the letters | the condensing notes | the slowest line |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.
@@ -146,8 +160,7 @@ The line above them says whether your settings are being saved. If you hear crac
 ## Take care
 
 Never while driving, in the bath, or doing anything that needs you awake. Snails is an instrument, not a medical device. If you have
-epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop. BABEL is voices
-that seem to say things: if hearing voices has ever been a trouble to you, leave that one alone.
+epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop.
 
 ## Installing
 

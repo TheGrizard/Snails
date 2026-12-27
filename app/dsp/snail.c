@@ -261,7 +261,7 @@ static void tell(uint32_t ch, float hz, float vel, float secs)               /* 
     int32_t k = (int32_t)(12.0f * fm_log2f(hz * (1.0f / 440.0f)) + 69.5f);
     if (k < 0 || k > 127)
         return;
-    if (secs > 0.0f && E.mode != SOUND_BABEL && (ch || E.mode != SOUND_DRONE))
+    if (secs > 0.0f && E.mode < SOUND_BABEL && (ch || E.mode != SOUND_DRONE))
         write_down(8u + (uint32_t)k % 12u, (uint32_t)k / 12u % 8u, 255u, note_w % 5u == 0u, ch, 0u);
     if (note_w - note_r >= NNOTE)
         return;
@@ -389,6 +389,7 @@ static float step_lg(const shell_t *s, int32_t k)
 static void inverse_born(void);
 static void eden_born(void);
 static void babel_born(void);
+static void runes_born(void);
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
@@ -483,6 +484,8 @@ static void born(void)                            /* the shell just swapped in: 
         eden_born();
     if (E.mode == SOUND_BABEL)
         babel_born();
+    if (E.mode == SOUND_RUNES)
+        runes_born();
     hush();
     E.ms = 0.0f;
     E.lev = 1.0f;
@@ -733,11 +736,11 @@ static void thread(void)
  * other. The pulse isn't in the sound at all: over headphones the brainstem makes it. Two pairs, the root's second and
  * third octave (below 1 kHz, where the ear still follows a wave turn by turn), the second pair the other way round.
  * They go round the reverb, which would mix the ears. On the speaker they beat in the air instead. */
-static void twin(float *L, float *R)
+static void twin(float *L, float *R, float left)
 {
     const shell_t *s = S();
     uint32_t i;
-    float amp = E.org[O_SWARM] * s->twin * 0.075f * (0.55f + 0.45f * E.depth) * (0.8f + 0.2f * E.tide);
+    float amp = E.org[O_SWARM] * left * s->twin * 0.075f * (0.55f + 0.45f * E.depth) * (0.8f + 0.2f * E.tide);
     for (i = 0; i < 2u; i++) {
         float hz = s->root * (i ? 6.0f : 4.0f), v = amp * (i ? 0.55f : 1.0f);
         E.twin[i][0].inc = (uint32_t)(hz * turn);
@@ -1300,8 +1303,19 @@ static void inverse(void)
 }
 
 /* ------------------------------------------------------------------- eden --- */
+/* EDEN, BABEL and RUNES keep a lot, and only one of them sounds at a time: they share the room (born clears it, in the silence) */
+#define TYPES
 #include "eden.h"
+#include "turning.h"
 #include "babel.h"
+#include "runes.h"
+#undef TYPES
+static union { eden_t eden; babel_t babel; runes_t runes; } one;
+static void clear(void *p, uint32_t n) { uint8_t *b = p; while (n--) *b++ = 0u; }
+#include "eden.h"
+#include "turning.h"
+#include "babel.h"
+#include "runes.h"
 
 /* ------------------------------------------------------------------ trail --- */
 /* Three seconds of memory, read by three heads that never agree on which way time runs. */
@@ -1374,12 +1388,41 @@ static void taps(void)
         E.tlp[t] = lp;
     }
 }
+/* How much of the plain sound is left, for an effect at x: all of it to 60, none at 100 (the owner: fully wet). With the
+ * effects bypassed (OUTPUT CLEAN) it is all there again */
+static float plain(float x)
+{
+    float t = fm_clampf((x - 0.60f) * 2.5f, 0.0f, 1.0f);
+    return t > 0.0f ? 1.0f - smooth(t) * E.fx : 1.0f;
+}
+static float dry_was = 1.0f, wet_was = 1.0f;
+static void drain(void)                           /* TAPE past 60: what went on the tape is let go of, and its echoes stay */
+{
+    float to = plain(E.fxk[FX_TAPE]), g = dry_was, d = (to - g) * (1.0f / FN);
+    uint32_t i;
+    dry_was = to;
+    if (to >= 1.0f && g >= 1.0f)
+        return;
+    for (i = 0; i < N; i++) {
+        g += d;
+        near_l[i] *= g;
+        near_r[i] *= g;
+        far_l[i] *= g;
+        far_r[i] *= g;
+        send_l[i] *= g;
+        send_r[i] *= g;
+        air_l[2u * i] *= g;
+        air_l[2u * i + 1u] *= g;
+        air_r[2u * i] *= g;
+        air_r[2u * i + 1u] *= g;
+    }
+}
 static void trail_run(void)
 {
     static const float RATE[6] = {-1.0f, 0.5f, 1.0f, -0.5f, 2.0f, 0.5f};
     uint32_t g, i, w = E.tr_w;
     float fx = E.fx, dfx = fx_step(), amp = E.org[O_TRAIL] * 0.8f, fb = 0.34f + 0.3f * E.org[O_TRAIL], lp = E.tr_lp, hp = E.tr_hp;
-    float tape = E.fxk[FX_TAPE], tfb = 0.17f * tape, nsend = (E.mode == SOUND_INVERSE ? 0.20f : 0.025f) + 0.16f * tape;
+    float tape = E.fxk[FX_TAPE], tfb = 0.17f * tape, nsend = (E.mode == SOUND_INVERSE ? 0.20f : 0.025f) + 0.16f * tape, loud = 1.8f + 1.4f * (1.0f - plain(tape));
     fb *= 1.0f - 0.60f * tape;                       /* (the two share the tape: were every head in step, still less than
                                                       * one goes round again: 4.24 x 0.17 + a quarter. More, and it runs away) */
     taps();
@@ -1443,10 +1486,11 @@ static void trail_run(void)
     E.tr_w = w;
     E.tr_lp = lp;
     E.tr_hp = hp;
+    drain();
     for (i = 0; i < N; i++) {
         fx += dfx;
-        far_l[i] += (tr_l[i] * amp + tp_l[i] * tape * 1.8f) * fx;
-        far_r[i] += (tr_r[i] * amp + tp_r[i] * tape * 1.8f) * fx;
+        far_l[i] += (tr_l[i] * amp + tp_l[i] * tape * loud) * fx;
+        far_r[i] += (tr_r[i] * amp + tp_r[i] * tape * loud) * fx;
     }
 }
 
@@ -1531,7 +1575,9 @@ static void space(float *L, float *R)
     float nd = 1.0f - 0.38f * E.fxk[FX_SPACE] * E.fx, wet = 0.36f + 0.16f * E.depth, dry = 0.62f - 0.12f * E.depth, hl = E.rhl, hr = E.rhr;
     float *b = ap_buf, fx = E.fx, dfx = fx_step(), ns = (E.mode == SOUND_INVERSE ? 0.15f : 0.10f) + 0.16f * E.fxk[FX_SPACE];
     static float vl[N], vr[N];
+    float to = plain(E.fxk[FX_SPACE]), pl = wet_was, dpl = (to - pl) * (1.0f / FN);
     uint32_t i, k;
+    wet_was = to;
     for (i = 0; i < N; i++) {
         float l = near_l[i] * ns + far_l[i] * 0.42f + send_l[i], r = near_r[i] * ns + far_r[i] * 0.42f + send_r[i];
         hl += (l - hl) * 0.07f;                              /* no low end into the room: no mud */
@@ -1601,8 +1647,9 @@ static void space(float *L, float *R)
         fx += dfx;                                           /* (without the room, the far organs come a little nearer) */
         w = wet * fx;
         d = dry + (0.85f - dry) * (1.0f - fx);
-        L[i] = near_l[i] * nd + far_l[i] * d * nd + ol * w;
-        R[i] = near_r[i] * nd + far_r[i] * d * nd + or_ * w;
+        pl += dpl;
+        L[i] = (near_l[i] * nd + far_l[i] * d * nd) * pl + ol * w;
+        R[i] = (near_r[i] * nd + far_r[i] * d * nd) * pl + or_ * w;
         vl[i] = ol * 0.55f + in[0][i] * 0.5f;
         vr[i] = or_ * 0.55f + in[1][i] * 0.5f;
     }
@@ -1662,6 +1709,8 @@ static void block(void)
         eden();
     else if (E.mode == SOUND_BABEL)
         babel();
+    else if (E.mode == SOUND_RUNES)
+        runes();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -1682,10 +1731,11 @@ static void block(void)
     trail_run();
     /* (the air went into the room at the slow rate; the dry of it goes round, below, with all its breath) */
     space(slow_l, slow_r);
+    airy *= wet_was;
     if (E.mode == SOUND_DRONE)
-        twin(slow_l, slow_r);
+        twin(slow_l, slow_r, wet_was * dry_was);
     else if (E.mode == SOUND_EDEN)
-        eden_twin(slow_l, slow_r);
+        eden_twin(slow_l, slow_r, wet_was * dry_was);
     up(slow_l, N, E.mpl, outl);
     up(slow_r, N, E.mpr, outr);
     for (i = 0; i < N2; i++) {                           /* below 28 Hz there is only cone movement */
@@ -1700,13 +1750,13 @@ static void block(void)
     }
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f, 1.9f);
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
 #endif
-    E.lev += (want - E.lev) * (DT / 5.0f);
+    E.lev += (want - E.lev) * (DT / (want < E.lev && wet_was * dry_was < 0.99f ? 2.0f : 5.0f));
     dl = (E.lev - l0) * (0.5f / FN);
     for (i = 0; i < N2; i++) {
         l0 += dl;
@@ -1800,9 +1850,9 @@ void snail_view(view_t *v)
     v->beat = E.v_beat;
     v->breath = E.v_breath;
     v->secs = E.v_secs;
-    v->loop = E.mode == SOUND_BABEL ? B.loop_ : 0.0f;
-    v->melt = E.mode == SOUND_BABEL ? B.v_melt : 0.0f;
-    v->crowd = E.mode == SOUND_BABEL ? B.v_crowd : 0.0f;
+    v->loop = E.mode >= SOUND_BABEL ? T.loop_ : 0.0f;
+    v->melt = E.mode >= SOUND_BABEL ? T.v_melt : 0.0f;
+    v->crowd = E.mode >= SOUND_BABEL ? T.v_crowd : 0.0f;
     v->sound = E.mode;
     v->shell = &shells[E.cur];
 }
@@ -1830,40 +1880,57 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
     for (i = 0; i < NBLOOM; i++)
         for (j = 0; j < BPART; j++)
             n = put(hz, amp, n, max, &E.bl[i].o[j]);
+    if (E.state == WIPE)                              /* (between two shells nothing sounds, and what each keeps is being cleared) */
+        return 0;
     if (E.mode == SOUND_EDEN) {
         for (i = 0; i < NPART * NVO && n < max; i++) {
-            const sect_t *v = &D.st[i / NVO][i % NVO];
+            const sect_t *v = &one.eden.st[i / NVO][i % NVO];
             if (v->on && v->amp > 0.002f) {
                 hz[n] = S()->root * fm_exp2f(v->lg);
                 amp[n++] = v->amp;
             }
         }
         for (i = 0; i < NANG && n < max; i++)
-            if (D.an[i].on && D.an[i].amp > 0.002f) {
-                hz[n] = S()->root * fm_exp2f(D.an[i].lg);
-                amp[n++] = D.an[i].amp;
+            if (one.eden.an[i].on && one.eden.an[i].amp > 0.002f) {
+                hz[n] = S()->root * fm_exp2f(one.eden.an[i].lg);
+                amp[n++] = one.eden.an[i].amp;
             }
         for (i = 0; i < NHARP && n < max; i++)
-            if (D.hp[i].b > 0.02f) {
-                hz[n] = (float)D.hp[i].inc * (2.0f / TURN);
-                amp[n++] = D.hp[i].b * (D.hp[i].l + D.hp[i].r) * 1.5f;
+            if (one.eden.hp[i].b > 0.02f) {
+                hz[n] = (float)one.eden.hp[i].inc * (2.0f / TURN);
+                amp[n++] = one.eden.hp[i].b * (one.eden.hp[i].l + one.eden.hp[i].r) * 1.5f;
             }
         return n;
     }
-    if (E.mode == SOUND_BABEL) {
-        for (i = 0; i < NBEING && n < max; i++)
-            if (B.b[i].amp > 0.004f) {
-                hz[n] = S()->root * fm_exp2f(B.b[i].lg);
-                amp[n++] = B.b[i].amp * 0.4f;
-                for (j = 0; j < 2u && n < max; j++) {
-                    hz[n] = B.b[i].F[j] * B.b[i].size;
-                    amp[n++] = B.b[i].amp * B.b[i].G[j] * 0.2f;
+    if (E.mode >= SOUND_BABEL) {
+        if (E.mode == SOUND_BABEL) {
+            for (i = 0; i < NBEING && n < max; i++)
+                if (one.babel.b[i].amp > 0.004f) {
+                    hz[n] = S()->root * fm_exp2f(one.babel.b[i].lg);
+                    amp[n++] = one.babel.b[i].amp * 0.4f;
+                    for (j = 0; j < 2u && n < max; j++) {
+                        hz[n] = one.babel.b[i].F[j] * one.babel.b[i].size;
+                        amp[n++] = one.babel.b[i].amp * one.babel.b[i].G[j] * 0.2f;
+                    }
                 }
-            }
+        } else {
+            for (i = 0; i < NRING && n < max; i++)
+                if (one.runes.rg[i].b * one.runes.rg[i].amp > 0.004f) {
+                    hz[n] = S()->root * fm_exp2f(one.runes.rg[i].lg);
+                    amp[n++] = one.runes.rg[i].b * one.runes.rg[i].amp * 0.6f;
+                }
+            for (i = 0; i < 2u; i++)
+                for (j = 0; j < EP; j++)
+                    n = put(hz, amp, n, max, &one.runes.ec[i].o[j]);
+            for (i = 0; i < NCOND; i++)
+                if (one.runes.cd[i].on)
+                    for (j = 0; j < CP; j += 2u)
+                        n = put(hz, amp, n, max, &one.runes.cd[i].o[j]);
+        }
         for (i = 0; i < NMELT && n < max; i++)
-            if (B.m[i].lv > 0.01f && B.m[i].hop < 400.0f) {
-                hz[n] = SN_SR / B.m[i].hop;
-                amp[n++] = B.m[i].lv * 0.4f;
+            if (T.m[i].lv > 0.01f && T.m[i].hop < 400.0f) {
+                hz[n] = SN_SR / T.m[i].hop;
+                amp[n++] = T.m[i].lv * 0.4f;
             }
         return n;
     }
