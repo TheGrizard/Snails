@@ -4,10 +4,10 @@
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
-world to the screen: a hide of hairs with something moving underneath, snails writing the drone down as they crawl, sand
-creeping on a shaken plate, or what is there with your eyes shut.
+world to the screen: half-seen shapes behind your eyelids, melting into one another; snails writing the drone down as they crawl; or
+sand creeping on a shaken plate.
 
-![Fur, trails, sand and lids](docs/shells.png)
+![Lids, trails and sand](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -33,9 +33,14 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR) and SOUND (DRONE, INVERSE) |
+| **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN |
 
-Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
+**INVERSE** is the drone's other half: no held sound at all. Each ear gets different sounds, and the rhythm is only there once your brain
+has put the two together. Headphones, always.
+
+HOME shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.
 
 ## What is inside

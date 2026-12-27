@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snails player</title>
-<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one. A slow living picture in two inks on a dark screen moves with the sound: combed fur, snail trails, shaken sand or closed-eye grain, a different kind each time. Also known as a drone synth, ambient generator or sound bath.">
+<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one, choose a picture, switch to a mode where each ear hears different sounds, or add reverb and tape delay. A slow living picture in two inks on a dark screen moves with the sound: half-seen shapes that melt into one another, snail trails, shaken sand or combed fur. Also known as a drone synth, ambient generator or sound bath.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
@@ -26,12 +26,26 @@ button{width:112px;height:60px;border-radius:12px;border:1px solid var(--line);b
 button:active{background:#241f30}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #rec{color:#ffdfe3;border-color:var(--rec)}
+form{width:min(100%,460px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px;text-align:left}
+label{font-size:15px;color:var(--soft)}
+.two{grid-column:span 2}
+select{width:100%;height:44px;margin-top:4px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#15121c;color:var(--ink);font:500 16px "Barlow Semi Condensed",system-ui,sans-serif}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#c98f3d}
+select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 <main>
   <div id="eye"><canvas id="c" width="240" height="240" role="img" aria-label="A slow living picture that moves with the sound"></canvas></div>
   <h1 id="name" aria-live="polite">Snails</h1>
   <p id="now">Headphones on, lie back, press play.</p>
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
+  <form id="set">
+    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="3">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="0">Fur</option></select></label>
+    <label class="two">Sound<select id="sound"><option value="0">Drone</option><option value="1">Inverse</option></select></label>
+    <label>Space<input id="space" type="range" min="0" max="100" value="0"></label>
+    <label>Size<input id="size" type="range" min="0" max="100" value="60"></label>
+    <label>Tape<input id="tape" type="range" min="0" max="100" value="0"></label>
+    <label>Grain<input id="grain" type="range" min="0" max="100" value="25"></label>
+  </form>
   <p id="note">Rec grows a new track. No sound on an iPhone? Turn silent mode off. Never while driving.</p>
 </main>
 <script>
@@ -78,7 +92,20 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen); seen = x.world(want); set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen && (seen !== 3 || Math.random() < .5)); seen = x.world(want); set(true); feed(); };
+
+/* the pages of the FM-1: GLO (picture, sound) and FX. Remembered in this browser */
+const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain'];
+const keep = () => { try { localStorage.setItem('snails', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
+try { (JSON.parse(localStorage.getItem('snails')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
+const apply = () => { x.pick(+$('picture').value); x.sound(+$('sound').value); IDS.slice(2).forEach((i, k) => x.fx(k, +$(i).value)); };
+$('set').onsubmit = e => e.preventDefault();
+$('set').oninput = e => {
+  keep();
+  if (!x) return;
+  apply();
+  if (e.target.id === 'sound') { want = x.seed() >>> 0; if (ctx) feed(); }        /* the same shell, the other way of hearing it */
+};
 
 const g = $('c').getContext('2d'), im = g.createImageData(W, W);
 function draw(t) {
@@ -93,7 +120,7 @@ function draw(t) {
     else if (!on && ctx) $('now').textContent = 'Asleep';
   }
 }
-WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = x.world(s); x.start(s); } requestAnimationFrame(draw); },
+WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = x.world(s); apply(); x.start(s); } requestAnimationFrame(draw); },
   () => { $('now').textContent = 'This browser can’t run the sound engine. Try Safari or Chrome, up to date.'; });
 }
 </script>

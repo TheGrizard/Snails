@@ -12,7 +12,9 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It pulses**, sinking to four or five a second, as thirty-five oscillators fall into step.
 - **It surrounds you** on headphones: true binaural tones, and sounds that circle your head.
 - **It records** straight into a computer over USB, in stereo.
-- **It shows you a small world**: combed fur, snail trails, shaken sand, or the dark behind your eyelids.
+- **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
+- **It opens up**: a vast reverb and a granular tape delay.
+- **It shows you a small world**: shapes behind your eyelids that melt into one another, snail trails, shaken sand, combed fur.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.

@@ -1,0 +1,100 @@
+# Snails: GLO (PICTURE, SOUND) and FX (SPACE, SIZE, TAPE, GRAIN).
+wait 300
+master 3000
+wait 9000
+expect picture 0
+expect sound 0
+expect space 0
+expect size 60
+expect tape 0
+expect grain 25
+expect changed 1
+tap GLO
+wait 900
+expect page 2
+shot glo1.png
+turn K1 1
+expect picture 1
+wait 3000
+shot glo2.png
+turn K1 1
+wait 2000
+turn K1 1
+wait 2000
+turn K1 1
+expect picture 4
+turn K1 1
+expect picture 4
+turn K1 -1
+turn K1 -1
+turn K1 -1
+expect picture 1
+# INVERSE: the same shell, dissolved into its other self
+turn K3 1
+wait 100
+expect sound 1
+expect changed 0
+wait 12000
+expect vol 100
+expect sound 1
+shot glo3.png
+tap HOME
+wait 1500
+expect page 0
+shot inverse.png
+# FX, straight from another page
+tap GLO
+wait 100
+tap FX
+wait 800
+expect page 3
+turn K1 10
+expect space 40
+turn K2 -5
+expect size 40
+turn K3 15
+expect tape 60
+turn K4 30
+expect grain 100
+turn K4 -30
+expect grain 0
+wait 3000
+shot fx.png
+tap FX
+wait 100
+expect page 0
+# REC keeps the picture and the sound chosen
+tap REC
+wait 9000
+expect changed 1
+expect sound 1
+expect picture 1
+expect vol 100
+# SOUND turned while it sleeps: it stays asleep, and wakes the other way
+tap PLAY
+wait 5000
+expect asleep 1
+expect saved 1
+tap GLO
+turn K3 -1
+wait 1500
+expect asleep 1
+expect sound 0
+expect playing 0
+wait 1500
+expect saved 1
+tap PLAY
+wait 6000
+expect vol 100
+expect sound 0
+tap PLAY
+wait 5000
+# all kept
+reboot
+wait 5000
+expect picture 1
+expect sound 0
+expect space 40
+expect size 40
+expect tape 60
+expect grain 0

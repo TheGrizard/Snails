@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] */
+/* A shell to a WAV on the computer: render SEED SECONDS OUT.wav [organ 0-7 | -1 all] [skip SECONDS first] [0 drone, 1 inverse]
+ * [SPACE SIZE TAPE GRAIN, 0..100 each] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -18,6 +19,8 @@ int main(int c, char **v)
     FILE *f = c > 3 ? fopen(v[3], "wb") : 0;
     clock_t t0;
     double raw = 0.0;
+    if (c > 6) snail_sound(atoi(v[6]));
+    for (i = 0; i < NFX && (int)i + 7 < c; i++) snail_fx(i, (unsigned)atoi(v[7 + i]));
     snail_init(seed);
     snail_play(1);
     if (solo >= 0) for (i = 0; i < NORG; i++) sn_solo[i] = (int)i == solo;

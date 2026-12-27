@@ -48,6 +48,9 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
+enum { SOUND_DRONE, SOUND_INVERSE };       /* the two ways a shell can sound (snail.c: the inverse) */
+enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
+
 typedef struct {                        /* what the eyes need of the ears */
     float tide;                         /* the breath, 0 empty .. 1 full */
     float depth;                        /* how far down, 0..1 */
@@ -63,9 +66,13 @@ void snail_play(int on);                          /* breathe in / breathe out */
 int snail_playing(void);
 int snail_asleep(void);                           /* 1: stopped and silent */
 int snail_new(uint32_t seed);                     /* main loop: grow a shell; the old one dissolves into it. 0: busy */
+int snail_ready(void);                            /* 1: snail_new would be taken now */
 uint32_t snail_seed(void);                        /* the newest shell's */
 const char *snail_name(void);
 void snail_render(int32_t *lr, uint32_t n, float gain);   /* 256 frames, 24-bit, in the audio interrupt */
+void snail_sound(int mode);                       /* for the next shell taken up: snail_new after it, the same seed or another */
+int snail_sounds(void);                           /* the way it sounds, or is about to */
+void snail_fx(uint32_t which, uint32_t v);        /* 0..100 each; 0 0 0 0: none of it */
 void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
 void snail_view(view_t *v);

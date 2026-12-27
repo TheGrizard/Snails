@@ -10,7 +10,8 @@ Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. Y
   name shows for a moment. No two are the same, and a shell you leave behind is gone.
 - **PLAY** stops the sound with a slow breath out, and starts it again from where it was.
 - **MASTER** is the volume.
-- **ARP** opens USB AUDIO, for recording (below).
+- **GLO** opens the picture and the kind of sound, **FX** the effects, **ARP** USB AUDIO, for recording (all below). Each button also
+  shuts its page, as HOME does; left alone, a page shuts itself after twenty seconds.
 
 Nothing else does anything. The keys' lights spread and draw back with the breath.
 
@@ -24,14 +25,34 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![Fur, trails, sand and lids](img/shells.png)
+![Lids, trails and sand](img/shells.png)
 
-- **Fur**: a hide of fine hairs. They settle as the drone falls into step. Something moves about underneath.
-- **Trails**: snails, each following part of the drone. The louder it is, the wider the trail. Old trails dry and fade.
+- **Lids**: what you see with your eyes shut. Out of the grain comes a face, a hand, a bird; it holds, melts, and is something else.
+- **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
-- **Lids**: what you see with your eyes shut.
+- **Fur**: a hide of fine hairs, with something moving about underneath. REC never picks this one; you can.
 
 When you stop, it dims and nearly stops too.
+
+## GLO: picture and sound
+
+![The GLOBAL page](img/glo.png)
+
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND or FUR.
+- **K3, SOUND**: DRONE, or INVERSE. The shell you are on dissolves into its other self.
+
+**INVERSE** has no drone in it. Each ear gets different sounds: beads of tone, small drops circling your head, things that pass, a snail
+eating close by. Neither ear is given the whole rhythm; you hear it only because your brain puts the halves together. Use headphones.
+
+## FX: reverb and tape
+
+![The EFFECTS page](img/fx.png)
+
+- **K1, SPACE**: a vast reverb that swells up behind the sound. **K2, SIZE**: how long it lasts, from eight seconds to most of a minute.
+- **K3, TAPE**: a tape delay with four heads, in time with the pulse, wandering a little as tape does. **K4, GRAIN**: breaks the repeats into
+  grains, some slower, faster or backwards.
+
+At SPACE 0 and TAPE 0 you hear the shell as it was grown. Recording with OUTPUT at CLEAN leaves both out.
 
 ## Switching off
 
@@ -52,7 +73,7 @@ same one as on After Images, Expectation Reality, Wavers and Bubble Gardens. The
 
 For most recording, set CONTROL to FIXED: you can then turn the speaker down, or off, and the recording doesn't change. GAIN turns
 the speaker down too, under the volume knob. ARP again or HOME closes the page; left alone, it closes after twenty seconds.
-Your choices are kept with the shell when you stop with PLAY. The FM-1 doesn't play the computer's sound.
+Your choices on every page are kept with the shell when you stop with PLAY. The FM-1 doesn't play the computer's sound.
 
 Record in stereo, and keep it stereo: the binaural part is lost in mono.
 

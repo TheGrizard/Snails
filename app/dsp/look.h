@@ -7,6 +7,7 @@
 enum { W_FUR, W_TRAILS, W_SAND, W_LIDS, NWORLD };  /* what a shell shows: its seed decides (look_world) */
 void look_init(void);
 uint32_t look_world(uint32_t seed);
+void look_pick(int world);                         /* always this one; -1: the shell's own. Set once before look_init */
 void look_frame(const view_t *v, float dt);        /* once a frame: the world moves on */
 void look_band(uint16_t *px, uint32_t y0, uint32_t rows);
 uint32_t look_text(float bright);                  /* the shell's own ink for words, 0..1: RGB565 */

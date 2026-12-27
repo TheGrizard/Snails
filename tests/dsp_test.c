@@ -108,6 +108,63 @@ int main(void)
         printf("CLEAN and back: the biggest step between samples %.3f\n", worst);
         CHECK(worst < 0.14, "a click");
     }
+    /* the inverse: sane and level for every shell, its two ears apart, and no drone in it: it leaves gaps */
+    {
+        double ilo = 1e9, ihi = -99, itop = 0, corr = 0, gap = 0;
+        snail_sound(SOUND_INVERSE);
+        for (seed = 1; seed <= 80; seed++) {
+            double e = 0, ll = 1e-12, rr = 1e-12, lr2 = 0, quiet = 0, blocks = 0;
+            snail_init(seed * 2654435761u);
+            snail_play(1);
+            for (i = 0; i < 45 * 172; i++) {
+                double b = 0;
+                snail_render(lr, 256, 1.0e6f);
+                for (k = 0; k < 256; k++) {
+                    double l = lr[2 * k] / 1.0e6, r = lr[2 * k + 1] / 1.0e6;
+                    CHECK(l == l && fabs(l) < 0.96 && fabs(r) < 0.96, "inverse %u: a sample of %g", seed, l);
+                    if (fabs(l) > itop) itop = fabs(l);
+                    if (i > 10 * 172) { ll += l * l; rr += r * r; lr2 += l * r; b += l * l + r * r; }
+                }
+                if (i > 10 * 172) { e += b; quiet += b / 512 < 0.0004; blocks++; }
+                if (fails > 20) return 1;
+            }
+            e = 10 * log10(e / 512 / blocks);
+            CHECK(e > -29 && e < -14, "inverse %u: %.1f dB", seed, e);
+            if (e < ilo) ilo = e;
+            if (e > ihi) ihi = e;
+            corr += lr2 / sqrt(ll * rr) / 80;
+            gap += quiet / blocks / 80;
+        }
+        printf("the inverse, 80 shells: %.1f to %.1f dB, peak %.2f; the ears alike by %.2f (1: the same); quiet %.0f%% of the time\n", ilo, ihi, itop, corr, gap * 100);
+        CHECK(corr < 0.45, "the ears are too alike");
+        CHECK(gap > 0.05, "it drones");
+        snail_sound(SOUND_DRONE);
+    }
+    /* the effects flat out, both ways, ten minutes: never running away; and turned up and down without a step */
+    for (seed = 0; seed < 2; seed++) {
+        double e = 0, worst = 0, was = 0;
+        snail_sound((int)seed);
+        snail_init(8);
+        for (i = 0; i < NFX; i++) snail_fx(i, 100);
+        snail_play(1);
+        for (i = 0; i < 172 * 600; i++) {
+            if (i > 172 * 590) for (k = 0; k < NFX; k++) snail_fx(k, i / 86 & 1 ? 0 : 100);
+            snail_render(lr, 256, 1.0e6f);
+            for (k = 0; k < 256; k++) {
+                double v = lr[2 * k] / 1.0e6;
+                CHECK(v == v && fabs(v) < 0.96, "effects: %g", v);
+                if (i > 172 * 500 && i <= 172 * 590) e += v * v / 256 / (172 * 90);
+                if (fabs(v - was) > worst) worst = fabs(v - was);
+                was = v;
+                if (fails > 20) return 1;
+            }
+        }
+        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed ? "inverse" : "drone", 10 * log10(e), worst);
+        CHECK(10 * log10(e) > -28 && 10 * log10(e) < -11, "the effects ran away, or died");
+        CHECK(worst < 0.2, "a click");
+        for (i = 0; i < NFX; i++) snail_fx(i, 0);
+    }
+    snail_sound(SOUND_DRONE);
     /* two hours of one shell */
     {
         double q = 0, m = 1e9;

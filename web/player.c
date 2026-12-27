@@ -10,9 +10,13 @@ static float out[512];
 static uint16_t px[LOOK_W * LOOK_W];
 static uint32_t rgba[LOOK_W * LOOK_W];
 static view_t v;
-EX(start) void start(uint32_t seed) { snail_init(seed); look_init(); }
+EX(start) void start(uint32_t seed) { snail_init(seed); look_init(); }   /* pick, sound and fx first */
 EX(play) void play(int on) { snail_play(on); }
 EX(grow) int grow(uint32_t seed) { return snail_new(seed); }
+EX(pick) void pick(int w) { look_pick(w); }
+EX(sound) void sound(int m) { snail_sound(m); }
+EX(fx) void fx(uint32_t k, uint32_t n) { snail_fx(k, n); }
+EX(seed) uint32_t seed_now(void) { return snail_seed(); }
 EX(world) uint32_t world(uint32_t seed) { return look_world(seed); }
 EX(name) const char *name(void) { return snail_name(); }
 EX(render) float *render(void)                    /* 256 frames, left and right in turn */

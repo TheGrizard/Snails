@@ -7,7 +7,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 
 - From scratch: no copying other music or instruments; built from research; the machine's own ideas. Goal: deep drone,
   hypnosis, meditation, trance.
-- No controls yet but REC (a new track) and PLAY (stop and play). Everything else stays dead until he asks.
+- Controls only as he asks for them: REC, PLAY, then the pages below. Everything else stays dead.
 - USB audio "in the same way as the other firmware" (v0.1, before its release): ARP opens USB AUDIO, as the siblings': K1 OUTPUT (MIX, or CLEAN:
   no reverb or trail, the speaker too), K3 CONTROL (MASTER, FIXED), K4 GAIN (FIXED's alone; from 80). `usb_full`, `usb_lvl` and
   the level carried across a CONTROL switch are Wavers' ways. Settings version 2 (1 was never released).
@@ -16,6 +16,10 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.2's glowing spiral: "a bit 'ai' generated", "fairly predictable / unimaginative". So (v0.3): no spirals, tunnels, mandalas,
   symmetry, glow or iridescence; four worlds that behave (FUR, TRAILS, SAND, LIDS: look.c), two flat inks on a dark ground; REC never
   deals the same world twice running. New pictures: something odd with its own behaviour, not a pattern in new colours.
+- v0.3 heard and seen: LIDS his favourite, "not bothered about fur" (so REC never deals it; GLO can). Asked for (v0.4): snails with round
+  tips; "more definable morphable shapes in lids" (forms.h: 14 outlines, lit from one side so they stay half-seen, never icons); PICTURE
+  on GLO; "an inverse drone mode ... binaurally different sounds" (GLO, SOUND: snail.c, the inverse); "expansive ambient reverb and
+  granular multi tap tape delay" (FX: SPACE, SIZE, TAPE, GRAIN; from 0, 60, 0, 25). Settings version 3.
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules
