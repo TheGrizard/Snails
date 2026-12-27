@@ -26,7 +26,7 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![The maze, sand, lids and trails](img/shells.png)
+![Rain, the maze, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
@@ -38,6 +38,10 @@ Each new shell brings a different kind of picture from the last. None is a loop;
   next, the one you are about to take, and its shadow goes after it; you may never notice. At big moments the whole screen fills with a colour, and
   fades. If it makes you queasy or uneasy, pick another picture.
 
+- **Rain**: dark water, seen from above, with a pale sky and bare branches lying in it. Each note is a drop, falling in where the note is: the low
+  ones heavy, with wide rings, the high ones small. The rings spread, run through one another, and add up where they meet; the reflection
+  breaks, and comes back as they die away. Different branches with each shell.
+
 When you stop, it dims and nearly stops too.
 
 **In the maze, use headphones.** Six pieces of neon hang in it, and each hums from where it is: far off it is faint and mostly echo, and round a
@@ -48,7 +52,7 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND or MAZE.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE or RAIN.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
 - **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL, RUNES or LIMINAL. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and

@@ -23,7 +23,7 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
-**The picture.** Four small worlds, one to a shell; each a thing that behaves. Three are drawn in two flat inks. *Trails*: seven snails, each a
+**The picture.** Five small worlds, one to a shell; each a thing that behaves. Four are drawn in two flat inks. *Trails*: seven snails, each a
 stretch of the drone's pitch; a trail is as wide as its voice was loud, round, wet and lit low from one side, and they follow one another's
 trails until they tire of it. *Lids*: murk made of grain, and in it a shape of 22 soft hills and hollows under one low light. They lean towards
 the places a face's would have and mostly don't reach them; each part comes into focus, and goes out of it, in its own time. An eye tires of it,
@@ -44,7 +44,13 @@ The next eight blocks of the walk are settled ahead (towards the side the last n
 always goes round the corner that we will: put there while it is still out of sight, at least four blocks off, most of the way round already; a few soft
 smudges and a longer one along the floor. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
 0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
-other column is drawn twice until the next shell. REC deals lids (most often), the maze, sand, trails.
+other column is drawn twice until the next shell. REC deals lids (most often), rain, the maze, sand, trails.
+
+*Rain*: the wave equation on a grid of 120 x 120, thirty steps a second (SPEED moves it by a quarter either way), rings at about 36 dots a second, slow
+enough to stay well under three flashes a second anywhere; it lets them out at the edges. A drop pushes the water down and up for three seconds, at 0.9
+to 1.75 rings a second by how low its note is (snail_mark), at most one in 0.55 s but for EDEN's and RUNES' big moments. A heavy one throws up a small one. The water is never
+drawn: each dot is a place in a sky of 128 x 128 (cloud, and three boughs that fork), moved by the slope there, and the slope's own light: the first ink on
+the flank towards it, the second on the one away. Two buffers of the height live where the other pictures keep their dots.
 
 **The neon's hum** (snail.c, places). The picture says where each lamp is (side, ahead, how many steps); the sound gives each ear its own delay (up to
 0.66 ms), its own dulling, loudness by distance, less top when it is behind, and an echo that hardly falls with distance, so that far things are
@@ -113,7 +119,7 @@ keeps five to eight steps.
   of the FM-1; Babel less than the drone. These are estimates: HOME shows the real figure.
 - Runes now costs about a third more than the drone. Notes that had died away went on being worked out in numbers too small to matter, which
   cost the inverse and Eden about half their time on a computer; stopped in v0.7, the sound the same bit for bit.
-- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most; the maze about three times lids).
+- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most; the maze about three times lids, rain a little less than the maze).
 - Memory, from v0.6's FM-1 build (refused: it left 7,948 bytes of the pool, and 8,192 must be spare): 328 of 336 KB of pool, 77 of 96 KB of
   RAM, the program 186 KB. Since then the word that goes round is 2 KB
   shorter, and EDEN, BABEL and RUNES share their RAM; tests/run_tests.sh now counts.

@@ -23,10 +23,16 @@ turn K1 1
 wait 2000
 turn K1 1
 expect picture 4
-turn K1 1
-expect picture 4
 wait 9000
 shot maze.png
+turn K1 1
+expect picture 5
+turn K1 1
+expect picture 5
+wait 9000
+shot rain.png
+turn K1 -1
+expect picture 4
 turn K1 -1
 turn K1 -1
 turn K1 -1

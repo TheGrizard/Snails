@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Snails: the picture. Four small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
+/* Snails: the picture. Five small worlds, one to a shell; each is a thing that behaves, not a pattern that repeats, so
  * nobody (its maker included) knows what it will do next.
  *   TRAILS  snails, each a voice of the drone, writing it down as they go: the width of a trail is how loud that voice
  *           was as it passed. They follow one another's trails, as snails do. The old ones dry
  *   SAND    six shapes drawn in sand, and the line of each is the wave of what is sounding: the left ear's, the right's, low, middle, high
  *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
  *   MAZE    corridors and halls, from inside, for ever, in the dark; smoke, and neon somewhere in it that is heard where it stands
- * The first three in flat inks on the dark, the maze in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
+ *   RAIN    water, from above, in the dark, and what it reflects; each note is a drop
+ * All but the maze in flat inks on the dark, the maze in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
@@ -36,6 +37,9 @@ typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors; struct { i
 #define DOOR 0.21f                                  /* the top of a doorway, above the eye (the ceiling: 0.5) */
 #define NODD 3u                                     /* things that have no business to be there, at once */
 #define NBOX 9u
+#define SKY 128                                     /* the rain's: what is reflected, so many dots across */
+#define RG 120                                      /* the water: so many cells across, two dots each. Its height, now and just before, lies in fb */
+#define NDROP 12u
 typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBOX][7]; int16_t rgb[3], from, to; } odd_t;      /* a thing of boxes: x0 y0 x1 y1, 1/128 of a block; from, to, 1/100 up from the eye; what it is made of */
 static LK_POOL union {
     struct { uint16_t x[NGRAINS]; int16_t y[NGRAINS], wave[NLOOP][LP + 1u], at[NLOOP][LP + 1u][2]; int8_t in[2][512]; float band[512]; } sand;
@@ -51,6 +55,8 @@ static LK_POOL union {
         uint16_t flat[376];
         uint8_t bright[LOOK_W];
     } maze;
+    struct { uint8_t sky[SKY * SKY], mist[64 * 64]; int16_t g[2][RG + 1][2], line[LOOK_W]; struct { float x, y, way, thick, len; } q[24];
+        struct { float x, y, r, a, f, t; uint32_t left; } drop[NDROP]; } rain;              /* falling (t < 0), or ringing the water. In cells */
 } M;
 static struct {
     uint16_t lut[256];
@@ -72,6 +78,8 @@ static struct {
     float lag;
     uint32_t burst, there, thrift;
     int16_t core[NPLACE][3], whiten;
+    float gap, step, shower;                                    /* the rain: until the next, and how far the water is behind */
+    uint32_t flip;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;
 
@@ -1946,11 +1954,228 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
 }
 
+/* ------------------------------------------------------------------- RAIN --- */
+/* Water, seen from above, at night. It is only ever drawn as what it does to a reflection: left alone it is flat, and something nearly
+ * shows in it, a pale sky through branches; a drop goes in, and that is broken up, and comes back as the rings die away. The water is
+ * water (the wave equation, on a grid): rings go through one another, add where they meet, and leave at the edges.
+ * Each note is a drop, where the note fell: a low one is heavy, and its rings are wide; a high one small. Now and then one falls by itself */
+typedef int16_t __attribute__((may_alias)) h16;
+#define WATER(k) ((h16 *)(void *)fb + (k) * RG * RG)
+static float bend(float x, float y)                  /* the noise, without its corners */
+{
+    float ix = fm_floorf(x), iy = fm_floorf(y);
+    return noise(M.rain.mist, ix + smooth_(x - ix), iy + smooth_(y - iy));
+}
+static void bough(float x, float y, float way, float thick, float len)        /* a branch, and what grows out of it */
+{
+    uint32_t n = 0;
+    M.rain.q[n].x = x; M.rain.q[n].y = y; M.rain.q[n].way = way; M.rain.q[n].thick = thick; M.rain.q[n++].len = len;
+    while (n) {
+        float bent = both() * 0.0022f, l, fork;
+        n--;
+        x = M.rain.q[n].x; y = M.rain.q[n].y; way = M.rain.q[n].way; thick = M.rain.q[n].thick; len = M.rain.q[n].len;
+        fork = len * span_(0.10f, 0.22f);
+        for (l = 0.0f; l < len; l += 0.6f) {
+            float rad = thick * (1.0f - 0.72f * l / len);
+            int32_t cx, cy, k = (int32_t)rad + 2;
+            bent += both() * 0.0011f - bent * 0.05f;
+            way += bent;
+            x += 0.6f * cosine(way);
+            y += 0.6f * sine(way);
+            for (cy = (int32_t)y - k; cy <= (int32_t)y + k; cy++)
+                for (cx = (int32_t)x - k; cx <= (int32_t)x + k; cx++)
+                    if (cx >= 0 && cy >= 0 && cx < SKY && cy < SKY) {
+                        float dx = (float)cx - x, dy = (float)cy - y, in = fm_clampf(rad + 0.5f - fm_sqrtf(dx * dx + dy * dy), 0.0f, 1.0f);
+                        uint8_t *o = M.rain.sky + cy * SKY + cx;
+                        *o = (uint8_t)(int32_t)((float)*o * (1.0f - 0.80f * in * fm_minf(1.0f, 0.35f + rad)));
+                    }
+            if (l > fork && n < 24u && rad > 0.36f) {
+                fork = l + len * span_(0.09f, 0.22f);
+                M.rain.q[n].x = x;
+                M.rain.q[n].y = y;
+                M.rain.q[n].way = way + (rnd() >> 31 ? 1.0f : -1.0f) * span_(0.07f, 0.15f);
+                M.rain.q[n].thick = rad * span_(0.45f, 0.72f);
+                M.rain.q[n++].len = (len - l) * span_(0.55f, 0.95f);
+            }
+        }
+    }
+}
+static void rain_born(void)
+{
+    float a = 64.0f * unit(), b = 64.0f * unit(), side = unit();
+    int32_t x, y;
+    uint32_t i;
+    for (i = 0; i < 4096u; i++)
+        M.rain.mist[i] = (uint8_t)(rnd() >> 20);
+    for (y = 0; y < SKY; y++)
+        for (x = 0; x < SKY; x++) {
+            float sky = 0.62f * bend(a + (float)x * 0.020f, b + (float)y * 0.020f) + 0.26f * bend(b + (float)x * 0.047f, a + (float)y * 0.055f) + 0.12f * bend(a + 9.0f + (float)x * 0.12f, b + (float)y * 0.13f);
+            M.rain.sky[y * SKY + x] = (uint8_t)(int32_t)(26.0f + 229.0f * smooth_(fm_clampf((sky - 0.30f) * 2.4f, 0.0f, 1.0f)));
+        }
+    for (i = 0; i < 3u; i++) {                       /* in over the edge, from one side mostly */
+        float at = side + both() * 0.16f;
+        bough(64.0f - 76.0f * cosine(at), 64.0f - 76.0f * sine(at), at + both() * 0.07f, span_(1.9f, 3.6f), span_(75.0f, 135.0f));
+    }
+    for (i = 0; i < NDROP; i++)
+        M.rain.drop[i].left = 0u;
+    K.gap = 0.8f;
+    K.step = K.shower = 0.0f;
+    K.flip = 0u;
+}
+/* One falls. big 0..1; x, y in cells */
+static void drop_new(float x, float y, float big)
+{
+    uint32_t i;
+    for (i = 0; i < NDROP; i++)
+        if (!M.rain.drop[i].left) {
+            M.rain.drop[i].x = fm_clampf(x, 5.0f, (float)RG - 6.0f);
+            M.rain.drop[i].y = fm_clampf(y, 5.0f, (float)RG - 6.0f);
+            M.rain.drop[i].r = 1.7f + 2.3f * big;
+            M.rain.drop[i].a = 0.35f + 0.65f * big;
+            M.rain.drop[i].f = 1.75f - 0.85f * big;       /* (rings a second: how far apart they are) */
+            M.rain.drop[i].t = -0.34f;
+            M.rain.drop[i].left = big > 0.35f && unit() < 0.7f ? 2u : 1u;       /* (a heavy one throws up another, small) */
+            return;
+        }
+}
+static void rain_step(void)                          /* the water, a thirtieth of a second on */
+{
+    h16 *h = WATER(K.flip), *w = WATER(K.flip ^ 1u);          /* now; and before, which becomes next */
+    int32_t x, y, i;
+    for (y = 1; y < RG - 1; y++) {
+        const h16 *p = h + y * RG;
+        h16 *o = w + y * RG;
+        for (x = 1; x < RG - 1; x++) {
+            int32_t c = p[x], v = c - o[x], lap = p[x - 1] + p[x + 1] + p[x - RG] + p[x + RG] - 4 * c;
+            c += v - ((v * 3 + 128) >> 8) + ((lap * 92 + 128) >> 8) - ((c + 256) >> 9);
+            o[x] = (h16)clamp_(c, -30000, 30000);
+        }
+    }
+    for (i = 0; i < RG; i++) {                       /* the edges let it out: nothing comes back from them (Mur's) */
+        int32_t a = i * RG, b = a + RG - 1, c = i, d = (RG - 1) * RG + i;
+        w[a] = (h16)(h[a + 1] - ((w[a + 1] - h[a]) * 64 >> 8));
+        w[b] = (h16)(h[b - 1] - ((w[b - 1] - h[b]) * 64 >> 8));
+        w[c] = (h16)(h[c + RG] - ((w[c + RG] - h[c]) * 64 >> 8));
+        w[d] = (h16)(h[d - RG] - ((w[d - RG] - h[d]) * 64 >> 8));
+    }
+    K.flip ^= 1u;
+    h = w;
+    for (i = 0; i < (int32_t)NDROP; i++) {           /* where one went in, the water goes down and up a while */
+        float r = M.rain.drop[i].r, push;
+        if (!M.rain.drop[i].left || M.rain.drop[i].t < 0.0f)
+            continue;
+        push = -1000.0f * M.rain.drop[i].a * sine(M.rain.drop[i].f * M.rain.drop[i].t) * fm_expf(-M.rain.drop[i].t * 1.15f) * fm_minf(1.0f, M.rain.drop[i].t * 8.0f);
+        for (y = (int32_t)(M.rain.drop[i].y - 2.2f * r); y <= (int32_t)(M.rain.drop[i].y + 2.2f * r) + 1; y++)
+            for (x = (int32_t)(M.rain.drop[i].x - 2.2f * r); x <= (int32_t)(M.rain.drop[i].x + 2.2f * r) + 1; x++) {
+                float dx = (float)x - M.rain.drop[i].x, dy = (float)y - M.rain.drop[i].y, q = (dx * dx + dy * dy) / (r * r);
+                if (x < 1 || y < 1 || x >= RG - 1 || y >= RG - 1 || q > 4.5f)
+                    continue;
+                h[y * RG + x] = (h16)clamp_(h[y * RG + x] + (int32_t)(push * fm_expf(-q)), -30000, 30000);
+            }
+    }
+}
+static void rain(const view_t *v, float dt)
+{
+    mark_t m;
+    uint32_t i, n;
+    float pace = fm_clampf(0.65f + 0.35f * v->pace, 0.75f, 1.3f);
+    K.gap -= dt;
+    while (snail_mark(&m))
+        if (K.gap < 0.0f || (K.shower > 0.0f && K.gap < 0.45f)) {
+            float big = fm_clampf(0.5f - (float)m.y * (1.0f / 170.0f), 0.0f, 1.0f);
+            drop_new((float)RG * (0.5f + (float)m.x * (0.46f / 126.0f)), (float)RG * (0.5f - 0.18f * (float)m.y * (1.0f / 126.0f) + 0.40f * both() * 0.8f), big);
+            K.gap = span_(0.55f, 1.3f);
+        }
+    if (K.gap < -1.6f) {                             /* no note for a while: one by itself */
+        drop_new((float)RG * unit(), (float)RG * unit(), unit() * unit());
+        K.gap = snail_playing() ? span_(-0.6f, 1.2f) : span_(0.5f, 4.0f);
+    }
+    if (v->burst != K.burst)
+        K.shower = 5.0f;
+    K.burst = v->burst;
+    K.shower = fm_maxf(0.0f, K.shower - dt);
+    K.step = fm_minf(K.step + dt * pace * 30.0f, 4.0f);
+    for (n = 0; K.step >= 1.0f; K.step -= 1.0f, n++)
+        rain_step();
+    for (i = 0; i < NDROP; i++)
+        if (M.rain.drop[i].left) {
+            M.rain.drop[i].t += (float)n * (1.0f / 30.0f);
+            if (M.rain.drop[i].t > (M.rain.drop[i].left > 1u ? 0.55f : 3.2f)) {
+                M.rain.drop[i].left--;
+                M.rain.drop[i].t = -0.30f;
+                M.rain.drop[i].r = 1.6f;
+                M.rain.drop[i].a *= 0.4f;
+                M.rain.drop[i].f = 1.7f;
+            }
+        }
+}
+/* It is drawn from its slope, as the screen takes it: which way it leans is what it reflects, and whether that flank has the light */
+static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
+{
+    const h16 *h = WATER(K.flip);
+    int16_t (*g)[RG + 1][2] = M.rain.g, *line = M.rain.line;
+    int32_t x, y, k, have = -9;
+    uint32_t i;
+    int32_t driftx = (int32_t)(sine(K.t * 0.011f) * 5.0f * 256.0f), drifty = (int32_t)(cosine(K.t * 0.008f) * 4.0f * 256.0f);
+    for (y = (int32_t)y0; y < (int32_t)(y0 + rows); y++) {
+        int32_t cy = (y - 1) >> 1, fy = y & 1 ? 1 : 3;          /* (quarters of a cell) */
+        if (cy != have) {
+            for (k = 0; k < 2; k++) {
+                int32_t j = clamp_(cy + k, 1, RG - 2);
+                const h16 *p = h + j * RG;
+                for (x = 0; x < RG; x++) {
+                    int32_t q = clamp_(x, 1, RG - 2);
+                    g[k][x][0] = (int16_t)clamp_((p[q + 1] - p[q - 1]) >> 1, -8000, 8000);
+                    g[k][x][1] = (int16_t)clamp_((p[q + RG] - p[q - RG]) >> 1, -8000, 8000);
+                }
+                g[k][RG][0] = g[k][RG - 1][0];
+                g[k][RG][1] = g[k][RG - 1][1];
+            }
+            have = cy;
+        }
+        for (x = 0; x < W; x++) {
+            int32_t cx = x ? (x - 1) >> 1 : 0, fx = x & 1 ? 1 : 3, gx, gy, u, w, t, lit, s;
+            const uint8_t *p;
+            gx = ((g[0][cx][0] * (4 - fx) + g[0][cx + 1][0] * fx) * (4 - fy) + (g[1][cx][0] * (4 - fx) + g[1][cx + 1][0] * fx) * fy) >> 4;
+            gy = ((g[0][cx][1] * (4 - fx) + g[0][cx + 1][1] * fx) * (4 - fy) + (g[1][cx][1] * (4 - fx) + g[1][cx + 1][1] * fx) * fy) >> 4;
+            u = 10 * 256 + x * 115 + driftx + gx * 5;           /* where in the sky it looks */
+            w = 10 * 256 + y * 115 + drifty + gy * 5;
+            u = clamp_(u, 0, (SKY - 2) * 256);
+            w = clamp_(w, 0, (SKY - 2) * 256);
+            p = M.rain.sky + (w >> 8) * SKY + (u >> 8);
+            u &= 255;
+            w &= 255;
+            t = ((p[0] * (256 - u) + p[1] * u) * (256 - w) + (p[SKY] * (256 - u) + p[SKY + 1] * u) * w) >> 16;
+            lit = gx * 5 + gy * 7;                              /* the flank towards the light, and away from it: a far ring shows, a near one isn't too much */
+            lit = lit * 150 / ((lit < 0 ? -lit : lit) + 3600);
+            s = (t * 43 >> 8) + (lit * (150 + t) >> 9);
+            i = ((uint32_t)x * 374761393u + (uint32_t)y * 668265263u);        /* (a grain, always the same: the screen has few shades this dark) */
+            i = (i ^ (i >> 13)) * 1274126177u;
+            line[x] = (int16_t)(s + (int32_t)(i >> 30) - 1);
+        }
+        for (i = 0; i < NDROP; i++)                             /* the drops themselves, falling away from the eye: wide and faint, then small and bright */
+            if (M.rain.drop[i].left && M.rain.drop[i].t < 0.0f) {
+                float near_ = M.rain.drop[i].t * (-1.0f / 0.34f), rad = 1.6f + (3.0f + 3.0f * M.rain.drop[i].a) * near_, dy = (float)y - 2.0f * M.rain.drop[i].y, c = rad * rad - dy * dy;
+                if (c > 0.0f) {
+                    int32_t half = (int32_t)fm_sqrtf(c), mid = (int32_t)(2.0f * M.rain.drop[i].x), on = 26 + (int32_t)(64.0f * (1.0f - near_));
+                    for (x = clamp_(mid - half, 0, W - 1); x <= clamp_(mid + half, 0, W - 1); x++) {
+                        int32_t s = on + (int32_t)(-0.30f * (float)on / rad * ((float)(x - mid) + dy) * 1.2f);       /* (round: lit from where the light is) */
+                        line[x] = (int16_t)(s > line[x] ? s : line[x]);
+                    }
+                }
+            }
+        for (x = 0; x < W; x++) {
+            int32_t s = line[x];
+            *px++ = s >= 0 ? K.lut[s > 127 ? 127 : s] : K.lut[128 + (s < -110 ? 110 : -s)];
+        }
+    }
+}
+
 /* ----------------------------------------------------------------- outside --- */
 uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's favourite) */
 {
-    static const uint8_t DEAL[8] = {W_LIDS, W_LIDS, W_LIDS, W_MAZE, W_MAZE, W_TRAILS, W_SAND, W_SAND};
-    return DEAL[((seed * 2654435769u) >> 13) & 7u];
+    static const uint8_t DEAL[16] = {W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_LIDS, W_RAIN, W_RAIN, W_RAIN, W_RAIN, W_MAZE, W_MAZE, W_MAZE, W_TRAILS, W_TRAILS, W_SAND, W_SAND};
+    return DEAL[((seed * 2654435769u) >> 13) & 15u];
 }
 void look_pick(int world) { K.pick = world; }
 
@@ -1977,6 +2202,7 @@ static void born(uint32_t seed)
     if (K.world == W_SAND) sand_born();
     else if (K.world == W_LIDS) lids_born();
     else if (K.world == W_MAZE) maze_born();
+    else if (K.world == W_RAIN) rain_born();
     if (K.world != W_MAZE)
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -2004,6 +2230,7 @@ void look_frame(const view_t *v, float dt)
     if (K.world == W_TRAILS) trails(v, slow);
     else if (K.world == W_SAND) sand(v, slow);
     else if (K.world == W_MAZE) maze(v, slow);
+    else if (K.world == W_RAIN) rain(v, slow);
     else lids(v, slow);
     ink();
 }
@@ -2013,6 +2240,10 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     const uint8_t *p = fb + y0 * LOOK_W, *e = p + rows * LOOK_W;
     if (K.world == W_MAZE) {
         maze_band(px, y0, rows);
+        return;
+    }
+    if (K.world == W_RAIN) {
+        rain_band(px, y0, rows);
         return;
     }
     while (p < e)
