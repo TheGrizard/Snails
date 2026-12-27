@@ -245,19 +245,19 @@ int main(void)
         CHECK(step < 0.2, "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }
-    /* SPEED and DRIFT at their ends, the five sounds, turned while playing: level, no clicks, notes let go of */
-    for (seed = 0; seed < 20; seed++) {
+    /* SPEED and DRIFT at their ends, the six sounds, turned while playing: level, no clicks, notes let go of */
+    for (seed = 0; seed < 4 * NSOUND; seed++) {
         static const uint32_t SP[4] = {0, 100, 50, 100}, DR[4] = {0, 0, 100, 100};
         double e = 0, worst = 0, was = 0, quiet = 0;
         unsigned on = 0;
         note_t n;
         snail_speed(50); snail_drift(0);
-        snail_sound((int)(seed % 5));
+        snail_sound((int)(seed % NSOUND));
         snail_init(seed * 77 + 5);
         snail_play(1);
         for (i = 0; i < 172 * 150; i++) {
             double b = 0;
-            if (i == 172 * 10) { snail_speed(SP[seed / 5]); snail_drift(DR[seed / 5]); }
+            if (i == 172 * 10) { snail_speed(SP[seed / NSOUND]); snail_drift(DR[seed / NSOUND]); }
             if (i > 172 * 120 && i % 86 == 0) { snail_speed(i / 86 & 1 ? 0 : 100); snail_drift(i / 86 & 1 ? 100 : 0); }
             snail_render(lr, 256, 1.0e6f);
             while (snail_note(&n)) on += n.ch != 255 && n.vel;
@@ -271,10 +271,10 @@ int main(void)
             if (i > 172 * 20) { e += b / (172 * 130); quiet += b < 1e-5; }
             if (fails > 20) return 1;
         }
-        printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / 5], DR[seed / 5],
-               seed % 5 == 0 ? "drone" : seed % 5 == 1 ? "inverse" : seed % 5 == 2 ? "Eden" : seed % 5 == 3 ? "Babel" : "Runes", 10 * log10(e), quiet / 172 / 1.3, worst, on);
+        printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / NSOUND], DR[seed / NSOUND],
+               seed % NSOUND == 0 ? "drone" : seed % NSOUND == 1 ? "inverse" : seed % NSOUND == 2 ? "Eden" : seed % NSOUND == 3 ? "Babel" : seed % NSOUND == 4 ? "Runes" : "Liminal", 10 * log10(e), quiet / 172 / 1.3, worst, on);
         CHECK(10 * log10(e) > -30 && 10 * log10(e) < -11, "SPEED or DRIFT: the level");
-        CHECK(worst < (seed % 5 == 2 ? 0.3 : 0.2), "a click");
+        CHECK(worst < (seed % NSOUND == 2 ? 0.3 : 0.2), "a click");
         CHECK(on > 5, "no notes");
     }
     snail_speed(50); snail_drift(0);
@@ -309,8 +309,8 @@ int main(void)
         CHECK(same == 0 && dry > 400 && dry < 950 && notape > 1000 && notape < 1700, "the roll: %u the same, %u dry, %u without tape", same, dry, notape);
         for (seed = 1; seed <= 80; seed++) {
             double e = 0;
-            shell_fx(seed * 2654435761u, seed % 5u, f);
-            snail_sound((int)(seed % 5u));
+            shell_fx(seed * 2654435761u, seed % NSOUND, f);
+            snail_sound((int)(seed % NSOUND));
             for (i = 0; i < NFX; i++) snail_fx(i, f[i]);
             snail_init(seed * 2654435761u);
             snail_play(1);
@@ -334,7 +334,7 @@ int main(void)
         snail_sound(SOUND_DRONE);
     }
     /* the effects flat out, both ways, ten minutes: never running away; and turned up and down without a step */
-    for (seed = 0; seed < 5; seed++) {
+    for (seed = 0; seed < NSOUND; seed++) {
         double e = 0, worst = 0, was = 0;
         snail_sound((int)seed);
         snail_init(8);
@@ -352,7 +352,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
         }
-        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
+        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 5 ? "Liminal" : seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
         CHECK(10 * log10(e) > -28 && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < (seed == 2 ? 0.3 : 0.2), "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
@@ -379,7 +379,7 @@ int main(void)
             CHECK(!places_used, "things that are gone still sound");
             for (int at = 0; at < 3; at++) {                  /* near on the right, near on the left, far on the right */
                 for (i = 0; i < 172 * 14; i++) {
-                    snail_place(0, at == 1 ? -0.95f : 0.95f, 0.3f, at == 2 ? 6.0f : 0.5f);
+                    snail_place(1, at == 1 ? -0.95f : 0.95f, 0.3f, at == 2 ? 6.0f : 0.5f);        /* (the second: LIMINAL's tune has the first) */
                     for (k = 0; k < N; k++) near_l[k] = near_r[k] = far_l[k] = far_r[k] = 0;
                     places();
                     if (i > 172 * 4) for (k = 0; k < N; k++) { e[0][at] += near_l[k] * near_l[k]; e[1][at] += near_r[k] * near_r[k]; }
@@ -387,6 +387,19 @@ int main(void)
             }
             CHECK(e[1][0] > 1.8 * e[0][0] && e[0][1] > 1.8 * e[1][1] && e[1][0] > 30 * e[1][2], "a thing isn't where it is: %g %g, %g %g, %g", e[0][0], e[1][0], e[0][1], e[1][1], e[1][2]);
             if (!seed) printf("the maze's things: %.1f dB louder in the nearer ear, %.0f dB louder half a step away than six; biggest step %.3f\n", 10 * log10(e[1][0] / e[0][0]), 10 * log10(e[1][0] / e[1][2]), step);
+        }
+        if (seed == SOUND_LIMINAL) {                          /* and its tune is where the first lamp is */
+            double t[2][3] = {{0}};
+            for (int at = 0; at < 3; at++) {
+                snail_init(9 + seed); snail_play(1);
+                for (i = 0; i < 172 * 34; i++) {
+                    snail_place(0, at == 1 ? -0.95f : 0.95f, 0.3f, at == 2 ? 7.0f : 0.6f);
+                    snail_render(lr, 256, 1.0e6f);
+                    if (i > 172 * 6) for (k = 0; k < 256; k++) { t[0][at] += (double)lr[2 * k] * lr[2 * k]; t[1][at] += (double)lr[2 * k + 1] * lr[2 * k + 1]; }
+                }
+            }
+            printf("LIMINAL's tune: %.1f dB louder in the nearer ear, %.1f dB louder near than far\n", 10 * log10(t[1][0] / t[0][0]), 10 * log10((t[0][0] + t[1][0]) / (t[0][2] + t[1][2])));
+            CHECK(t[1][0] > 1.15 * t[0][0] && t[0][1] > 1.15 * t[1][1] && t[0][0] + t[1][0] > 2 * (t[0][2] + t[1][2]), "LIMINAL's tune isn't where it is");
         }
         for (k = 0; k < NPLACE; k++) snail_place(k, 0, 0, -1);
         for (i = 0; i < 400; i++) snail_render(lr, 256, 1.0e6f);

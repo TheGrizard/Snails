@@ -35,9 +35,12 @@ each line run inwards.
 of the 240 columns. In full colour, a band at a time. Light: six lamps; what each can see is worked out by casting back to it, for every column of
 wall at five heights, for the floor and for the smoke every eight dots; the smoke along 31 lines of sight, ten places on each, thick where two
 drifting noises agree. What comes round corners is let through from room to room, less with each, and where two colours meet the stronger has it.
-Then it is drawn as a comic: light in seven flat steps, black ink where a wall ends or is cracked, and smoke over it, the one
-soft thing in there. It softens as we
-turn. The next eight blocks of the walk are settled ahead (towards the side the last notes were on, and towards light), so whoever is in front
+Light also comes from
+strip lights, one to a room where the shell's noise says they work, two blocks' reach, worked out once. Everything is drawn flat: light in seven steps,
+a line where a wall ends, smooth walls with a skirting board, carpet damp in patches, ceiling tiles, and smoke over it all. Between rooms there may be a
+doorway: each column keeps the two nearest it is seen through, and the wall over them. Three odd things at once (a chair to the corner, one on the ceiling, a
+door alone, stairs into the ceiling, a telephone, chairs on chairs, a television left on, a box in the air) are up to nine boxes each, cast a ray at a column.
+The next eight blocks of the walk are settled ahead (towards the side the last notes were on, and towards light), so whoever is in front
 always goes round the corner that we will: put there while it is still out of sight, at least four blocks off, most of the way round already; a few soft
 smudges and a longer one along the floor. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
 0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
@@ -72,6 +75,13 @@ and let go, moved 172 times a second, read round at the note's pitch, one pitch 
 strike its neighbours a moment later, with odds held just under where that would never end. A knot is planned backwards: its end is fixed, and
 each rune sets out when it must. What comes next is drawn from a table, likelier the longer it hasn't been heard. (Two earlier versions were thrown away:
 one had notes that slid, one was interlocking loops.)
+
+**Liminal** (GLO, SOUND; liminal.h). The shell writes a tune: two rounds of four easy-listening chords and four bars of melody, played as A A B and a round
+without the melody, on fourteen two-operator electric pianos and a reed of three odd partials, in the pulse's sixteenths. It is written to a tenth of a second
+of tape and read back about 47 ms late, that lateness wandering by 14 ms, squashed a little, and let through two poles at 330 Hz (doors shut) to 3.2 kHz (open),
+with a further ear that is later and duller. One bar in fourteen sticks for two to five more; after 40 to 110 s it stops for 9 to 26, and one note comes back
+changed. Tubes: even partials of the root's octave, the ears a beat apart, coming and going. Footsteps, doors and a telephone go nearly all to the room. In the
+maze the tune is where the first lamp is.
 
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
 dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50

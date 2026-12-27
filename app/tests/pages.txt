@@ -177,8 +177,17 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 14000
+expect sound 5
+expect vol 100
+shot liminal.png
+tap GLO
 wait 100
-expect sound 4
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 5
 turn K4 -40
 expect drift 0
 wait 300

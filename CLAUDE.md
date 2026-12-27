@@ -49,6 +49,9 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   (smoke is smooth); the figure "more of a blurred mass", never appearing: "already ... disappearing so you barely see it when you turn a corner",
   "maybe have a shadow of it", "barely perceptible". GRAIN: "I can't really hear
   that grain is doing anything" (it only worked on the tape): now a cloud of its own, from 0. Settings version 5.
+- And then: "when turning corners the detail on the wall vanishes I don't mind having smooth walls"; "make it like a liminal space like backrooms that would be
+  awesome"; "weird stuff that isn't supposed to be there like in backrooms"; "a liminal sound personality". So MAZE is an empty building (doorways, strip
+  lights, odd things of boxes: odd_put), and LIMINAL (liminal.h) the sixth SOUND, always in it at REC PICKS. Never the word "Backrooms" in the firmware: ours is its own.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
@@ -64,8 +67,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's and Runes' CPU, the frame rate since v0.5 (MAZE above all), MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes' and Liminal's CPU, the frame rate since v0.5 (MAZE above all), MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

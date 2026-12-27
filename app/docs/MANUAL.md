@@ -32,10 +32,11 @@ Each new shell brings a different kind of picture from the last. None is a loop;
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: six shapes drawn in sand, and the line of each is the wave of what you are hearing, live. The left ear's are on the left, in one
   colour, the right ear's on the right: the low sounds in the big ones, the high in the small. Ripples of it run inwards.
-- **Maze**: corridors and halls, from inside, in the dark, drawn like a comic; a new one with each shell. You can't steer; the music does. The
-  only light is neon in the smoke. On a wall, it is a map: the way you have just walked, and a dot where you were. Now and then, as
-  you come round a corner, something dark is just leaving by the next, the one you are about to take, and its shadow goes after it. At big moments the whole screen fills with a colour, and fades.
-  If it makes you queasy or uneasy, pick another picture.
+- **Maze**: a building with nobody in it. Smooth walls, damp carpet, a tiled ceiling, strip lights that are on here and dead there; a new one with
+  each shell, and no way out. You can't steer; the music does. Neon has got in from somewhere: on a wall, it is a map, the way you have just walked,
+  and a dot where you were. There are things that shouldn't be there. Now and then, as you come round a corner, something dark is just leaving by the
+  next, the one you are about to take, and its shadow goes after it; you may never notice. At big moments the whole screen fills with a colour, and
+  fades. If it makes you queasy or uneasy, pick another picture.
 
 When you stop, it dims and nearly stops too.
 
@@ -49,7 +50,7 @@ only with MAZE on the screen.
 
 - **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND or MAZE.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL or RUNES. The shell you are on dissolves into its other self.
+- **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL, RUNES or LIMINAL. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -82,6 +83,13 @@ It has seven ways to go on, in no fixed order:
 - **Hush**.
 
 As a knot tightens, the corridors of the MAZE stretch away.
+
+**LIMINAL** is a building with nobody in it. The strip lights hum, one to each ear, not quite at one pitch. Two rooms away a tune is playing for no
+one: easy chords, a melody that means well. The shell writes it, and has it played on to a tape that has been going round for thirty years. All
+you hear is what comes through the walls: more when a door opens, less when it shuts. It sticks, and plays one bar over and over. It stops in the
+middle, and there are only the lights; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and
+stops. A telephone rings, a long way off, and nobody answers it. With PICTURE at REC PICKS you are always in the MAZE, and there the tune has a
+place: you walk towards it, and away.
 
 ## FX: reverb and tape
 
@@ -141,6 +149,7 @@ Press **ARP** twice. (A third press shuts it.)
 | EDEN | the strings | harp and short bows | the theme |
 | BABEL | one voice | another | the lowest |
 | RUNES | plinks on the left | plinks on the right | the low ones |
+| LIMINAL | the chords | the tune | the bass |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.

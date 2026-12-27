@@ -37,7 +37,7 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
 #define NPICTURE 5
 static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE"};
@@ -49,7 +49,7 @@ static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the word
 /* CLOCK, as on the siblings: INT its own pulse; IN follows a clock from USB or the MIDI jack (a pulse of Snails' is a sixteenth, or
  * whichever doubling or halving of one it can sit still at), start and stop with it; OUT sends its own, start and stop too.
  * NOTES OUT: what the shell plays, on three channels in a row: DRONE the foot, the drops, the line; INVERSE the left ear, the
- * right, the low pair; EDEN the strings, harp and short bows, the theme. All in the audio's time, but the clock out: the tick's */
+ * right, the low pair; EDEN the strings, harp and short bows, the theme; LIMINAL the chords, the tune, the bass. All in the audio's time, but the clock out: the tick's */
 static struct {
     struct { uint8_t on, ch, note; uint16_t left; } held[24];
     uint32_t t[25], n, count, per, ago, was_play, was_out, was_notes;      /* CLOCK IN: its last 25 clocks; how many to a pulse */
@@ -223,7 +223,7 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 static void chosen(void)                 /* GLO's and FX's settings, to the picture and the sound */
 {
     uint32_t i;
-    look_pick(WORLD[set.picture]);
+    look_pick(!set.picture && set.sound == SOUND_LIMINAL ? W_MAZE : WORLD[set.picture]);      /* (left to REC, LIMINAL is always in the maze: its music has a place there) */
     snail_sound(set.sound);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
@@ -650,7 +650,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         }
     } else if (ui.shown == PG_GLO) {
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : set.sound == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);

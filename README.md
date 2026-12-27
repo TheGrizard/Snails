@@ -5,7 +5,8 @@ endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
 world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; shapes
-drawn in sand by the sound's own waves; or a dark maze full of smoke and neon, and somebody just ahead of you in it.
+drawn in sand by the sound's own waves; or an empty building with no way out, neon where
+there should be none, and somebody just ahead of you in it.
 
 ![The maze, sand, lids and trails](docs/shells.png)
 
@@ -33,7 +34,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -50,8 +51,12 @@ nothing near you: only what the reverb and the echoes have made of them.
 **RUNES** is drawings, heard. Each rune is a line drawn in the air round your head by a shower of plinks: left and right is where you hear
 it, up and down is pitch. Some take ten seconds and fill the whole space, some are over in a third of one. No beat, no loop, nothing held.
 
-**MAZE** is the picture you can hear. The only light in it is neon, seen in the smoke round a corner before you reach it, and each piece hums
-from where it hangs: faint, nearer, past one ear, behind you. On a wall, the neon is a map of the way you have just walked. Headphones.
+**LIMINAL** is a building with nobody in it. The lights hum. Two rooms away a tune is playing for no one, off a tape that has been going round for
+thirty years: more of it when a door opens, less when it shuts. It sticks; it stops; it starts again somewhere else. Somebody walks about upstairs.
+
+**MAZE** is the picture you can hear: empty rooms, doorways, carpet, strip lights, some of them dead, and things that have no business to be there. Neon
+hums from where it hangs, past one ear and then behind you, and on a wall it is a map of the way you have just walked. With LIMINAL on, the tune
+is somewhere in there too. Headphones.
 
 HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.
