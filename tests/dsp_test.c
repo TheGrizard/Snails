@@ -140,6 +140,91 @@ int main(void)
         CHECK(gap > 0.05, "it drones");
         snail_sound(SOUND_DRONE);
     }
+    /* EDEN: level in every shell, no edges, its ears apart but one place, and it comes up out of the murk */
+    {
+        double elo = 1e9, ehi = -99, etop = 0, corr = 0, step = 0, was = 0, rise = 0;
+        snail_sound(SOUND_EDEN);
+        for (seed = 1; seed <= 50; seed++) {
+            double e = 0, ll = 1e-12, rr = 1e-12, lr2 = 0, early = 0, late = 0, e1 = 1e-12, e2 = 1e-12, p = 0;
+            snail_init(seed * 2654435761u);
+            snail_play(1);
+            for (i = 0; i < 90 * 172; i++) {
+                snail_render(lr, 256, 1.0e6f);
+                for (k = 0; k < 256; k++) {
+                    double l = lr[2 * k] / 1.0e6, r = lr[2 * k + 1] / 1.0e6, d = l - p;
+                    p = l;
+                    CHECK(l == l && fabs(l) < 0.96 && fabs(r) < 0.96, "Eden %u: a sample of %g", seed, l);
+                    if (fabs(l) > etop) etop = fabs(l);
+                    if (fabs(l - was) > step) step = fabs(l - was);
+                    was = l;
+                    if (i > 10 * 172) { ll += l * l; rr += r * r; lr2 += l * r; e += (l * l + r * r) / 512; }
+                    if (i > 4 * 172 && i < 16 * 172) { early += d * d; e1 += l * l; }
+                    if (i > 45 * 172) { late += d * d; e2 += l * l; }
+                }
+                if (fails > 20) return 1;
+            }
+            e = 10 * log10(e / (80 * 172));
+            CHECK(e > -25 && e < -13, "Eden %u: %.1f dB", seed, e);
+            if (e < elo) elo = e;
+            if (e > ehi) ehi = e;
+            corr += lr2 / sqrt(ll * rr) / 50;
+            rise += sqrt(late / e2) / sqrt(early / e1) / 50;
+        }
+        printf("Eden, 50 shells: %.1f to %.1f dB, peak %.2f, the biggest step %.3f; the ears alike by %.2f; %.2f times as bright once round\n", elo, ehi, etop, step, corr, rise);
+        CHECK(step < 0.2, "a click");
+        CHECK(corr > 0.05 && corr < 0.85, "Eden's width");
+        CHECK(rise > 1.1, "it never comes round");
+    }
+    /* SPEED and DRIFT at their ends, the three sounds, turned while playing: level, no clicks, notes let go of */
+    for (seed = 0; seed < 12; seed++) {
+        static const uint32_t SP[4] = {0, 100, 50, 100}, DR[4] = {0, 0, 100, 100};
+        double e = 0, worst = 0, was = 0, quiet = 0;
+        unsigned on = 0;
+        note_t n;
+        snail_speed(50); snail_drift(0);
+        snail_sound((int)(seed % 3));
+        snail_init(seed * 77 + 5);
+        snail_play(1);
+        for (i = 0; i < 172 * 150; i++) {
+            double b = 0;
+            if (i == 172 * 10) { snail_speed(SP[seed / 3]); snail_drift(DR[seed / 3]); }
+            if (i > 172 * 120 && i % 86 == 0) { snail_speed(i / 86 & 1 ? 0 : 100); snail_drift(i / 86 & 1 ? 100 : 0); }
+            snail_render(lr, 256, 1.0e6f);
+            while (snail_note(&n)) on += n.ch != 255 && n.vel;
+            for (k = 0; k < 256; k++) {
+                double v = lr[2 * k] / 1.0e6;
+                CHECK(v == v && fabs(v) < 0.96, "speed and drift %u: %g", seed, v);
+                b += v * v / 256;
+                if (fabs(v - was) > worst) worst = fabs(v - was);
+                was = v;
+            }
+            if (i > 172 * 20) { e += b / (172 * 130); quiet += b < 1e-5; }
+            if (fails > 20) return 1;
+        }
+        printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / 3], DR[seed / 3],
+               seed % 3 == 0 ? "drone" : seed % 3 == 1 ? "inverse" : "Eden", 10 * log10(e), quiet / 172 / 1.3, worst, on);
+        CHECK(10 * log10(e) > -30 && 10 * log10(e) < -11, "SPEED or DRIFT: the level");
+        CHECK(worst < 0.2, "a click");
+        CHECK(on > 5, "no notes");
+    }
+    snail_speed(50); snail_drift(0);
+    /* a clock followed, from anywhere: in step within ten seconds, and it stays */
+    {
+        double worst = 0;
+        snail_sound(SOUND_DRONE);
+        snail_init(5); snail_play(1);
+        for (i = 0; i < 172 * 60; i++) {
+            double t = i * 256 / 44100.0 * 5.3 + 0.37, off;
+            snail_follow(5.3f, (float)(t - floor(t)));
+            snail_render(lr, 256, 1.0e6f);
+            off = E.beat_ph / 4294967296.0 - (t + 256 / 44100.0 * 5.3);
+            off -= floor(off + 0.5);
+            if (i > 172 * 10 && fabs(off) > worst) worst = fabs(off);
+        }
+        printf("a clock followed: %.1f ms from it at worst\n", worst / 5.3 * 1000);
+        CHECK(worst / 5.3 < 0.008, "the clock is not kept");
+        snail_follow(0, 0);
+    }
     /* the effects as REC rolls them: varied, never none at all, and level in every shell, either way */
     {
         double lo2 = 1e9, hi2 = -99, top2 = 0;

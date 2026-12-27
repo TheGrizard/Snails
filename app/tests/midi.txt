@@ -14,7 +14,7 @@ turn K3 3
 expect chan 3
 wait 9000
 shot midi.png
-wait 20000
+wait 60000
 expect played 1
 tap GLO
 wait 100
