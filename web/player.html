@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snails player</title>
-<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one. A glowing spiral snail shell turns and breathes with the sound on a black screen. Also known as a drone synth, ambient generator or sound bath.">
+<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one. A slow living picture in two inks on a dark screen moves with the sound: combed fur, snail trails, shaken sand or closed-eye grain, a different kind each time. Also known as a drone synth, ambient generator or sound bath.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
@@ -17,7 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 "Barlow S
 <style>
 main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;text-align:center}
 #eye{position:relative;width:min(100%,62vh,640px);aspect-ratio:1}
-canvas{width:100%;height:100%;display:block;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}
+canvas{width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated}
 h1{margin:0;font-size:32px;line-height:1.05;font-weight:600;min-height:34px}
 p{margin:0;max-width:40ch;color:var(--soft);font-size:16px}
 #now{color:var(--ink);min-height:23px;font-variant-numeric:tabular-nums}
@@ -28,7 +28,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #rec{color:#ffdfe3;border-color:var(--rec)}
 </style>
 <main>
-  <div id="eye"><canvas id="c" width="480" height="480" role="img" aria-label="A glowing spiral shell that turns and breathes with the sound"></canvas></div>
+  <div id="eye"><canvas id="c" width="240" height="240" role="img" aria-label="A slow living picture that moves with the sound"></canvas></div>
   <h1 id="name" aria-live="polite">Snails</h1>
   <p id="now">Headphones on, lie back, press play.</p>
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
@@ -36,9 +36,9 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 </main>
 <script>
 {
-const $ = i => document.getElementById(i), W = 480;
+const $ = i => document.getElementById(i), W = 240;
 const bytes = Uint8Array.from(atob("@@WASM@@"), c => c.charCodeAt(0));
-let x, ctx, at = 0, on = false, want = 0, t0 = 0, hold = [0, 0, 0, 0], pos = 0, fifo = null, fi = 256, noteT = 0;
+let x, ctx, at = 0, on = false, want = 0, t0 = 0, hold = [0, 0, 0, 0], pos = 0, fifo = null, fi = 256, noteT = 0, seen = -1;
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] | 1;
 const text = p => { const m = new Uint8Array(x.memory.buffer, p, 16); let s = ''; for (const c of m) { if (!c) break; s += String.fromCharCode(c); } return s; };
 const frame = () => { if (fi >= 256) { fifo = new Float32Array(x.memory.buffer, x.render(), 512); fi = 0; } const i = fi++ * 2; return [fifo[i], fifo[i + 1]]; };
@@ -78,7 +78,7 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); want = seed(); set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen); seen = x.world(want); set(true); feed(); };
 
 const g = $('c').getContext('2d'), im = g.createImageData(W, W);
 function draw(t) {
@@ -93,7 +93,7 @@ function draw(t) {
     else if (!on && ctx) $('now').textContent = 'Asleep';
   }
 }
-WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; x.start(seed()); requestAnimationFrame(draw); },
+WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = x.world(s); x.start(s); } requestAnimationFrame(draw); },
   () => { $('now').textContent = 'This browser can’t run the sound engine. Try Safari or Chrome, up to date.'; });
 }
 </script>

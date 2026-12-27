@@ -3,10 +3,11 @@
 **A hypnotic drone machine for the M-VAVE FM-1, made for the snail in your ear.** Press REC and it grows a shell: an
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
-*Cochlea*, the coiled organ you hear with, is Latin for snail. Everything here hangs on that spiral: the sound is laid
-out along it, and the screen shows it, low notes at the centre, glowing where they sound.
+*Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
+world to the screen: a hide of hairs with something moving underneath, snails writing the drone down as they crawl, sand
+creeping on a shaken plate, or what is there with your eyes shut.
 
-![Twelve shells](docs/shells.png)
+![Fur, trails, sand and lids](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -19,11 +20,11 @@ out along it, and the screen shows it, low notes at the centre, glowing where th
   circle it) need one ear each. On the speaker it still works, plainer.
 - Quiet. It should sit a little under your own thoughts.
 - Give it ten minutes. It starts near your resting breath and sinks from there; most of the way takes five minutes.
-- Let your breath follow the light if it wants to. Never strain for it.
+- Let your breath follow the sound if it wants to. Never strain for it.
 
 **Take care.** Not while driving, in the bath, or doing anything that needs you awake. It is an instrument, not a medical
 device, and it treats nothing. If you have epilepsy, psychosis or a dissociative condition, ask someone who knows you
-before using it, and stop if it feels wrong. Nothing on the screen flashes (measured: docs/SCIENCE.md), but it does turn.
+before using it, and stop if it feels wrong. Nothing on the screen flashes (measured: docs/SCIENCE.md), but it is always slowly moving.
 
 ## The controls
 

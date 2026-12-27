@@ -12,11 +12,11 @@ said is that some sounds make it easier for a willing listener. Nothing here was
 | Repetition: rings of notes that hold their pitch for minutes | Repeating one word quietened the brain's default network in people who had never meditated ([Berkovich-Ohana 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4511287)) | Good for speech; for listening, a guess |
 | No roughness, no sudden onsets | Loudness flutter at 30-150 a second is what alarms and screams have in common, and it is aversive ([Arnal 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6694125)) | Good |
 | The well falls very slowly, rests on each step and stays quiet | Endless falling tones do make people feel they fall, and many dislike it ([Vernooij 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4777920)) | Good: it is why this is a pinch, not a dose |
-| Spirals, tunnels, lattices, cobwebs on the shell | The four shapes people report in trance and on psychedelics are straight waves on the visual cortex, bent by how the eye maps onto it ([Bressloff 2002](https://pubmed.ncbi.nlm.nih.gov/11860679/)) | Good as an account of what is seen. That showing them brings the state on is a guess |
+| The picture behaves slowly and never repeats, with nothing to follow or solve | A design choice, not a finding. (v0.2 drew the spirals and tunnels people report in trance, [Bressloff 2002](https://pubmed.ncbi.nlm.nih.gov/11860679/); nothing says that showing them brings the state on, and they looked like every other picture of hypnosis) | None claimed |
 
 ## The screen's safety
 
 Flashes at 3 to 30 a second are what mostly set off photosensitive seizures
 ([Epilepsy Society](https://epilepsysociety.org.uk/node/3176)); broadcast rules allow three a second at most. So the pulse is
-never shown, and every light takes about a third of a second or more to change. Measured over ten shells, twenty seconds
-each, in every 10 x 10 pixel block: 1.5 flashes in the worst second. That is a check of the picture, not a medical clearance.
+never shown, and every light takes about a third of a second or more to change. Measured over twelve shells, three of each kind of picture, twenty seconds each, in every
+10 x 10 pixel block: 1 flash in the worst second. That is a check of the picture, not a medical clearance.

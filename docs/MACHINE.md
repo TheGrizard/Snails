@@ -23,6 +23,12 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
+**The picture.** Four small worlds, one to a shell, never the same twice running; each a thing that behaves, drawn in two flat inks.
+*Fur*: 1,156 hairs, each an oscillator leaning towards its neighbours, so as the drone falls into step the nap settles; something goes
+about underneath and combs it. *Trails*: seven snails, each a stretch of the drone's pitch; a trail is as wide as its voice was
+loud, notched by the beat, and they follow one another's trails until they tire of it. *Sand*: 7,600 grains on a plate shaken by the
+six loudest notes, creeping to where it is still. *Lids*: grain, and shapes that leave their ghost when the eye tires of them.
+
 **The head.** Well, blooms and drops circle you: the far ear hears them up to 0.66 ms late and duller, as a real head does it.
 
 **Tunings.** Six families of whole-number ratios (harmonics 8-15, sevens, an undertone ladder, fifths, elevens, fives); a shell
@@ -33,6 +39,6 @@ keeps five to eight steps.
 - Tones made at 11.025 kHz, air at 22.05, both brought up to 44.1. Blocks of 5.8 ms.
 - About 42-52 million x86 instructions a second. By Expectation Reality's calibration that is roughly half of one FM-1 core.
   An estimate: not yet measured on an FM-1. One core, no radio.
-- The picture times itself at power-on and draws pixels in pairs if it takes more than 30 ms.
-- Memory, from the FM-1 build: 238 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
+- The picture: 0.4 to 2 million x86 instructions a frame, up to 30 frames a second.
+- Memory, from the FM-1 build: about 250 KB of the 336 KB pool, 45 KB of the 96 KB of RAM; the program 112 KB.
 - 300 shells checked: -21 to -14 dB RMS, peaks under 0.95, no clicks on REC or PLAY; two hours without the level moving 1 dB.

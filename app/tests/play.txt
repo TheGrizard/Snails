@@ -8,9 +8,11 @@ expect vol 100
 shot play.png
 # REC: another shell, dissolved into
 expect changed 1
+expect world_changed 1
 tap REC
 wait 60
 expect changed 1
+expect world_changed 1
 expect playing 1
 wait 1500
 shot rec.png

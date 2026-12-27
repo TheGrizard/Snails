@@ -3,7 +3,7 @@
 **A hypnotic drone machine for the M-VAVE FM-1, made for the snail in your ear.** REC grows a new shell: an endless piece
 with its own tuning, breath, pulse and colours. PLAY stops it and starts it. That's all there is to play.
 
-![A glowing spiral shell on the FM-1's screen](img/screen.png)
+![Snail trails on the FM-1's screen](img/screen.png)
 
 **Version {{VERSION}}** · **[Install it](install/)** · **[User guide](manual/)** · [Play it in your browser](emu/) ·
 [Source](https://github.com/TheGrizard/Snails)
@@ -12,6 +12,7 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It pulses**, sinking to four or five a second, as thirty-five oscillators fall into step.
 - **It surrounds you** on headphones: true binaural tones, and sounds that circle your head.
 - **It records** straight into a computer over USB, in stereo.
+- **It shows you a small world**: combed fur, snail trails, shaken sand, or the dark behind your eyelids.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.

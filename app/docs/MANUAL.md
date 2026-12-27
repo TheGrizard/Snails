@@ -22,21 +22,27 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 ## The screen
 
-A snail's shell, coiled as your inner ear is, low notes at the centre and higher ones further out. It glows where the sound is.
-It opens as the breath comes in. When you stop it, the snail draws in and sleeps.
+Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![Twelve shells](img/shells.png)
+![Fur, trails, sand and lids](img/shells.png)
+
+- **Fur**: a hide of fine hairs. They settle as the drone falls into step. Something moves about underneath.
+- **Trails**: snails, each following part of the drone. The louder it is, the wider the trail. Old trails dry and fade.
+- **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
+- **Lids**: what you see with your eyes shut.
+
+When you stop, it dims and nearly stops too.
 
 ## Switching off
 
-Press PLAY and wait until the shell has drawn in, about five seconds. The FM-1 then remembers it, and wakes with it next time.
+Press PLAY and wait until it has gone quiet and dim, about five seconds. The FM-1 then remembers it, and wakes with it next time.
 
 ## Recording: USB AUDIO
 
 ![The USB AUDIO page](img/usb.png)
 
 Plugged into a computer by USB, the FM-1 is a stereo audio input: choose it in your DAW and record. **ARP** opens its page, the
-same one as on After Images, Expectation Reality, Wavers and Bubble Gardens. The shell plays on above it.
+same one as on After Images, Expectation Reality, Wavers and Bubble Gardens. The picture carries on above it.
 
 | Knob | Setting |
 |---|---|

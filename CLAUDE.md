@@ -13,6 +13,9 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   the level carried across a CONTROL switch are Wavers' ways. Settings version 2 (1 was never released).
 - v0.2 heard: "a great first version", but the breathing wind "way too loud": "barely perceptible in the background" (v0.3: about
   29 dB under the rest, A-weighted, from 8; it never leads a shell). Keep it there.
+- v0.2's glowing spiral: "a bit 'ai' generated", "fairly predictable / unimaginative". So (v0.3): no spirals, tunnels, mandalas,
+  symmetry, glow or iridescence; four worlds that behave (FUR, TRAILS, SAND, LIDS: look.c), two flat inks on a dark ground; REC never
+  deals the same world twice running. New pictures: something odd with its own behaviour, not a pattern in new colours.
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
 ## Rules

@@ -19,7 +19,7 @@ static settings_t set;
 
 static struct {
     uint32_t btn, last, quiet_t, seeds, want_seed;
-    uint8_t want, saved, pairs, slow, timed;   /* pairs: the picture drawn two pixels at a time (draw) */
+    uint8_t want, saved;
     char msg[24];
     uint32_t msg_t, msg_ms;              /* when the words came, how long they stay */
     uint32_t page, page_t;               /* USB AUDIO open; when it was last touched */
@@ -122,7 +122,9 @@ void app_say(const char *a, const char *b)   /* the platform's own messages too 
 /* --------------------------------------------------------------- the panel --- */
 static void grow(void)
 {
-    ui.want_seed = fresh_seed();
+    do
+        ui.want_seed = fresh_seed();
+    while (look_world(ui.want_seed) == look_world(snail_seed()));      /* never the same kind of picture twice running */
     ui.want = 1;
 }
 static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
@@ -260,7 +262,7 @@ static void page_text(int32_t x, int32_t y, int32_t room, const char *t, uint16_
     else
         cv_text(x, y + 4, &FONT_XS, t, c);
 }
-static void draw_page(uint32_t y0)           /* over the band from row y0: the shell dimmed under it, never gone */
+static void draw_page(uint32_t y0)           /* over the band from row y0: the picture dimmed under it, never gone */
 {
     int32_t top = PAGE_Y - (int32_t)y0;
     uint32_t i, a = (uint32_t)(int32_t)(ui.page_a * 27.0f);
@@ -292,7 +294,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the s
 }
 static void draw(const view_t *v, float dt)
 {
-    uint32_t b, t0 = plat_ticks24(), t = 0u;
+    uint32_t b;
     look_frame(v, dt);
     ui.page_a += ((ui.page ? 1.0f : 0.0f) - ui.page_a) * fm_minf(1.0f, dt * 7.0f);
     for (b = 0; b < 4u; b++) {
@@ -301,25 +303,12 @@ static void draw(const view_t *v, float dt)
         cv_h = 60u;
         cv_oy = cv_y0 = 0;
         cv_y1 = 60;
-        t0 = plat_ticks24();
-        look_band(cv_px, b * 60u, 60u, ui.pairs);
-        t += plat_ticks24() - t0;
+        look_band(cv_px, b * 60u, 60u);
         if (ui.page_a > 0.03f)
             draw_page(b * 60u);
         else if (b == 3u)
             draw_words(27u);
         cv_blit(0, b * 60u);
-    }
-    /* how long the picture takes with the sound playing: too long over the first frames, and it is drawn two pixels at
-     * a time from then on (settled in the dark at power-on, so nobody sees it change; looked at again only to help) */
-    if (v->vol > 0.02f && !ui.pairs) {
-        ui.slow += t > 30000u * PLAT_TICKS_PER_US ? 1u : 0u;
-        ui.timed++;
-        if (ui.timed >= 8u) {
-            if (ui.slow >= 5u)
-                ui.pairs = 1;
-            ui.slow = ui.timed = 0u;
-        }
     }
 }
 
@@ -365,7 +354,11 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     else if (!strcmp(what, "seed")) *got = (int)(snail_seed() & 0xFFFFu);
     else if (!strcmp(what, "vol")) *got = (int)(v.vol * 100.0f);
     else if (!strcmp(what, "saved")) *got = ui.saved && set.seed == snail_seed();
-    else if (!strcmp(what, "page")) *got = (int)ui.page;
+    else if (!strcmp(what, "world_changed")) {
+        static uint32_t was = 99u;
+        *got = look_world(snail_seed()) != was;
+        was = look_world(snail_seed());
+    } else if (!strcmp(what, "page")) *got = (int)ui.page;
     else if (!strcmp(what, "usb_full")) *got = set.usb_full;
     else if (!strcmp(what, "usb_lvl")) *got = set.usb_lvl;
     else if (!strcmp(what, "changed")) {     /* 1: another shell since this was last asked */

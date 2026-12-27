@@ -1,5 +1,5 @@
 {
-  "what": "Turns the FM-1 into a hypnotic drone machine. REC grows a new shell, PLAY stops and starts it: endless generative drones that breathe slowly, pulse in the theta range, circle your head on headphones and glow on a turning spiral shell.",
+  "what": "Turns the FM-1 into a hypnotic drone machine. REC grows a new shell, PLAY stops and starts it: endless generative drones that breathe slowly, pulse in the theta range, circle your head on headphones, each with its own slow living picture.",
   "author": "TheGrizard",
   "kinds": [
     "synth"
@@ -7,6 +7,6 @@
   "play": "https://thegrizard.github.io/Snails/emu/",
   "cheat": "https://thegrizard.github.io/Snails/manual/",
   "image": "docs/screen.png",
-  "color": "#B9A7E8",
+  "color": "#C98F3D",
   "sounds": "none"
 }

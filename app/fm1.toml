@@ -20,5 +20,5 @@ author = "TheGrizard"
 repo = "https://github.com/TheGrizard/Snails"
 install = "https://github.com/TheGrizard/Snails/releases/latest"
 screenshot = "docs/screen.png"
-description = "Snails grows endless hypnotic drones for deep listening and meditation. REC grows a new shell, PLAY stops and starts it, and that is all there is to press. Oscillators that fall into step with one another, breath at about six a minute, beats that sink into the theta range, true binaural tones and sounds that circle your head, on a glowing log-spiral shell that shows what sounds where your own inner ear hears it. Best on headphones, lying down. Not a medical device; never while driving."
+description = "Snails grows endless hypnotic drones for deep listening and meditation. REC grows a new shell, PLAY stops and starts it, and that is all there is to press. Oscillators that fall into step with one another, breath at about six a minute, beats that sink into the theta range, true binaural tones and sounds that circle your head, with slow living pictures in plain ink: combed fur, snail trails, shaken sand, the dark behind your eyelids. Best on headphones, lying down. Not a medical device; never while driving."
 tags = ["ambient", "generative", "experimental"]
