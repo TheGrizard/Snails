@@ -7,7 +7,7 @@ expect sound 0
 expect space 0
 expect size 60
 expect tape 0
-expect grain 25
+expect grain 0
 expect changed 1
 tap GLO
 wait 900
@@ -24,16 +24,9 @@ wait 2000
 turn K1 1
 expect picture 4
 turn K1 1
-expect picture 5
-turn K1 1
-expect picture 6
-turn K1 1
-expect picture 7
-turn K1 1
-expect picture 7
-turn K1 -1
-turn K1 -1
-turn K1 -1
+expect picture 4
+wait 9000
+shot maze.png
 turn K1 -1
 turn K1 -1
 turn K1 -1

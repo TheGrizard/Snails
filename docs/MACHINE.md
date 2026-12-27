@@ -23,29 +23,27 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
-**The picture.** Seven small worlds, one to a shell, never the same twice running; each a thing that behaves, drawn in two flat inks.
-*Fur*: 1,156 hairs, each an oscillator leaning towards its neighbours, so as the drone falls into step the nap settles; something goes
-about underneath and combs it. *Trails*: seven snails, each a stretch of the drone's pitch; a trail is as wide as its voice was
-loud, round, wet and lit low from one side, and they follow one another's trails until they tire of it. *Sand*: 10,900 grains, heaped and lit, on a plate shaken by the
-six loudest notes, creeping to where it is still. *Lids*: murk made of grain, and in it a shape
-of 22 soft hills and hollows under one low light. They lean towards the places a face's would have and mostly don't reach them: some are
-missing, one side is hardly there, and one shape in four is nothing like a face. Each part comes into focus, and goes out of it, in its
-own time; it is seen twice, the two drawing apart as it goes; two may pass through each other. An eye tires of it, and its ghost stays. *Script*: 54 letters, each one stroke of 13 joints whose
-bends spell a consonant, with its vowel riding on it. Called, a letter crawls to its place and straightens into itself; after a quarter of a
-minute it gets up, leaves its mark on the page, and goes about with others of its kind. Said again, a letter is misread a little more each
-time. When a word becomes a chord they all join end to end into its four strings. *Slab*: the
-screen is a height, 240 x 240, and each pluck a letter pressed into it over a third of a second, with a scratch from the one before in the same
-line; it heals by its own depth and wears smooth; only slopes are drawn, those facing a slowly turning light in one ink, those facing away in the
-other. As a knot tightens every point shows what lay further out, so the lot is dragged in. *Maze*: 16 x 16 rooms grown as one root and then
-opened in 44 places, round which there is no edge; seen by casting a ray for each of the 240 columns, at the screen's full size. The walls are two
-128 x 128 slabs like the one above, used eight ways, cut by what is playing. The walk turns in quarter circles, the eyes a little behind the
-feet, and at a fork goes to the side the last notes were on. In a turn the carvings go soft, so nothing flickers by. REC deals lids (most often),
-the maze, trails, sand or script (BABEL always script, RUNES always the slab); GLO, PICTURE holds one, the fur too.
+**The picture.** Four small worlds, one to a shell; each a thing that behaves. Three are drawn in two flat inks. *Trails*: seven snails, each a
+stretch of the drone's pitch; a trail is as wide as its voice was loud, round, wet and lit low from one side, and they follow one another's
+trails until they tire of it. *Lids*: murk made of grain, and in it a shape of 22 soft hills and hollows under one low light. They lean towards
+the places a face's would have and mostly don't reach them; each part comes into focus, and goes out of it, in its own time. An eye tires of it,
+and its ghost stays. *Sand*: six closed lines, three for each ear. What that ear hears (512 samples at 5.5 kHz) is parted in three, held still
+where it rises through nothing, and wrapped round them; 8,600 grains creep to the lines, are thrown off when the sound jumps, and settle. Copies of
+each line run inwards.
 
-**Things in the maze** (snail.c, places). Six, each a hum and a soft stroke every 2.3 to 4.3 s at a pitch of the shell's. The picture says where each
-is (side, ahead, how many steps); the sound gives each ear its own delay (up to 0.66 ms) and shade, loudness by distance, less of its upper part when
-it is behind, and an echo that hardly falls with distance, so that far things are mostly echo. Out of sight counts as further. One left more than 8.5 steps
-behind goes silent and stands somewhere ahead instead. With any other picture they aren't there at all.
+*Maze*: 16 x 16 rooms grown as one root, opened in 34 places, with seven halls knocked through, and no edge to it; seen by casting a ray for each
+of the 240 columns. In full colour, a band at a time. Light: six lamps; what each can see is worked out by casting back to it, for every column of
+wall at five heights, for the floor and for the smoke every eight dots; the smoke along 31 lines of sight, ten places on each, thick where two
+drifting noises agree. What comes round corners is let through from room to room, less with each, and where two colours meet the stronger has it.
+Then it is drawn as a comic: light in seven flat steps, black ink where a wall ends or is cracked, the smoke in printer's dots. It softens as we
+turn. The next eight blocks of the walk are settled ahead (towards the side the last notes were on, and towards light), so whoever is in front
+always goes round the corner that we will. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
+0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
+other column is drawn twice until the next shell. REC deals lids (most often), the maze, sand, trails.
+
+**The neon's hum** (snail.c, places). The picture says where each lamp is (side, ahead, how many steps); the sound gives each ear its own delay (up to
+0.66 ms), its own dulling, loudness by distance, less top when it is behind, and an echo that hardly falls with distance, so that far things are
+mostly echo. Out of sight counts as further. With any other picture they aren't there at all.
 
 **The inverse** (GLO, SOUND). No drone: events, and the time between them. Each ear gets its own line in its own voice (a pitch-modulated
 bead, let in over 10 ms or more), dealt out in one of four ways for a minute or two at a time: a rising and a falling scale split between
@@ -53,17 +51,18 @@ the ears; two lengths that drift, left on the even beats, right on the odd; one 
 apart. Either ear has half the pulse; the whole is only in the head. Round them: flocks of small drops circling, a low soft pair in
 the middle, things that pass from one side to the other, and a snail eating, close to one ear.
 
-**Eden** (GLO, SOUND; eden.h). An orchestra, made at 22 kHz. Six string parts of five players, each player with an error of pitch and a
-vibrato of their own; a choir of four parts through one pair of mouths (three resonances, from a hum to "ah"); a horn; a harp; bells; three
-angels, each with a mouth, a path past the head, and a far ear that hears late and duller. No tune is written: nine kinds of chord, how
-gladly each goes to each, every one tuned pure on its own root, every part taking the nearest note in its own time, and now and then the
-ground moving by a third. Over it all one slow arc, about three minutes: under, surfacing, out in the light, a little way back.
+**Eden** (GLO, SOUND; eden.h). An orchestra, made at 22 kHz. Six string parts of five players, each with an error of pitch and a vibrato of their
+own, heard through a box (two resonances), able to tremble; four brass parts of two that brighten as they swell; a theme, dealt to violins, cellos, horns,
+trumpets, flute or oboe; short bows; a harp; timpani (four modes of one skin, rolled by two uneven sticks) and one cymbal; a choir of nine
+only at the top. The score runs on the pulse, sixteen to a bar: RISE 4 bars, TUTTI 8, REST 3, SOLO 8, DRIVE 8, and round again a third away. The theme is
+four bars, made up by the shell: a bar, its answer, somewhere else, home. Nine kinds of chord, how gladly each goes to each; every part takes the
+nearest note, and nobody slides. The leveller is slow here, so that loud is loud.
 
 **Babel** (GLO, SOUND; babel.h). Six beings, each a throat (a buzz of 6 to 48 overtones) and a mouth of four resonances of its own size, gliding
 from sound to sound; the shell's dice choose the sounds of their language and two dozen words. Heard close it was uncanny, so it starts with
 SPACE at 100 and TAPE at 72 or more (shell_fx).
 
-**Runes** (GLO, SOUND; runes.h). Twelve runes, each one to three of the shell's letters (shell_letters, shared with the pictures) in one line. A draw_t
+**Runes** (GLO, SOUND; runes.h). Twelve runes, each one to three of the shell's letters (shell_letters) in one line. A draw_t
 walks a line with 7 to 60 plucks: x is the side, y the step over four octaves; its time is a hand's, slower with the square root of the bend,
 or rushes in, or slows out. Turned by quarters or mirrored each time. *Pluck*: 32 weights on a ring of springs pushed into a letter's outline
 and let go, moved 172 times a second, read round at the note's pitch, one pitch from start to end; 26 at once. *Stone*: three partials, low.
@@ -81,7 +80,9 @@ its pulse into step, never jumping. Notes are told by the sound as it plays them
 
 **The effects** (FX). REC rolls them from the shell's seed (shell_fx). SPACE: what the room gives back goes on into four mirrors of 0.2 to 0.4 s, all moving, so it swells up after the sound;
 SIZE takes it from 8 s to most of a minute. TAPE: heads 2, 3, 5 and 8 beats behind, each duller than the last, on alternate sides, the motor
-never steady. Past 60 SPACE and TAPE take the plain sound away, all of it at 100 (REC rolls neither past 70). GRAIN: a head lets go of its place sooner and takes another near it, sometimes at half speed, double or backwards.
+never steady. Past 60 SPACE and TAPE take the plain sound away, all of it at 100 (REC rolls neither past 70). GRAIN: a cloud of twelve slices, 35 to 325 ms long, from up to two
+seconds back, at 1/2, 1, 1 1/2, 2 or 3 times the speed or backwards, sometimes the same one several times over, each somewhere between the ears; it
+takes half the plain sound's place by 55 and all of it at 100. It breaks up the tape's heads too.
 
 **The head.** Well, blooms and drops circle you: the far ear hears them up to 0.66 ms late and duller, as a real head does it.
 
@@ -97,7 +98,7 @@ keeps five to eight steps.
   of the FM-1; Babel less than the drone. These are estimates: HOME shows the real figure.
 - Runes now costs about a third more than the drone. Notes that had died away went on being worked out in numbers too small to matter, which
   cost the inverse and Eden about half their time on a computer; stopped in v0.7, the sound the same bit for bit.
-- The picture: 0.5 to 3 million x86 instructions a frame (trails least, script 1.5, sand and lids most; slab and maze 1 to 2 times script).
+- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most; the maze about three times lids).
 - Memory, from v0.6's FM-1 build (refused: it left 7,948 bytes of the pool, and 8,192 must be spare): 328 of 336 KB of pool, 77 of 96 KB of
   RAM, the program 186 KB. Since then the word that goes round is 2 KB
   shorter, and EDEN, BABEL and RUNES share their RAM; tests/run_tests.sh now counts.

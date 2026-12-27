@@ -137,9 +137,6 @@ static int voice(being_t *b, float *y, float woo)
             b->told = 1;
             if (b->ch < 3u) {
                 tell(b->ch, s->root * fm_exp2f(b->base + (float)b->say.up[b->pos] * (1.0f / 24.0f)), 0.5f * b->loud, b->len / pace * 0.9f);
-                if (b == &B.b[B.turn_ & 1u] || B.act == SONG)
-                    if (b->ch < 2u && (B.act != SONG || b->ch == 0u))
-                        write_down(z->c, z->v, z->k, b->say.end[b->pos], b->ch, B.act == SONG && B.reps > 2u);
             }
         }
         phone = b->t < tc ? z->c : b->t < b->len - tk || z->k == 255u ? z->v : z->k;
@@ -447,12 +444,9 @@ static void babel(void)
             T.wait_word = 0;
         }
     }
-    if (B.act == LOOP && !T.wait_word) {                      /* each time round is written down again (and the picture mishears) */
-        if (T.lpos < T.lastlp) {
-            for (i = 0; i < 2u; i++)
-                write_down(B.two.s[i].c, B.two.s[i].v, B.two.s[i].k, i, 0u, 1u);
+    if (B.act == LOOP && !T.wait_word) {
+        if (T.lpos < T.lastlp)
             tell(0u, s->root * fm_exp2f(B.scribe.base), 0.5f, 0.2f);
-        }
         T.lastlp = T.lpos;
     }
     T.v_loop += (loop_to - T.v_loop) * (DT / 1.5f);

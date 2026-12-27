@@ -26,30 +26,28 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![The maze, the slab, script, lids, trails and sand](img/shells.png)
+![The maze, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
-- **Sand**: grains on a shaken plate, creeping to where it is still. New notes, new places.
-- **Script**: an alphabet nobody has ever read, a new one with each shell. The letters are alive. They come crawling to spell what is being
-  said, stand for a while, then get up and wander off, leaving a faint mark where they stood.
-- **Slab**: dark stone, and something cutting it. Every note is a letter, cut where you hear it: across is left to right, up is higher. A low
-  light goes slowly round, and the stone heals. RUNES was made for this one.
-- **Maze**: corridors, from inside, a new maze with each shell. You can't steer; the music does. Where the way divides it goes to the side
-  the last notes were on, and what is played is cut into the walls as you pass. If it makes you queasy, pick another picture.
-- **Fur**: a hide of fine hairs, with something moving about underneath. REC never picks this one; you can.
+- **Sand**: six shapes drawn in sand, and the line of each is the wave of what you are hearing, live. The left ear's are on the left, in one
+  colour, the right ear's on the right: the low sounds in the big ones, the high in the small. Ripples of it run inwards.
+- **Maze**: corridors and halls, from inside, in the dark, drawn like a comic; a new one with each shell. You can't steer; the music does. The
+  only light is neon in the smoke. On a wall, it is a map: the way you have just walked, and a dot where you were. Now and then you see the
+  back of somebody going round the next corner, the one you are about to take. At big moments the whole screen fills with a colour, and fades.
+  If it makes you queasy or uneasy, pick another picture.
 
 When you stop, it dims and nearly stops too.
 
-**In the maze, use headphones.** Six things stand in it, each a letter turning slowly, each with its own note. A thing sounds where it stands:
-far off, it is faint and mostly echo, and round a corner fainter still; then it comes nearer, goes past one ear and is left behind you. This
-goes on over whatever SOUND you have chosen, and only with MAZE on the screen.
+**In the maze, use headphones.** Six pieces of neon hang in it, and each hums from where it is: far off it is faint and mostly echo, and round a
+corner fainter still; then it comes nearer, goes past one ear and is left behind you. This goes on under whatever SOUND you have chosen, and
+only with MAZE on the screen.
 
 ## GLO: picture, speed, sound, drift
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, FUR, SCRIPT, SLAB or MAZE.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND or MAZE.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
 - **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL or RUNES. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
@@ -58,9 +56,10 @@ goes on over whatever SOUND you have chosen, and only with MAZE on the screen.
 **INVERSE** has no drone in it. Each ear gets different sounds: beads of tone, small drops circling your head, things that pass, a snail
 eating close by. Neither ear is given the whole rhythm; you hear it only because your brain puts the halves together. Use headphones.
 
-**EDEN** is an orchestra heard while coming round. It starts under: dull, humming, the pitch swimming. Over about a minute it surfaces: the
-strings open, the choir goes from a hum to an "ah", the harp runs up into a chord, bells ring a long way off, and angels float past,
-singing, from one side of your head to the other. Then it slips a little way back, and comes round again.
+**EDEN** is a full orchestra: strings in six parts, horns and trombones, trumpets, flute and oboe, timpani, a harp and a choir. Each shell makes up a
+theme of its own and keeps to it. It goes in a great arch, a minute or two long, then on in another key: everything gathers, with trembling
+strings and a drum roll; everybody has the theme; it falls away, and a horn remembers it; one player has it alone; the strings take it up,
+short bows start driving underneath, and it grows again. It is meant to be loud when it is loud: leave the volume a little lower than usual.
 
 **BABEL** is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is
 nothing near you: only what the reverb and the echoes have made of them. You may think you hear words. They aren't there.
@@ -82,7 +81,7 @@ It has seven ways to go on, in no fixed order:
 - **A storm**: a plink may set off its neighbours, and they theirs. Mostly that dies at once. Now and then it doesn't.
 - **Hush**.
 
-With PICTURE at REC PICKS, RUNES is shown on SLAB and BABEL in SCRIPT. As a knot tightens, the slab is dragged in with it.
+As a knot tightens, the corridors of the MAZE stretch away.
 
 ## FX: reverb and tape
 
@@ -91,13 +90,14 @@ With PICTURE at REC PICKS, RUNES is shown on SLAB and BABEL in SCRIPT. As a knot
 REC rolls all four with each new shell; the knobs change them from there. Turning SOUND leaves them alone, but for BABEL.
 
 - **K1, SPACE**: a vast reverb that swells up behind the sound. **K2, SIZE**: how long it lasts, from eight seconds to most of a minute.
-- **K3, TAPE**: a tape delay with four heads, in time with the pulse, wandering a little as tape does. **K4, GRAIN**: breaks the repeats into
-  grains, some slower, faster or backwards.
+- **K3, TAPE**: a tape delay with four heads, in time with the pulse, wandering a little as tape does.
+- **K4, GRAIN**: slices of what has just been played, thrown round your head: up an octave, down, backwards, or the same one stuttering. It works
+  by itself, and it breaks up the tape's echoes too.
 
-Up to 60, each adds to the plain sound. Past 60 the plain sound begins to go, and at **100 there is none left**: SPACE is then only reverb, TAPE only
-echoes. Both at 100 dissolve anything.
+Up to 60, SPACE and TAPE add to the plain sound; GRAIN takes a little of its place from the start. Past 60 the plain sound begins to go, and at
+**100 there is none left**: only reverb, only echoes, or only grains.
 
-At SPACE 0 and TAPE 0 you hear the shell as it was grown. Recording with OUTPUT at CLEAN leaves both out.
+At SPACE 0, TAPE 0 and GRAIN 0 you hear the shell as it was grown. Recording with OUTPUT at CLEAN leaves both out.
 
 ## Switching off
 
@@ -138,7 +138,7 @@ Press **ARP** twice. (A third press shuts it.)
 |---|---|---|---|
 | DRONE | the low steps | the drops | the slow line |
 | INVERSE | the left ear | the right ear | the low pair |
-| EDEN | the strings | harp and bells | the angels |
+| EDEN | the strings | harp and short bows | the theme |
 | BABEL | one voice | another | the lowest |
 | RUNES | plinks on the left | plinks on the right | the low ones |
 

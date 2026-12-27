@@ -1,48 +1,55 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* EDEN (part of snail.c): an orchestra heard while coming round. Strings in sections, a choir, a horn, a harp, a few bells far
- * off, and angels who sing as they float past. It begins under: dull, humming, the pitch not quite steady; it surfaces, opens, is
- * bright and wide for a while, slips a little way back, and comes round again. Nothing is recorded and no tune is written: the
- * harmony finds its own way, each chord tuned pure on its own root, every part moving to the nearest note in its own time.
- * Made at 22 kHz, twice the drone's rate: bows and voices need the top. */
+/* EDEN (part of snail.c): an orchestra, all of it. (The first was slow, dim and full of bells: "I want Eden to be big orchestra not mellow
+ * gongs", the owner.) Strings in six parts, horns and trombones, trumpets, woodwind one at a time, timpani, a harp that only ever runs up
+ * into something, short bows driving underneath, and a choir when everybody is in. Nothing is recorded, and nobody wrote the tune: each
+ * shell makes up a theme of its own and keeps to it, so that it can be known again when it comes back in the brass.
+ *
+ * It has a shape, as music for a hall does, some two minutes long, and then goes on in another key:
+ *   RISE    everything gathers: trembling strings, a drum roll, brass from nothing
+ *   TUTTI   the theme, by everybody
+ *   REST    what is left ringing; a horn, a long way back
+ *   SOLO    one player has the theme, over quiet strings
+ *   DRIVE   the strings have it; short bows start underneath, and it grows
+ * Made at 22 kHz, twice the drone's rate: bows and brass need the top. */
 #ifdef TYPES
-#define NPART 6u                         /* bass, cello, viola, two violins, one high */
+#define NPART 6u                         /* basses, cellos, violas, two violins, the high ones */
 #define NPLY 5u                          /* players to a part */
 #define NSING 3u
-#define NCHO 4u                          /* the choir's parts: the strings' upper four, sung */
-#define NANG 3u
-#define NVO 3u                           /* notes a part can have at once: one held, the ones before it still fading */
+#define NCHO 3u                          /* the choir's parts: the strings' upper ones, sung */
+#define NBR 4u                           /* horns and trombones */
+#define NVO 2u                           /* notes a part can have at once: one held, the one before it still fading */
 #define NHARP 14u
+enum { RISE, TUTTI, REST, SOLO, DRIVE };
 typedef struct {                         /* one note of one part: a few players, never quite together */
     uint32_t ph[NPLY];
     float det[NPLY], vib[NPLY], vr[NPLY], pan[NPLY], lg, to, wait, slow, env, amp, lp[4];
     int on;
 } sect_t;
-typedef struct {
-    uint32_t ph[3], ring;
-    float t, dt, from, lg, want, vib, bow, tone, amp, note, far, l, r;
-    svf_t f[3];
-    float d[32], sh;
-    int on, third;
-} angel_t;
 typedef struct { uint32_t ph, inc, wait; float a, b, da, db, l, r, br; uint32_t mul; const float *w; } harp_t;
+typedef struct { sect_t v[NVO]; uint32_t now, who; float level; } line_t;
 typedef struct {
-    sect_t st[NPART][NVO], ch[NCHO][NVO], hn[NVO];
-    uint32_t sn[NPART], cn[NCHO], hnn;
+    sect_t st[NPART][NVO], ch[NCHO][NVO], br[NBR][NVO];
+    uint32_t sn[NPART], cn[NCHO], bn[NBR];
     float part[NPART];                   /* where each part is: log2 above the tonic's lowest */
-    angel_t an[NANG];
+    line_t line[2];                      /* who has the theme, and who goes with them */
     harp_t hp[NHARP];
-    svf_t cf[2][3];
-    float key, chord_t, wake, arc, horn_t, bell_t, run_t, run_gap, run_at, agap;
-    uint32_t root, qual, chords, lift, run;
-    int32_t run_k, run_d;
-    walk_t vow, woo[3], sec[4];
+    svf_t cf[2][3], bf[2][2];
+    float key, age_;
+    uint32_t root, qual, chords, scene, bar, bars, step, run, rng_, turns;
+    int32_t run_k;
+    int8_t theme[4][16];                 /* four bars of sixteenths: 127 nothing new, or how many steps of the scale from the middle */
+    uint8_t drive[16];
+    float loud, want, tail;              /* how big it is, 0..1; where that is going */
+    float drum[4], dph_lg, hit, roll_t, roll, clash, cy[4];
+    uint32_t dp[4];
+    walk_t sec[4], woo;
     osc_t ped[2];
-    float ped_lg, ped_on;
+    float ped_lg, ped_on, last;
 } eden_t;
 #else
 #define D one.eden
 #ifdef SNAIL_TOOL
-#define ALONE(i) sn_solo[i]              /* the desktop renderer: strings, horn, choir, harp and bells, angels, the low pair */
+#define ALONE(i) sn_solo[i]              /* the desktop renderer: strings, brass, choir, harp and short bows, the theme, the low pair, the drums */
 #else
 #define ALONE(i) 1.0f
 #endif
@@ -60,7 +67,8 @@ static const uint8_t GO[9][9] = {                         /* how gladly each goe
 };
 /* log2 of pure intervals */
 static const float PURE[12] = {0.0f, 0.0931f, 0.169925f, 0.263034f, 0.321928f, 0.415037f, 0.491853f, 0.584963f, 0.678072f, 0.736966f, 0.847997f, 0.906891f};
-static const float MIDDLE[NPART] = {0.9f, 1.75f, 2.4f, 2.95f, 3.4f, 3.95f};
+static const float MIDDLE[NPART] = {0.9f, 1.75f, 2.35f, 2.85f, 3.3f, 3.8f};
+static float trembling, body_l[N2], body_r[N2];
 
 static void eden_tables(void)
 {
@@ -112,24 +120,24 @@ static void sect_new(sect_t *v, uint32_t n, float lg, float wait, float pan, flo
     v->on = 1;
     v->lg = v->to = lg;
     v->wait = wait;
-    v->slow = v->env = v->amp = 0.0f;
-    v->lp[0] = v->lp[1] = v->lp[2] = v->lp[3] = 0.0f;
+    v->slow = v->env = 0.0f;                               /* (amp is left: whatever this one still played is let down in a block, not dropped) */
+    if (v->amp > 1e-5f)
+        v->wait = 0.0f;
     for (i = 0; i < n; i++) {
         float p = n > 1u ? (float)i / (float)(n - 1u) * 2.0f - 1.0f : 0.0f;
         v->ph[i] = rnd();
-        v->det[i] = (2.0f * unit() - 1.0f) * 0.0048f;      /* six cents either way */
+        v->det[i] = (2.0f * unit() - 1.0f) * 0.0056f;      /* ten cents either way: many of them */
         v->vib[i] = unit();
         v->vr[i] = span(4.4f, 6.1f);
         v->pan[i] = fm_clampf(pan + wide * p + 0.1f * (unit() - 0.5f), -0.95f, 0.95f);
     }
 }
-/* a part takes its next note: a fresh one, begun as the last is let go; or if the last few all still sound, the bow stays on the
- * string and slides there */
+/* a part takes its next note: a fresh one, begun as the last is let go. Nobody ever slides */
 static void next_note(sect_t *v, uint32_t *now, uint32_t n, float lg, float wait, float pan, float wide)
 {
-    uint32_t i, best = *now;
-    float lo = 0.004f;
-    if (v[*now].on == 1 && fm_fabsf(v[*now].to - lg) < 0.03f) {
+    uint32_t i, best = (*now + 1u) % NVO;
+    float lo = 9.0f;
+    if (v[*now].on == 1 && fm_fabsf(v[*now].to - lg) < 0.012f) {
         v[*now].to = lg;                                   /* the same note, a hair's breadth away: it leans over */
         return;
     }
@@ -138,29 +146,19 @@ static void next_note(sect_t *v, uint32_t *now, uint32_t n, float lg, float wait
             lo = v[i].on ? v[i].env : -1.0f;
             best = i;
         }
-    if (best == *now && v[best].on) {
-        v[best].to = lg;
-        v[best].on = 1;
-        return;
-    }
     if (v[*now].on)
         v[*now].on = v[*now].wait > 0.0f && v[*now].env <= 0.0f ? 0 : 2;
     *now = best;
     sect_new(&v[best], n, lg, wait, pan, wide);
 }
+/* ---- the score ---- */
+static uint32_t rich(void) { return D.loud > 0.62f ? 3u : D.loud > 0.35f ? 4u : 5u; }        /* the louder, the plainer: fifths and thirds carry */
 static void eden_chord(void)
 {
-    static const float SEAT[NPART] = {0.35f, 0.5f, 0.1f, -0.25f, -0.6f, -0.35f};
-    uint32_t i, j, sum = 0, was = D.qual, pick;
+    static const float SEAT[NPART] = {0.40f, 0.55f, 0.15f, -0.30f, -0.65f, -0.45f};
+    uint32_t i, j, sum = 0, was = D.qual, pick, n;
     D.chords++;
-    if (D.chords > D.lift && D.wake > 0.6f) {               /* the ground itself moves, by a third: the light changes */
-        static const int8_t BY[4] = {4, 3, -4, -3};
-        D.key += (float)BY[(rnd() >> 9) & 3u] * (1.0f / 12.0f);
-        while (D.key > 0.42f) D.key -= 1.0f;
-        while (D.key < -0.5f) D.key += 1.0f;
-        D.lift = D.chords + 5u + (rnd() >> 8) % 5u;
-        D.qual = 0;
-    } else {
+    if (D.chords > 1u) {
         for (i = 0; i < 9u; i++)
             sum += GO[was][i];
         pick = (rnd() >> 8) % sum;
@@ -168,18 +166,19 @@ static void eden_chord(void)
             pick -= GO[was][i];
         D.qual = i;
     }
+    if ((D.scene == TUTTI || D.scene == SOLO) && D.bar == 0u)
+        D.qual = D.scene == TUTTI ? 0u : (rnd() >> 9) % 3u;                    /* (home, when it matters) */
+    n = CHORD[D.qual].n < rich() ? CHORD[D.qual].n : rich();
     for (i = 0; i < NPART; i++) {
-        float best = 99.0f, is = MIDDLE[i], from = D.part[i];
-        for (j = 0; j < CHORD[D.qual].n; j++) {
+        float mid = MIDDLE[i] + (i > 2u ? 0.42f * D.loud : 0.0f), best = 99.0f, is = mid, from = D.part[i];
+        for (j = 0; j < n; j++) {
             float t = tone_lg(j), c, o;
             uint32_t k;
-            if (i == 0u && j)
-                break;                                     /* the bass stands on the root */
-            if (i == 1u && j > 1u)
-                break;                                     /* and the cellos keep it open: nothing thick down there */
-            t += fm_floorf(MIDDLE[i] - t + 0.5f);
+            if ((i == 0u && j) || (i == 1u && j > 1u))
+                break;                                     /* the basses stand on the root, the cellos keep it open: nothing thick down there */
+            t += fm_floorf(mid - t + 0.5f);
             for (o = -1.0f; o < 2.0f; o += 1.0f) {
-                c = fm_fabsf(t + o - from) + 0.8f * fm_fabsf(t + o - MIDDLE[i]) + 0.12f * unit();
+                c = 0.8f * fm_fabsf(t + o - from) + fm_fabsf(t + o - mid) + 0.10f * unit();
                 for (k = 0; k < i; k++)
                     c += fm_fabsf(D.part[k] - t - o) < 0.12f ? 0.9f : t + o < D.part[k] ? 0.4f : 0.0f;
                 if (c < best) {
@@ -191,39 +190,207 @@ static void eden_chord(void)
         if (fm_fabsf(D.part[i] - is) > 0.03f || D.chords < 2u) {
             if (D.chords > 1u)
                 tell(0u, S()->root * fm_exp2f(D.part[i]), 0.0f, 0.0f);
-            tell(0u, S()->root * fm_exp2f(is), 0.35f + 0.3f * D.wake, 120.0f);
+            tell(0u, S()->root * fm_exp2f(is), 0.30f + 0.6f * D.loud, 120.0f);
         }
         D.part[i] = is;
-        next_note(D.st[i], &D.sn[i], NPLY, is, i ? span(0.0f, 2.6f) : 0.0f, SEAT[i], 0.30f);
-        if (i >= NPART - NCHO) {
-            uint32_t c = i - (NPART - NCHO);
-            next_note(D.ch[c], &D.cn[c], NSING, is, span(0.8f, 4.5f), (float)c * 0.4f - 0.6f, 0.45f);
+        next_note(D.st[i], &D.sn[i], NPLY, is, i ? 0.05f * unit() : 0.0f, SEAT[i], 0.30f);
+        if (i >= NPART - NCHO)
+            next_note(D.ch[i - (NPART - NCHO)], &D.cn[i - (NPART - NCHO)], NSING, is, 0.1f * unit(), (float)i * 0.45f - 1.8f, 0.5f);
+    }
+    for (i = 0; i < NBR; i++) {                             /* the brass: the same chord, closer together and lower */
+        float at = near_tone(1.65f + 0.44f * (float)i + 0.12f * D.loud, i ? 0u : 0u);
+        if (i && at < D.br[i - 1u][D.bn[i - 1u]].to + 0.1f)
+            at = near_tone(at + 0.35f, 0u);
+        next_note(D.br[i], &D.bn[i], 2u, at, 0.04f * unit(), 0.62f - 0.36f * (float)i, 0.12f);
+    }
+}
+static void theme_new(void)                                /* a tune: a bar, the bar answered, somewhere else, and home */
+{
+    static const uint8_t CELL[7][6] = {{0, 6, 8, 16, 0, 0}, {0, 8, 12, 16, 0, 0}, {0, 4, 8, 16, 0, 0}, {0, 6, 8, 12, 16, 0}, {0, 4, 6, 8, 16, 0}, {0, 12, 16, 0, 0, 0}, {0, 3, 6, 8, 12, 16}};
+    uint32_t b, i, k[4];
+    int32_t at = 0;
+    k[0] = (rnd() >> 9) % 7u;
+    k[1] = unit() < 0.6f ? k[0] : (rnd() >> 9) % 7u;
+    k[2] = (k[0] + 1u + (rnd() >> 9) % 6u) % 7u;
+    k[3] = unit() < 0.5f ? 5u : 1u;
+    for (b = 0; b < 4u; b++) {
+        static const int8_t GOAL[4] = {2, 4, 6, 0};
+        for (i = 0; i < 16u; i++)
+            D.theme[b][i] = 127;
+        for (i = 0; i < 6u && (CELL[k[b]][i] < 16u) && (i == 0u || CELL[k[b]][i]); i++) {
+            int32_t jump = i == 0u && b ? (GOAL[b] - at) : unit() < 0.24f ? (at < GOAL[b] ? 3 : -3) : (at < GOAL[b] || (at == GOAL[b] && unit() < 0.5f) ? 1 : -1);
+            at += jump;
+            at = at > 8 ? 8 : at < -4 ? -4 : at;
+            if (b == 1u && k[1] == k[0] && i < 2u)
+                at = D.theme[0][CELL[k[0]][i]] + (i ? 0 : 1);       /* (the answer begins as the question did, a step up) */
+            D.theme[b][CELL[k[b]][i]] = (int8_t)at;
         }
     }
+    for (i = 0; i < 16u; i++)                               /* and what the short bows do under it */
+        D.drive[i] = (uint8_t)(i % 4u == 0u ? 1u : unit() < 0.72f ? 2u + (rnd() >> 9) % 4u : 0u);
+}
+/* who can have the theme: how many of them, how bright soft and loud, how soon they speak, vibrato, where they sit, where their middle is, how loud */
+typedef struct { uint8_t n, reed; float lo, hi, rise, fall, vib, pan, mid, level; } who_t;
+enum { VIOLINS, HORNS, TRUMPETS, CELLOS, FLUTE, OBOE, NWHO };
+static const who_t WHO[NWHO] = {
+    {5, 0, 0.55f, 1.70f, 0.20f, 0.34f, 0.0046f, -0.45f, 3.42f, 0.30f}, {3, 0, 0.10f, 0.95f, 0.17f, 0.34f, 0.0012f, 0.40f, 2.55f, 0.36f}, {3, 0, 0.50f, 2.10f, 0.11f, 0.26f, 0.0022f, 0.15f, 3.30f, 0.22f},
+    {4, 0, 0.45f, 1.20f, 0.20f, 0.36f, 0.0050f, 0.45f, 2.40f, 0.34f}, {1, 0, 0.02f, 0.10f, 0.15f, 0.22f, 0.0050f, -0.15f, 3.75f, 0.52f}, {1, 1, 0.55f, 0.90f, 0.10f, 0.18f, 0.0045f, 0.10f, 3.25f, 0.42f},
+};
+static float scale_near(float lg)                          /* the nearest note of the key that doesn't rub against the chord */
+{
+    static const uint8_t IN[7] = {0, 2, 4, 5, 7, 9, 11};
+    float best = 9.0f, is = lg;
+    uint32_t i, j;
+    for (i = 0; i < 7u; i++) {
+        float t = D.key + (float)IN[i] * (1.0f / 12.0f), d;
+        int rubs = 0;
+        for (j = 0; j < 3u; j++) {
+            d = t - tone_lg(j);
+            d = fm_fabsf(d - fm_floorf(d + 0.5f));
+            rubs |= d > 0.03f && d < 0.10f;
+        }
+        t += fm_floorf(lg - t + 0.5f);
+        if (!rubs && fm_fabsf(t - lg) < best) {
+            best = fm_fabsf(t - lg);
+            is = t;
+        }
+    }
+    return is;
+}
+static void line_note(line_t *l, float at, float vel)
+{
+    const who_t *w = &WHO[l->who];
+    uint32_t next = l->now ^ 1u;
+    if (l->v[l->now].on)
+        l->v[l->now].on = 2;
+    l->now = next;
+    sect_new(&l->v[next], w->n, at, 0.0f, w->pan, 0.22f);
+    l->level = vel;
+}
+static void line_off(line_t *l) { if (l->v[l->now].on) l->v[l->now].on = 2; }
+static void line_who(line_t *l, uint32_t who)              /* handed to somebody else, between notes */
+{
+    line_off(l);
+    l->who = who;
+}
+static void next_scene(uint32_t s)
+{
+    static const uint8_t BARS[5] = {4, 8, 3, 8, 8};
+    D.scene = s;
+    D.bar = 0;
+    D.bars = BARS[s];
+    if (s == RISE && !D.turns)
+        D.bars = 2u;                                       /* (it doesn't keep you waiting) */
+    if (s == SOLO) {                                       /* the light changes: another key, a third away; and now and then another tune */
+        static const int8_t BY[4] = {4, 3, -4, -3};
+        D.key += (float)BY[(rnd() >> 9) & 3u] * (1.0f / 12.0f);
+        while (D.key > 0.42f) D.key -= 1.0f;
+        while (D.key < -0.5f) D.key += 1.0f;
+        D.turns++;
+        if (D.turns > 1u && (D.turns & 1u))
+            theme_new();
+        line_who(&D.line[0], FLUTE + ((rnd() >> 9) & 1u) - (unit() < 0.4f ? 2u : 0u));        /* flute, oboe; or horns, trumpets' places taken by cellos */
+        if (D.line[0].who == TRUMPETS)
+            D.line[0].who = CELLOS;
+    } else if (s == DRIVE) {
+        line_who(&D.line[0], unit() < 0.65f ? VIOLINS : CELLOS);
+        line_who(&D.line[1], HORNS);
+    } else if (s == TUTTI) {
+        line_who(&D.line[0], VIOLINS);
+        line_who(&D.line[1], TRUMPETS);
+        D.clash = 1.0f;
+        bursts++;
+    } else if (s == REST)
+        line_who(&D.line[0], HORNS);
+}
+static void stroke(float amp) { D.hit = fm_minf(D.hit + amp, 1.3f); }
+static void harp(float lg, float amp, float secs, float bright, uint32_t mul, float side, uint32_t wait);
+static void score(void)                                    /* once a sixteenth */
+{
+    uint32_t s = D.step & 15u, b;
+    float t;
+    if (s == 0u) {
+        if (D.step) {
+            D.bar++;
+            if (D.bar >= D.bars)
+                next_scene(D.scene == RISE ? TUTTI : D.scene == TUTTI ? REST : D.scene == REST ? SOLO : D.scene == SOLO ? DRIVE : RISE);
+        }
+        if (D.scene != RISE || !(D.bar & 1u))
+            eden_chord();
+    }
+    b = D.bar & 3u;
+    /* the theme, by whoever has it */
+    if (D.scene != RISE) {
+        int32_t deg = D.theme[b][s];
+        if (D.scene == REST)
+            deg = D.bar == 1u && s < 12u ? D.theme[0][s] : 127;                /* only its first bar, far off */
+        if (deg != 127) {
+            float mid = WHO[D.line[0].who].mid + 0.18f * D.loud, want = mid + (float)deg * (1.72f / 12.0f), at = s % 8u ? scale_near(want) : near_tone(want, 0u), amp = (s % 8u ? 0.85f : 1.0f) * span(0.93f, 1.0f);
+            line_note(&D.line[0], at, amp);
+            tell(2u, S()->root * fm_exp2f(at), 0.35f + 0.6f * D.loud, 0.5f);
+            if (D.scene == TUTTI) {                        /* an octave below them, the trumpets */
+                float low = at;
+                while (low > WHO[TRUMPETS].mid + 0.42f)
+                    low -= 1.0f;
+                line_note(&D.line[1], low, amp);
+            }
+        } else if (D.scene == REST && D.bar > 1u && s == 0u)
+            line_off(&D.line[0]);
+        if (D.scene == DRIVE && (s == 0u || s == 8u) && D.bar > 1u)              /* horns, against it: long notes that lean the other way */
+            line_note(&D.line[1], near_tone(WHO[HORNS].mid + (s ? 0.22f : -0.1f) + 0.12f * (float)b, 1u), 0.75f);
+    } else if (s == 0u && D.bar == 0u) {
+        line_off(&D.line[0]);
+        line_off(&D.line[1]);
+    }
+    /* the short bows */
+    if ((D.scene == DRIVE || D.scene == TUTTI || (D.scene == RISE && D.turns)) && D.drive[s] && unit() < 0.4f + 0.6f * crowd()) {
+        uint32_t j = D.drive[s] - 1u, n = CHORD[D.qual].n > 3u ? 3u : CHORD[D.qual].n;
+        float v = 0.055f * (0.45f + 0.75f * D.loud) * (s % 4u ? 0.72f : 1.0f);
+        t = tone_lg(j % n);
+        t += fm_floorf(2.0f - t + 0.5f) + (float)(j / n);
+        harp(t, v, 0.16f, 1.5f, 0u, 0.42f, (rnd() >> 8) % 60u);
+        harp(t + 0.0024f, v, 0.17f, 1.5f, 0u, 0.62f, (rnd() >> 8) % 100u);
+        harp(t + (s % 4u ? 0.0f : 1.0f) - 0.002f, 0.8f * v, 0.15f, 1.5f, 0u, -0.45f, (rnd() >> 8) % 100u);
+    }
+    /* the drums */
+    if (D.scene == TUTTI && (s == 0u || (s == 8u && (b & 1u)) || (b == 3u && s >= 12u)))
+        stroke(s ? 0.55f : 0.95f);
+    if (D.scene == DRIVE && D.bar >= 4u && s == 0u)
+        stroke(0.45f);
+    D.roll = D.scene == RISE ? ((float)(D.bar * 16u + s) + 1.0f) / (float)(D.bars * 16u) : D.scene == TUTTI && D.bar == 7u ? 0.15f * (float)s * 0.06f : 0.0f;
+    /* the harp runs up into it */
+    if (D.scene == RISE && D.bar + 1u == D.bars && s == 0u && D.turns) {
+        D.run = 26u;
+        D.run_k = 0;
+    }
+    if (D.scene == SOLO && b == 1u && s == 8u && unit() < 0.6f) {
+        D.run = 8u;
+        D.run_k = 6;
+    }
+    /* how big it is by now */
+    t = ((float)(D.bar * 16u + s)) / (float)(D.bars * 16u);
+    D.want = D.scene == RISE ? (D.turns ? 0.50f : 0.18f) + (D.turns ? 0.42f : 0.70f) * t : D.scene == TUTTI ? 1.0f - 0.12f * (b == 0u && D.bar == 4u ? 1.0f : 0.0f) : D.scene == REST ? 0.30f - 0.16f * t : D.scene == SOLO ? 0.24f + 0.12f * t : 0.38f + 0.24f * t;
+    D.step++;
 }
 static void eden_born(void)
 {
     uint32_t i;
     clear(&D, sizeof D);
     D.key = 0.0f;
-    D.qual = (rnd() >> 9) & 1u;
-    D.lift = 5u + (rnd() >> 8) % 4u;
     for (i = 0; i < NPART; i++)
         D.part[i] = MIDDLE[i];
-    wander_init(&D.vow, 13.0f);
-    for (i = 0; i < 3u; i++)
-        wander_init(&D.woo[i], 5.0f + 2.0f * (float)i);
     for (i = 0; i < 4u; i++)
         wander_init(&D.sec[i], 29.0f);
-    D.horn_t = span(26.0f, 40.0f);
-    D.bell_t = 30.0f;
-    D.run_gap = span(16.0f, 26.0f);
-    D.agap = span(9.0f, 14.0f);
+    wander_init(&D.woo, 7.0f);
+    theme_new();
+    next_scene(RISE);
+    D.clash = 0.0f;
+    D.loud = 0.1f;
     for (i = 0; i < N; i++)
         send_l[i] = send_r[i] = 0.0f;
 }
 /* a note of a part: its players, a bow's (or a throat's) slow beginning, and through two gentle poles: dull when soft, open when not */
-static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise, float fall, float woo, float vdep, uint32_t send, float *L, float *R)
+static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise, float fall, float woo, float vdep, const float *wave, float *L, float *R)
 {
     static float a[N2], b[N2];
     float hz, amp0 = v->amp, d, c, l0 = v->lp[0], l1 = v->lp[1], r0 = v->lp[2], r1 = v->lp[3];
@@ -239,19 +406,24 @@ static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise,
     fall *= E.easy;
     v->slow += ((v->on == 1 ? 1.0f : 0.0f) - v->slow) * fm_minf(DT * 2.0f / (v->on == 1 ? rise : fall), 0.2f);
     v->env += (v->slow - v->env) * fm_minf(DT * 2.0f / (v->on == 1 ? rise : fall), 0.2f);
-    if (v->on == 2 && v->env < 0.0006f) {
+    if (v->on == 2 && v->env < 0.0015f) {
         v->on = 0;
         return;
     }
     v->lg += (v->to - v->lg) * (DT / 1.2f);
     hz = S()->root * fm_exp2f(v->lg + woo);
-    w = bow_wave(S()->root * fm_exp2f(v->to));
+    w = wave ? wave : bow_wave(S()->root * fm_exp2f(v->to));
     v->amp = v->env * level * fm_minf(1.0f, 520.0f / hz + 0.25f);
     for (i = 0; i < N2; i++)
         a[i] = b[i] = 0.0f;
     for (p = 0; p < n; p++) {
         uint32_t ph = v->ph[p], inc;
         float gl = 0.5f - 0.42f * v->pan[p], gr = 0.5f + 0.42f * v->pan[p];
+        if (trembling > 0.01f && !wave) {                   /* the bow going to and fro as fast as it can, nobody together */
+            float q = 1.0f - trembling * (0.5f + 0.5f * isin((uint32_t)(v->vib[p] * 65536.0f) << 17));
+            gl *= q;
+            gr *= q;
+        }
         v->vib[p] += v->vr[p] * DT;
         v->vib[p] -= fm_floorf(v->vib[p]);
         inc = (uint32_t)(hz * (1.0f + v->det[p] + vdep * v->env * isin((uint32_t)(v->vib[p] * 65536.0f) << 16)) * turn * 0.5f);
@@ -263,7 +435,7 @@ static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise,
         }
         v->ph[p] = ph;
     }
-    c = (hz * 1.6f + 260.0f + open * (0.35f + 0.65f * v->env) * 3600.0f) * (FM_TWO_PI / SR2);
+    c = (hz * 1.6f + 260.0f + open * (0.30f + 0.70f * v->env * v->env) * 4200.0f) * (FM_TWO_PI / SR2);
     c = fm_clampf(c / (1.0f + c), 0.02f, 0.9f);
     d = (v->amp - amp0) * (1.0f / (float)N2);
     for (i = 0; i < N2; i++) {
@@ -275,24 +447,7 @@ static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise,
         L[i] += l1;
         R[i] += r1;
     }
-    if (send)
-        for (i = 0; i < N; i++) {
-            send_l[i] += (L[2u * i] + L[2u * i + 1u]) * 0.5f;
-            send_r[i] += (R[2u * i] + R[2u * i + 1u]) * 0.5f;
-        }
     v->lp[0] = l0; v->lp[1] = l1; v->lp[2] = r0; v->lp[3] = r1;
-}
-/* a mouth: 0 closed, a hum; 0.5 oo; 1 ah */
-static void mouth(float open, float size, svfc_t *c, float *g)
-{
-    static const float HZ[3][3] = {{260.0f, 340.0f, 780.0f}, {900.0f, 820.0f, 1220.0f}, {2300.0f, 2550.0f, 2850.0f}},
-                       GAIN[3][3] = {{1.0f, 1.0f, 0.90f}, {0.05f, 0.32f, 0.85f}, {0.01f, 0.07f, 0.55f}};
-    uint32_t i, k = open < 0.5f ? 0u : 1u;
-    float t = fm_clampf(open * 2.0f - (float)k, 0.0f, 1.0f);
-    for (i = 0; i < 3u; i++) {
-        c[i] = svf_set(mix(HZ[i][k], HZ[i][k + 1u], t) * size, 3.6f + 2.4f * (float)i);
-        g[i] = mix(GAIN[i][k], GAIN[i][k + 1u], t);
-    }
 }
 static void harp(float lg, float amp, float secs, float bright, uint32_t mul, float side, uint32_t wait)
 {
@@ -358,221 +513,164 @@ static void harps(void)
         p->ph = ph;
     }
 }
-/* An angel: it comes from one side, far off, sings three or four long notes on the way past, and is gone on the other */
-static void angel(angel_t *p, uint32_t me, float woo)
+static void drums(float *L, float *R)                      /* timpani: one skin, four of its ways to shake; and a cymbal, from nothing, up into it */
 {
-    float env, side, dist, hz, amp0 = p->amp, d, g[3], lag, dl, l0 = p->l, r0 = p->r, dr, far0, vdep;
-    svfc_t c[3];
-    const float *w;
-    uint32_t i, k, inc[3], n = p->third ? 3u : 2u;
-    p->t += p->dt * E.rate;
-    if (p->t >= 1.0f && amp0 < 1e-5f) {
-        p->on = 0;
-        return;
-    }
-    env = p->t < 1.0f ? 0.5f - 0.5f * fm_cosf(FM_TWO_PI * p->t) : 0.0f;
-    side = p->from * fm_cosf(FM_PI * fm_minf(p->t, 1.0f)) * 0.97f;
-    dist = 1.0f + 2.4f * side * side;
-    p->note -= DT * E.rate;
-    if (p->note <= 0.0f) {                                  /* the next note: near the last, in the chord as it now is */
-        p->note = span(2.4f, 5.2f);
-        p->want = near_tone(fm_clampf(p->want + span(-0.34f, 0.36f), 3.1f, 4.35f), 1u);
-        p->bow = 0.35f;
-        if (p->t < 0.85f)
-            tell(2u, S()->root * fm_exp2f(p->want), 0.5f * env, p->note / E.rate * 0.9f);
-    }
-    p->bow += (1.0f - p->bow) * (DT / 0.9f);               /* each begins a little quieter, then opens; the vibrato comes last */
-    p->lg += (p->want - p->lg) * (DT / 0.16f);
-    p->vib += (4.9f + 0.4f * (float)me) * DT;
-    p->vib -= fm_floorf(p->vib);
-    vdep = 0.0085f * p->bow * p->bow;
-    hz = S()->root * fm_exp2f(p->lg + woo) * (1.0f - 0.010f * fm_sinf(FM_PI * fm_minf(p->t, 1.0f)) * side * p->from * -1.0f)
-         * (1.0f + vdep * isin((uint32_t)(p->vib * 65536.0f) << 16));
-    p->amp = env * env * p->bow * (1.0f / dist) * 0.52f * ALONE(4);
-    inc[0] = (uint32_t)(hz * turn * 0.5f);
-    inc[1] = (uint32_t)(hz * 1.0021f * turn * 0.5f);
-    inc[2] = (uint32_t)(hz * 1.4983f * turn * 0.5f);       /* some have another with them, a fifth over */
-    w = bow_wave(S()->root * fm_exp2f(p->want));
-    mouth(0.42f + 0.5f * p->bow * D.wake, 1.12f, c, g);
-    d = (p->amp - amp0) * (1.0f / (float)N2);
-    {
-        float s = fm_fabsf(side), shade = 1.0f - 0.62f * s;
-        dl = ((side > 0.0f ? shade : 1.0f + 0.15f * s) - l0) * (1.0f / (float)N2);
-        dr = ((side > 0.0f ? 1.0f + 0.15f * s : shade) - r0) * (1.0f / (float)N2);
-        lag = 1.0f + 14.0f * s;
-    }
-    far0 = p->far;
-    p->far = lag;
-    for (i = 0; i < N2; i++) {
-        float x = 0.0f, y, q, u, v, f;
-        uint32_t m;
-        for (k = 0; k < n; k++) {
-            x += look(w, p->ph[k]) * (k == 2u ? 0.35f : 0.6f);
-            p->ph[k] += inc[k];
+    static const float WAY[4] = {1.0f, 1.504f, 1.99f, 2.44f}, FALL[4] = {0.75f, 0.60f, 0.34f, 0.22f}, HOW[4] = {1.0f, 0.62f, 0.34f, 0.24f};
+    float hz, push, k[4], up_, c0 = D.cy[2], c1;
+    uint32_t i, m, inc[4];
+    if (D.roll > 0.0f) {                                    /* a roll: two sticks, never quite even */
+        D.roll_t -= DT;
+        if (D.roll_t <= 0.0f) {
+            D.roll_t += span(0.060f, 0.078f);
+            stroke((0.02f + 0.13f * D.roll * D.roll) * span(0.7f, 1.0f));
         }
-        amp0 += d;
-        x *= amp0;
-        y = svf_bp(&p->f[0], &c[0], x) * g[0] + svf_bp(&p->f[1], &c[1], x) * g[1] + svf_bp(&p->f[2], &c[2], x) * g[2];
-        p->ring = (p->ring + 1u) & 31u;
-        p->d[p->ring] = y;
-        q = far0 + (lag - far0) * ((float)i * (1.0f / (float)N2));    /* the far ear hears it later, and duller */
-        m = (uint32_t)(int32_t)q;
-        f = q - (float)(int32_t)m;
-        u = p->d[(p->ring - m) & 31u];
-        u += (p->d[(p->ring - m - 1u) & 31u] - u) * f;
-        p->sh += (u - p->sh) * 0.5f;
-        l0 += dl;
-        r0 += dr;
-        v = side > 0.0f ? p->sh : y;
-        u = side > 0.0f ? y : p->sh;
-        /* (straight ahead the two are one: crossed over there without a step) */
-        q = fm_minf(1.0f, fm_fabsf(side) * 6.0f);
-        f = (y + p->sh) * 0.5f;
-        es_l[i] += (f + (v - f) * q) * l0;
-        es_r[i] += (f + (u - f) * q) * r0;
     }
-    p->l = l0;
-    p->r = r0;
+    D.dph_lg = D.part[0] < 0.75f ? D.part[0] + 1.0f : D.part[0];
+    hz = S()->root * fm_exp2f(D.dph_lg);
+    hz = hz > 135.0f ? hz * 0.5f : hz;
+    for (m = 0; m < 4u; m++) {
+        inc[m] = (uint32_t)(hz * WAY[m] * turn * 0.5f);
+        k[m] = fm_expf(-1.0f / (FALL[m] * SR2));
+    }
+    /* the cymbal swells through the last two bars of the rise, and is let ring */
+    c1 = D.scene == RISE && D.roll > 0.45f ? (D.roll - 0.45f) * (D.roll - 0.45f) * 0.20f : 0.0f;
+    if (D.clash > 0.0f) {
+        c1 = 0.055f * D.clash;
+        D.clash *= 1.0f - DT / 0.85f;
+        D.clash = D.clash < 0.003f ? 0.0f : D.clash;
+    }
+    c1 *= ALONE(6);
+    D.cy[2] = c0 + (c1 - c0) * 0.25f;
+    push = D.hit;
+    up_ = 1.0f - fm_expf(-1.0f / (0.0035f * SR2));
+    for (i = 0; i < N2; i++) {
+        float x = 0.0f, n, a, h = push * up_;
+        push -= h;
+        for (m = 0; m < 4u; m++) {
+            D.drum[m] = D.drum[m] * k[m] + h * HOW[m];
+            x += D.drum[m] * isin(D.dp[m]);
+            D.dp[m] += inc[m];
+        }
+        x *= 0.21f * ALONE(6);
+        n = (float)(int32_t)rnd() * (1.0f / 2147483648.0f);
+        D.cy[0] += (n - D.cy[0]) * 0.72f;                   /* (only the top of it) */
+        a = n - D.cy[0];
+        D.cy[1] += (a - D.cy[1]) * 0.55f;
+        c0 += (D.cy[2] - c0) * 0.02f;
+        n = D.cy[1] * c0;
+        L[i] += x * 0.95f + n;
+        R[i] += x * 1.05f + n * 0.8f;
+    }
+    D.hit = push < 1e-6f ? 0.0f : push;
+    for (m = 0; m < 4u; m++)
+        D.drum[m] = fm_flush(D.drum[m]);
 }
 static void eden(void)
 {
     static float cl[N2], cr[N2];
     const shell_t *s = S();
     uint32_t i, j, k;
-    float first, woo, open, swell = 0.62f + 0.38f * E.tide, sec[4], full;
-    /* coming round: up through the first fifty seconds, then long tides of it, never quite under again */
-    first = smooth(fm_minf(1.0f, E.age * (1.0f / 52.0f)));
-    D.arc += DT * E.rate * (1.0f / 190.0f);
-    D.arc -= fm_floorf(D.arc);
-    D.wake = first * (0.62f + 0.38f * fm_cosf(FM_TWO_PI * (D.arc - 0.30f)));
-    woo = ((1.0f - D.wake) * 0.020f + 0.0012f) * wander(&D.woo[0]);         /* a quarter of a semitone under; almost none on top */
+    float woo, open, sec[4], full, big, dry;
+    if (tick)
+        score();
+    D.loud += (D.want - D.loud) * (DT / (D.scene == TUTTI ? 0.35f : D.scene == REST ? 1.6f : 0.9f));
+    big = D.loud * D.loud;
+    trembling = D.scene == RISE && D.turns ? fm_minf(0.75f, trembling + DT * 0.6f) : fm_maxf(0.0f, trembling - DT * 1.2f);
+    woo = 0.0010f * wander(&D.woo) + 0.0025f * drift * wander(&D.woo);
     for (i = 0; i < 4u; i++)
-        sec[i] = faded(4u + i, 0.80f + 0.32f * wander(&D.sec[i]));
-    full = fm_minf(1.0f, E.age * 0.2f);
-    D.chord_t -= DT * E.rate;
-    if (D.chord_t <= 0.0f && (!D.chords || (tick && !(E.beats & 3u)))) {     /* (on the beat, so that a clock can lead it) */
-        eden_chord();
-        D.chord_t = span(8.5f, 14.0f) * (1.0f + 0.35f * E.depth) * (D.chords < 2u ? 1.4f : 1.0f);
-        if (D.wake > 0.5f && !D.run && D.run_gap <= 0.0f && unit() < 0.75f) {     /* a chord opens, and the harp runs up into it */
-            D.run = 9u + (rnd() >> 8) % 12u;
-            D.run_d = unit() < 0.72f ? 1 : -1;
-            D.run_k = D.run_d > 0 ? 0 : (int32_t)D.run - 1;
-            D.run_at = 6.0f;
-            D.run_gap = span(17.0f, 38.0f);
-        }
-    }
+        sec[i] = faded(4u + i, 0.94f + 0.12f * wander(&D.sec[i]));
+    full = fm_minf(1.0f, E.age * 0.7f);
     for (i = 0; i < N2; i++)
-        ed_l[i] = ed_r[i] = es_l[i] = es_r[i] = cl[i] = cr[i] = 0.0f;
+        ed_l[i] = ed_r[i] = es_l[i] = es_r[i] = cl[i] = cr[i] = body_l[i] = body_r[i] = 0.0f;
     /* the strings */
-    open = (0.05f + 0.80f * D.wake * D.wake) * (0.55f + 0.45f * E.tide) * (0.75f + 0.5f * s->bright);
+    open = (0.34f + 1.20f * D.loud) * (0.85f + 0.3f * s->bright);
     for (i = 0; i < NPART; i++) {
-        static const float LEVEL[NPART] = {0.46f, 0.36f, 0.27f, 0.23f, 0.20f, 0.12f};
-        float lv = LEVEL[i] * full * swell * sec[i < 2u ? 0 : 1] * 0.30f * (i == 5u ? D.wake : 1.0f) * ALONE(0);
+        static const float LEVEL[NPART] = {0.46f, 0.38f, 0.29f, 0.26f, 0.24f, 0.17f};
+        float lv = LEVEL[i] * full * (0.40f + 0.72f * D.loud) * sec[i < 2u ? 0 : 1] * 0.30f * (i == 5u ? fm_minf(1.0f, 0.25f + D.loud) : 1.0f) * ALONE(0);
         for (j = 0; j < NVO; j++)
-            sect_run(&D.st[i][j], NPLY, lv, open, i ? 3.4f : 2.4f, 4.6f, woo + 0.0025f * drift * wander(&D.woo[1 + (i & 1u)]), 0.0032f, 0, ed_l, ed_r);
+            sect_run(&D.st[i][j], NPLY, lv, open, D.loud > 0.5f ? 0.28f : 0.75f, 0.60f, woo, 0.0036f, 0, body_l, body_r);
     }
-    /* the horn: one long note now and then, from the middle of the chord, opening as it swells */
-    D.horn_t -= DT * E.rate;
-    if (D.horn_t <= 0.0f) {
-        sect_t *h = &D.hn[D.hnn];
-        if (h->on == 1) {
-            h->on = 2;
-            D.horn_t = unit() < 0.6f ? 0.3f : span(9.0f, 26.0f);
-        } else {
-            float at = near_tone(2.35f + 0.8f * unit(), 1u);
-            next_note(D.hn, &D.hnn, 2u, at, 0.0f, 0.45f, 0.1f);
-            D.horn_t = span(4.5f, 8.0f);
+    /* the brass: what makes them brass is that they brighten as they swell */
+    if (big > 0.05f)
+        for (i = 0; i < NBR; i++)
+            for (j = 0; j < NVO; j++)
+                sect_run(&D.br[i][j], 2u, 0.22f * ALONE(1) * full * sec[2] * (big - 0.05f), 0.10f + 1.55f * big, 0.24f, 0.45f, woo, 0.0008f, 0, es_l, es_r);
+    /* the theme */
+    for (i = 0; i < 2u; i++) {
+        const who_t *w = &WHO[D.line[i].who];
+        for (j = 0; j < NVO; j++)
+            sect_run(&D.line[i].v[j], w->n, 0.74f * w->level * D.line[i].level * ALONE(4) * full * sec[2] * (0.55f + 0.62f * D.loud) * (i ? 0.75f : 1.0f), mix(w->lo, w->hi, D.loud), w->rise, w->fall, woo, w->vib,
+                     w->reed ? saw[2] : D.line[i].who == FLUTE ? saw[3] : 0, w->n > 3u ? body_l : es_l, w->n > 3u ? body_r : es_r);
+    }
+    /* wood: a string section is heard through its boxes, and the edge of the bow over them */
+    {
+        svfc_t c0 = svf_set(480.0f, 1.1f), c1 = svf_set(2500.0f, 1.3f);
+        for (k = 0; k < 2u; k++) {
+            float *x = k ? body_r : body_l, *o = k ? ed_r : ed_l;
+            svf_t f0 = D.bf[k][0], f1 = D.bf[k][1];
+            for (i = 0; i < N2; i++)
+                o[i] += x[i] * 0.72f + svf_bp(&f0, &c0, x[i]) * 0.35f + svf_bp(&f1, &c1, x[i]) * 1.10f;
+            D.bf[k][0] = f0;
+            D.bf[k][1] = f1;
         }
     }
-    for (j = 0; j < NVO; j++)
-        sect_run(&D.hn[j], 2u, 0.21f * ALONE(1) * full * sec[2] * (0.35f + 0.65f * D.wake), 0.24f * D.wake, 2.0f, 2.6f, woo, 0.0012f, 0, es_l, es_r);
-    /* the choir, all through one pair of mouths: humming while you are under, open when you are up */
-    for (i = 0; i < NCHO; i++)
-        for (j = 0; j < NVO; j++)
-            sect_run(&D.ch[i][j], NSING, 0.42f * ALONE(2) * full * sec[3] * (0.45f + 0.55f * E.tide) * (0.45f + 0.55f * D.wake), 0.9f, 3.8f, 4.8f, woo * 1.3f, 0.0052f, 0, cl, cr);
-    {
-        svfc_t c[3];
-        float g[3], v = fm_clampf(0.10f + 0.72f * D.wake + 0.22f * wander(&D.vow), 0.0f, 0.95f);
+    /* the choir, only when everybody is in: one great "ah", behind */
+    if (big > 0.30f) {
+        static const float HZ[3] = {740.0f, 1180.0f, 2800.0f}, G[3] = {0.9f, 0.8f, 0.5f};
+        for (i = 0; i < NCHO; i++)
+            for (j = 0; j < NVO; j++)
+                sect_run(&D.ch[i][j], NSING, 0.40f * ALONE(2) * full * sec[3] * (big - 0.30f), 0.9f, 0.7f, 0.9f, woo, 0.0040f, 0, cl, cr);
         for (k = 0; k < 2u; k++) {
             float *x = k ? cr : cl, *o = k ? es_r : es_l;
-            svf_t f0 = D.cf[k][0], f1 = D.cf[k][1], f2 = D.cf[k][2];
-            mouth(v, k ? 1.03f : 0.97f, c, g);
-            for (i = 0; i < N2; i++)
-                o[i] += svf_bp(&f0, &c[0], x[i]) * g[0] + svf_bp(&f1, &c[1], x[i]) * g[1] + svf_bp(&f2, &c[2], x[i]) * g[2];
-            D.cf[k][0] = f0; D.cf[k][1] = f1; D.cf[k][2] = f2;
-        }
-    }
-    /* the harp's run: slowing as it arrives, from one side to the other */
-    D.run_gap -= DT * E.rate;
-    if (D.run && half) {
-        D.run_at -= 1.0f;
-        if (D.run_at <= 0.0f) {
-            uint32_t n = CHORD[D.qual].n, o = (uint32_t)D.run_k / (n - 1u), t = (uint32_t)D.run_k % (n - 1u);
-            float q[4], x;
-            for (i = 0; i < n - 1u; i++) {                  /* its notes, sorted into one octave */
-                q[i] = tone_lg(i);
-                q[i] -= fm_floorf(q[i] - D.key);
+            for (j = 0; j < 3u; j++) {
+                svfc_t c = svf_set(HZ[j] * (k ? 1.03f : 0.97f), 3.4f + 2.0f * (float)j);
+                svf_t f = D.cf[k][j];
+                for (i = 0; i < N2; i++)
+                    o[i] += svf_bp(&f, &c, x[i]) * G[j];
+                D.cf[k][j] = f;
             }
-            for (i = 1; i < n - 1u; i++)
-                for (j = i; j && q[j] < q[j - 1u]; j--) {
-                    x = q[j]; q[j] = q[j - 1u]; q[j - 1u] = x;
-                }
-            harp(1.0f + q[t] + (float)o + (D.key < 0.0f ? 1.0f : 0.0f), 0.17f * span(0.7f, 1.0f) * D.wake, 0.9f - 0.10f * fm_minf((float)o, 5.0f), 0.42f, 0u,
-                 fm_clampf(((float)D.run_k * 0.11f - 0.75f) * (E.beats & 64u ? 1.0f : -1.0f), -0.9f, 0.9f), rnd() >> 8 & (N2 - 1u));
-            D.run_k += D.run_d;
-            D.run--;
-            D.run_at = D.run < 3u ? 2.0f : 1.0f;
         }
     }
-    /* bells, a long way off, in ones and twos */
-    D.bell_t -= DT * E.rate * (0.3f + D.wake) * crowd();
-    if (D.bell_t <= 0.0f && half) {
-        float at = near_tone(4.0f + 1.2f * unit(), 1u);
-        harp(at, 0.055f * span(0.5f, 1.0f) * (0.2f + 0.8f * D.wake), span(0.7f, 1.4f), 0.28f, unit() < 0.5f ? 3u : 4u, 0.95f * (2.0f * unit() - 1.0f), 0u);
-        D.bell_t = unit() < 0.45f ? span(0.25f, 0.9f) : span(3.0f, 11.0f);
+    /* the harp's run */
+    if (D.run && half) {
+        uint32_t n = 3u, o = (uint32_t)D.run_k / n, t = (uint32_t)D.run_k % n;
+        float q[3], x;
+        for (i = 0; i < n; i++) {                           /* its notes, sorted into one octave */
+            q[i] = tone_lg(i);
+            q[i] -= fm_floorf(q[i] - D.key);
+        }
+        for (i = 1; i < n; i++)
+            for (j = i; j && q[j] < q[j - 1u]; j--) {
+                x = q[j]; q[j] = q[j - 1u]; q[j - 1u] = x;
+            }
+        if (o < 5u)
+            harp(1.0f + q[t] + (float)o + (D.key < 0.0f ? 1.0f : 0.0f), 0.085f * (0.6f + 0.6f * D.loud), 0.50f - 0.05f * (float)o, 0.75f, 0u, fm_clampf((float)D.run_k * 0.09f - 0.8f, -0.9f, 0.9f), 0u);
+        D.run_k++;
+        D.run--;
     }
     harps();
-    /* the angels */
-    D.agap -= DT * E.rate * crowd();
-    for (i = 0; i < NANG; i++) {
-        angel_t *p = &D.an[i];
-        if (!p->on) {
-            if (D.agap > 0.0f)
-                continue;
-            clear(p, sizeof *p);
-            p->on = 1;
-            p->dt = DT / span(13.0f, 23.0f);
-            p->from = unit() < 0.5f ? -1.0f : 1.0f;
-            p->lg = p->want = near_tone(span(3.2f, 4.1f), 1u);
-            p->note = span(3.0f, 5.0f);
-            p->third = unit() < 0.4f;
-            p->far = 1.0f;
-            for (k = 0; k < 3u; k++)
-                p->ph[k] = rnd();
-            D.agap = span(5.0f, 17.0f);
-        }
-        angel(p, i, woo * 0.7f);
-    }
+    drums(es_l, es_r);
     /* and the lowest root, in each ear by itself, a beat apart: the drone's own trick, very quiet */
     if (fm_fabsf(D.part[0] - D.ped_lg) > 1e-4f) {
-        D.ped_on -= DT / 2.0f;
+        D.ped_on -= DT / 1.0f;
         if (D.ped_on <= 0.0f) {
             D.ped_on = 0.0f;
             D.ped_lg = D.part[0];
         }
     } else
-        D.ped_on = fm_minf(1.0f, D.ped_on + DT / 4.0f);
-    /* out: the players on the stage go dry and into the hall; the voices, further off, mostly into the hall */
+        D.ped_on = fm_minf(1.0f, D.ped_on + DT / 1.5f);
+    /* out: a big hall, the louder the more of it */
+    dry = 0.36f + 0.10f * D.loud;
     for (i = 0; i < N; i++) {
         float a = ed_l[2u * i] + ed_l[2u * i + 1u], b = ed_r[2u * i] + ed_r[2u * i + 1u], c = es_l[2u * i] + es_l[2u * i + 1u], d = es_r[2u * i] + es_r[2u * i + 1u];
-        send_l[i] = a * 0.24f + c * 0.52f;
-        send_r[i] = b * 0.24f + d * 0.52f;
+        send_l[i] = (a * dry + c * 0.46f) * 0.66f;
+        send_r[i] = (b * dry + d * 0.46f) * 0.66f;
     }
     for (i = 0; i < N2; i++) {
-        air_l[i] = ed_l[i] * 1.75f + es_l[i] * 1.35f;
-        air_r[i] = ed_r[i] * 1.75f + es_r[i] * 1.35f;
+        air_l[i] = (ed_l[i] * 1.75f + es_l[i] * 1.45f) * 0.66f;
+        air_r[i] = (ed_r[i] * 1.75f + es_r[i] * 1.45f) * 0.66f;
     }
-    E.sync += (0.25f + 0.65f * D.wake - E.sync) * (DT / 3.0f);
+    E.sync += (0.25f + 0.65f * D.loud - E.sync) * (DT / 2.0f);
 }
 static void eden_twin(float *L, float *R, float left)
 {

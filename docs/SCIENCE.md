@@ -13,7 +13,7 @@ said is that some sounds make it easier for a willing listener. Nothing here was
 | The inverse: sounds that move round the head | A small EEG study put the effect of binaural beats down to their seeming to move, not to the beating ([2024](https://pubmed.ncbi.nlm.nih.gov/39083499/)) | Fair, and new |
 | The inverse: small, close sounds at one ear | People who get tingles from such sounds (ASMR) had slower hearts while watching videos of them; people who don't, much less so ([Poerio 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6010208)) | Good for some people, nothing for others |
 | Runes, lines drawn by a shower of plinks at a hand's speed | People matched the sound of a pencil drawing to the shape it drew, going by how its speed changed ([Thoret 2012](https://hal.archives-ouvertes.fr/hal-00811244)) | Good for pencils. Whether you can hear the shape in plinks round your head is a guess, and a game |
-| The maze's things, each heard from where it stands | Delay and shade between the ears give the side; loudness, dullness and echo give the distance. That is ordinary hearing, imitated | Good for left and right. Ahead and behind are easily mixed up without a head's own shape, or its turning |
+| The maze's neon, each piece heard from where it hangs | Delay and shade between the ears give the side; loudness, dullness and echo give the distance. That is ordinary hearing, imitated | Good for left and right. Ahead and behind are easily mixed up without a head's own shape, or its turning |
 | Repetition: rings of notes that hold their pitch for minutes | Repeating one word quietened the brain's default network in people who had never meditated ([Berkovich-Ohana 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC4511287)) | Good for speech; for listening, a guess |
 | No roughness, no sudden onsets | Loudness flutter at 30-150 a second is what alarms and screams have in common, and it is aversive ([Arnal 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6694125)) | Good |
 | The well falls very slowly, rests on each step and stays quiet | Endless falling tones do make people feel they fall, and many dislike it ([Vernooij 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4777920)) | Good: it is why this is a pinch, not a dose |
@@ -23,6 +23,7 @@ said is that some sounds make it easier for a willing listener. Nothing here was
 
 Flashes at 3 to 30 a second are what mostly set off photosensitive seizures
 ([Epilepsy Society](https://epilepsysociety.org.uk/node/3176)); broadcast rules allow three a second at most. So the pulse is
-never shown, and every light takes about a third of a second or more to change. Measured over some fifty shells (every picture, about an hour in all, the maze at top speed too), in every
-10 x 10 pixel block: 2 flashes in the worst second (script, slab and maze), 1 or fewer everywhere else. (The maze's first version made 7; its walls were darkened and
-its carvings made to soften in the turns.) That is a check of the picture, not a medical clearance.
+never shown, nothing strobes, and every light takes about a third of a second or more to change. The one thing that fills the screen, the maze's wash of colour, comes
+up in 0.45 s, fades over three, and never comes twice in eight seconds; no pure red is used. Measured over some fifty shells (every picture, the maze at top speed
+too), in every 10 x 10 pixel block: 3 flashes or fewer in the worst second in the maze, 2 or fewer everywhere else. (The maze's first drawings made 7:
+what sweeps past close by, or in a turn, is now drawn softer.) That is a check of the picture, not a medical clearance.

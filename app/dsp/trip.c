@@ -200,7 +200,8 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
     fx[FX_SPACE] = pick(&d, 6) == 0u ? 0u : (uint8_t)(18u + pick(&d, 53));      /* (up to 70: past 60 the dry begins to go) */
     fx[FX_SIZE] = (uint8_t)(20u + pick(&d, 81));
     fx[FX_TAPE] = fx[FX_SPACE] && pick(&d, 5) < 2u ? 0u : (uint8_t)(16u + pick(&d, 53));
-    fx[FX_GRAIN] = (uint8_t)pick(&d, 91);
+    i = pick(&d, 91);
+    fx[FX_GRAIN] = (uint8_t)(i * i / 104u);                  /* (up to 77, but mostly a little) */
     if (sound == SOUND_BABEL) {                              /* its voices only from far inside the reverb and the echoes (the owner's) */
         fx[FX_SPACE] = 100u;
         fx[FX_SIZE] = (uint8_t)(60u + pick(&d, 41));
@@ -209,7 +210,7 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
     }
 }
 
-/* An alphabet: a letter is one stroke, bending as it goes, seven ways to bend, no two alike. The picture draws them (SCRIPT);
+/* An alphabet: a letter is one stroke, bending as it goes, seven ways to bend, no two alike. RUNES draws with them;
  * BABEL plays them */
 void shell_letters(uint32_t seed, float kap[][NJ], float *ang)
 {

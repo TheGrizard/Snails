@@ -53,9 +53,7 @@ enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
 
-typedef struct { uint8_t c, v, k, end, who, again; } said_t;         /* a syllable: its three sounds (255 none), the last of its word, whose, said before */
-
-typedef struct { int8_t x, y; uint8_t amp, c; uint16_t thread; } mark_t;         /* a pluck: across and up, -126..126; the line it is part of (0: none) */
+typedef struct { int8_t x, y; } mark_t;         /* a note: where it fell, across and up, -126..126 */
 
 typedef struct {                        /* what the eyes need of the ears */
     float tide;                         /* the breath, 0 empty .. 1 full */
@@ -67,6 +65,7 @@ typedef struct {                        /* what the eyes need of the ears */
     float loop, melt, crowd;            /* BABEL: a word going round; become a chord; everyone at once. 0..1 */
     float pace;                         /* SPEED: 1/2..2 */
     float pull;                         /* RUNES: 0..1 everything rushing to one point, -1..0 let go again */
+    uint32_t burst;                     /* how many times the music has come to something big */
     uint32_t sound;
     const shell_t *shell;
 } view_t;
@@ -87,10 +86,10 @@ void snail_speed(uint32_t v);                     /* 0..100, 50 as it was grown:
 void snail_drift(uint32_t v);                     /* 0..100, 0 as it was grown: fades, sides, crowds and gaps, out of tune, out of time */
 void snail_follow(float hz, float at);            /* a clock's beat: beats a second, and where in the beat it is now, 0..1 (< 0: not said). 0 0: let go */
 uint32_t snail_clock(uint32_t *ms);               /* the beat as a clock of 6 to the beat, 16.16; and what a millisecond adds */
-int snail_said(said_t *q);                        /* main loop: what BABEL said, a syllable at a time. 0: no more */
-int snail_mark(mark_t *m);                        /* main loop: where plucks fell. 0: no more */
+int snail_mark(mark_t *m);                        /* main loop: where notes fell. 0: no more */
+void snail_wave(int8_t *l, int8_t *r);            /* main loop: the last 512 of what is heard, every fourth sample of 22 kHz */
 #define NPLACE 6u
-void snail_place(uint32_t i, float side, float front, float dist);   /* main loop: a thing in the maze sounds: how far to the right (-1..1) and ahead (-1..1), how many steps away. dist < 0: nothing there */
+void snail_place(uint32_t i, float side, float front, float dist);   /* main loop: a light in the maze hums: how far to the right (-1..1) and ahead (-1..1), how many steps away. dist < 0: nothing there */
 int snail_note(note_t *n);                        /* where snail_render is called, after it: the notes it played. 0: no more */
 void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */

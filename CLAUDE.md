@@ -14,7 +14,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.2 heard: "a great first version", but the breathing wind "way too loud": "barely perceptible in the background" (v0.3: about
   29 dB under the rest, A-weighted, from 8; it never leads a shell). Keep it there.
 - v0.2's glowing spiral: "a bit 'ai' generated", "fairly predictable / unimaginative". So (v0.3): no spirals, tunnels, mandalas,
-  symmetry, glow or iridescence; four worlds that behave (FUR, TRAILS, SAND, LIDS: look.c), two flat inks on a dark ground; REC never
+  symmetry, glow or iridescence; worlds that behave (look.c), two flat inks on a dark ground (MAZE is in full colour, as he asked); REC never
   deals the same world twice running. New pictures: something odd with its own behaviour, not a pattern in new colours.
 - v0.3 heard and seen: LIDS his favourite, "not bothered about fur" (so REC never deals it; GLO can). Asked for (v0.4): snails with round
   tips; "more definable morphable shapes in lids" (14 drawn outlines: refused, below); PICTURE
@@ -29,18 +29,24 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   psychodosed and coming round high as hell sitting on a cloud in heaven with angels floating past" (eden.h); "improve the visuals a bit more"
   (wet trails with light and shadow, heaped sand, finer lids); GLO K2 SPEED, K4 DRIFT ("density / panning and volume fades and just making
   more weirdness"); MIDI clock and notes "on the arp menu" (ARP twice; the siblings' words). Settings version 4. DRONE and INVERSE at
-  SPEED 50, DRIFT 0, SPACE and TAPE to 60 stay bit for bit as they were: check with app/tools/render before and after.
+  SPEED 50, DRIFT 0, GRAIN 0, SPACE and TAPE to 60 stay bit for bit as they were: check with app/tools/render before and after.
 - v0.5 published; at once asked for (v0.6): "something more outlandish ... a fourth sound profile and another visualiser ... go crazy ... mind
   blowing not just you copying tropes of meditation/psychedelia". BABEL first spoke: "a neat idea but I just don't like the voices ... uncanny
   valley and ai ... stick to music ... interesting original synthesis engines and a language like melodic framework". So (v0.7) RUNES, a fifth SOUND:
   runes.h, first words made of notes (gone, see below). BABEL kept, his idea, "default to fully wet reverb": shell_fx gives it SPACE 100.
-  Never voices heard close. SCRIPT (look.c: its letters are alive) is BABEL's picture.
+  Never voices heard close. 
   Also asked for: reverb and delay that "go fully wet": SPACE and TAPE past 60 (plain, drain in snail.c).
 - v0.7's first RUNES (never released, but pushed): "I like the plinky noise but there's this slow random pitched portamento kind of vocal moaning that
   is awful"; its second, interlocking loops: "I asked you to break the mould and you are using quite predictable tropes I want something really
-  exciting". So the third (runes.h): drawings heard, plinks only, nothing held, no loop, no beat, NOTHING SLIDES. SLAB is its picture ("Amazing", told of it).
+  exciting". So the third (runes.h): drawings heard, plinks only, nothing held, no loop, no beat, NOTHING SLIDES. Its picture, SLAB, is gone (below).
 - Asked for with it: "a 3d maze ... like the old 3d maze on windows ... but higher res"; "it would be cool if the binaural panning could place
   distant objects as you move around". So MAZE (look.c) and its things (snail.c, places). Its walls are our own: never Microsoft's pictures.
+- Then, still before v0.7's release: "I want Eden to be big orchestra not mellow gongs" (eden.h, from scratch: no bells, no angels, nobody slides). "Drop slab
+  script and fur" (gone). SAND: "audio waveforms waves in the shapes". MAZE: no runes on its walls; "mysterious dark smoky ... neon psychedelic
+  lights ... horror but psychedelic"; "not strobe effects but maybe full screen colour flash"; "coloured light coming from round the corner";
+  shown two mockups, comic and normal: "if you think comic is better go for it"; the figure "black and just the back of it disappearing round the corner so
+  you never fully see it ... as if you are following it"; the lights "like a neon outline of where you have walked". GRAIN: "I can't really hear
+  that grain is doing anything" (it only worked on the tape): now a cloud of its own, from 0. Settings version 5.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
@@ -56,7 +62,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's and Runes' CPU, the frame rate since v0.5 (MAZE and SLAB above all), MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's and Runes' CPU, the frame rate since v0.5 (MAZE above all), MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 

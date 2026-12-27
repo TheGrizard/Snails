@@ -9,7 +9,7 @@
 #define SET_MAGIC 0x314C4E53u            /* "SNL1" */
 typedef struct {
     uint32_t magic;
-    uint32_t version;                    /* 4 (3: before SPEED, DRIFT and MIDI; 2: before GLO and FX; 1: before USB AUDIO) */
+    uint32_t version;                    /* 5 (4: before GRAIN by itself and MAZE; 3: before SPEED, DRIFT and MIDI; 2: before GLO and FX; 1: before USB AUDIO) */
     uint32_t seed;                       /* the shell it was on when it was last stopped */
     uint8_t usb_full, usb_lvl;           /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN); GAIN 0..100 */
     uint8_t picture, sound;              /* GLO: 0 REC deals it, or 1 + a world (PICTURE); SOUND_* */
@@ -39,9 +39,9 @@ enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings 
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
 static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
-#define NPICTURE 8
-static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "FUR", "SCRIPT", "SLAB", "MAZE"};
-static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_FUR, W_SCRIPT, W_SLAB, W_MAZE};
+#define NPICTURE 5
+static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE};
 #define WORD_H 26u
 static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the words, to fade them over it */
 
@@ -49,7 +49,7 @@ static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the word
 /* CLOCK, as on the siblings: INT its own pulse; IN follows a clock from USB or the MIDI jack (a pulse of Snails' is a sixteenth, or
  * whichever doubling or halving of one it can sit still at), start and stop with it; OUT sends its own, start and stop too.
  * NOTES OUT: what the shell plays, on three channels in a row: DRONE the foot, the drops, the line; INVERSE the left ear, the
- * right, the low pair; EDEN the strings, harp and bells, the angels. All in the audio's time, but the clock out: the tick's */
+ * right, the low pair; EDEN the strings, harp and short bows, the theme. All in the audio's time, but the clock out: the tick's */
 static struct {
     struct { uint8_t on, ch, note; uint16_t left; } held[24];
     uint32_t t[25], n, count, per, ago, was_play, was_out, was_notes;      /* CLOCK IN: its last 25 clocks; how many to a pulse */
@@ -223,8 +223,7 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 static void chosen(void)                 /* GLO's and FX's settings, to the picture and the sound */
 {
     uint32_t i;
-    /* (left to REC, BABEL is written down and RUNES are cut: they were made for each other) */
-    look_pick(set.picture ? WORLD[set.picture] : set.sound == SOUND_BABEL ? W_SCRIPT : set.sound == SOUND_RUNES ? W_SLAB : -1);
+    look_pick(WORLD[set.picture]);
     snail_sound(set.sound);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
@@ -237,7 +236,7 @@ void app_init(void)
 {
     const uint8_t *id = plat_chip_uid();
     uint32_t i;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version < 1u || set.version > 4u) {
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.version < 1u || set.version > 5u) {
         set.magic = SET_MAGIC;
         set.version = 0u;
         set.seed = 0u;
@@ -251,7 +250,7 @@ void app_init(void)
         set.picture = 0u;
         set.sound = SOUND_DRONE;
         for (i = 0; i < NFX; i++)
-            set.fx[i] = i == FX_SIZE ? 60u : i == FX_GRAIN ? 25u : 0u;
+            set.fx[i] = i == FX_SIZE ? 60u : 0u;
         set.version = 3u;
     }
     if (set.version < 4u || set.speed > 100u || set.drift > 100u || set.clock >= NCLOCK || set.notes > 1u || set.chan > 13u) {
@@ -263,6 +262,13 @@ void app_init(void)
         set.pad[0] = set.pad[1] = set.pad[2] = 0u;
         set.rsv[0] = 0u;
         set.version = 4u;
+    }
+    if (set.version < 5u) {                                              /* from before GRAIN was a thing of its own, and FUR (4) went */
+        if (set.picture > 3u)
+            set.picture = 0u;
+        if (!set.fx[FX_TAPE])
+            set.fx[FX_GRAIN] = 0u;                                       /* (it did nothing then: so it does nothing now, until it is turned) */
+        set.version = 5u;
     }
     for (i = 0; i < NFX; i++)
         set.fx[i] = set.fx[i] > 100u ? 100u : set.fx[i];
@@ -644,7 +650,7 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
         }
     } else if (ui.shown == PG_GLO) {
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "COMING ROUND ON A CLOUD" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);

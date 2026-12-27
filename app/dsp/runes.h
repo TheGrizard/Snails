@@ -310,7 +310,7 @@ static void strings_ring(const float *l, const float *r)
 
 /* ---- one plink ---- */
 static int32_t top_step(void) { return 4 * (int32_t)S()->ndeg; }          /* four octaves of it: from the root's second to its sixth */
-static void plink(int32_t st, float pan, float amp, float secs, uint32_t c, uint32_t wait, uint32_t who, uint32_t thread)
+static void plink(int32_t st, float pan, float amp, float secs, uint32_t c, uint32_t wait, uint32_t who)
 {
     const shell_t *s = S();
     float lg, hz, lo = 1e9f;
@@ -326,7 +326,7 @@ static void plink(int32_t st, float pan, float amp, float secs, uint32_t c, uint
     hz = s->root * fm_exp2f(lg);
     amp *= faded(who, 1.0f) * span(0.85f, 1.0f);
     tell(hz < 170.0f ? 2u : pan > 0.0f ? 1u : 0u, hz, amp, 0.2f);
-    mark_down(pan, (float)st / (float)top * 2.0f - 1.0f, amp, c, thread);
+    mark_down(pan, (float)st / (float)top * 2.0f - 1.0f);
     R.busy += 0.055f;
     /* what it does to its neighbours: a step either side, a fifth, an octave */
     node = st * (int32_t)(NODE - 1u) / top;
@@ -374,7 +374,7 @@ static void slide(void)
                 R.rest[i] = wild ? 0.26f : 0.16f;
                 if (R.charge[i] > 0.10f)
                     plink((int32_t)i * top_step() / (int32_t)(NODE - 1u) + (int32_t)die(2), 0.95f * isin((uint32_t)(((float)i * 0.137f + E.orbit) * 65536.0f) << 16), R.charge[i] * 0.55f, 0.35f,
-                          8u + (i * 5u + R.count) % 12u, die(N2), 5u, 0u);
+                          8u + (i * 5u + R.count) % 12u, die(N2), 5u);
             }
         }
     }
@@ -482,7 +482,7 @@ static void drawing(void)
             gap = (when(g, fm_minf(1.0f, s + 1.0f / (float)g->m)) - when(g, s)) * g->secs;
             amp = g->amp0 + (g->amp1 - g->amp0) * s;
             if ((uint32_t)st != g->last || gap > 0.09f)        /* (hurrying, it doesn't stammer) */
-                plink(st, g->pan + x * g->wide, amp, 0.22f + fm_minf(gap * 1.6f, 0.75f), g->c[j], wait, i, g->id);
+                plink(st, g->pan + x * g->wide, amp, 0.22f + fm_minf(gap * 1.6f, 0.75f), g->c[j], wait, i);
             g->last = (uint32_t)st;
             g->k++;
         }
@@ -532,7 +532,7 @@ static void dropping(void)
         d->t -= DT * E.rate;
         if (d->t > 0.0f)
             continue;
-        plink(d->st, d->pan, d->amp, fm_minf(0.25f + d->gap, 0.9f), d->c, die(N2 / 4u), 4u, 0u);
+        plink(d->st, d->pan, d->amp, fm_minf(0.25f + d->gap, 0.9f), d->c, die(N2 / 4u), 4u);
         d->t += d->gap;
         if (d->on == 1u) {
             d->gap *= d->keep;
@@ -605,7 +605,7 @@ static void scene(uint32_t s)
 static void ground(float amp)                                  /* a low stone or two, where the ground is */
 {
     int32_t n = (int32_t)S()->ndeg;
-    plink(R.home ? n / 2 : 0, 0.0f, amp, 1.0f, 8u + die(12), 0u, 6u, 0u);
+    plink(R.home ? n / 2 : 0, 0.0f, amp, 1.0f, 8u + die(12), 0u, 6u);
 }
 static void runes_born(void)
 {
@@ -656,10 +656,11 @@ static void runes(void)
             static const int32_t CH[7] = {0, 1, 2, 3, 4, 5, 6};
             int32_t deg = (int32_t)S()->ndeg;
             ground(1.0f);
+            bursts++;
             for (i = 0; i < 7u; i++)
                 if (sweet(CH[i] % deg) > 0.5f)
                     for (k = 1; k < 4u; k++)
-                        plink(CH[i] % deg + (int32_t)k * deg, (float)((i * 3u + k * 2u) % 7u) * 0.3f - 0.9f, 0.62f, 1.1f, 8u + die(12), die(N2), 6u, 0u);
+                        plink(CH[i] % deg + (int32_t)k * deg, (float)((i * 3u + k * 2u) % 7u) * 0.3f - 0.9f, 0.62f, 1.1f, 8u + die(12), die(N2), 6u);
             for (i = 0; i < NDRAW; i++)
                 R.dr[i].on = 0u;
             scene(HUSH);
@@ -667,7 +668,7 @@ static void runes(void)
     } else if (R.scene == STORM) {
         to = 2.3f;
         if (R.gap <= 0.0f && R.at < R.len) {
-            plink((int32_t)die((uint32_t)top), span(-0.9f, 0.9f), 0.8f, 0.5f, 8u + die(12), 0u, 5u, 0u);
+            plink((int32_t)die((uint32_t)top), span(-0.9f, 0.9f), 0.8f, 0.5f, 8u + die(12), 0u, 5u);
             R.gap = span(0.8f, 2.6f);
         }
     } else if (R.scene == HUSH) {

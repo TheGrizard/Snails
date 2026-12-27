@@ -4,11 +4,10 @@
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
-world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; sand
-creeping on a shaken plate; an alphabet nobody has ever read, whose letters are alive; a slab that the notes are cut into; or a maze to be lost
-in, where things sound from where they stand.
+world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; shapes
+drawn in sand by the sound's own waves; or a dark maze full of smoke and neon, and somebody just ahead of you in it.
 
-![The maze, the slab, script, lids, trails and sand](docs/shells.png)
+![The maze, sand, lids and trails](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -34,26 +33,25 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, FUR, SCRIPT, SLAB, MAZE), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
-| **FX** | reverb (SPACE, SIZE) and granular tape delay (TAPE, GRAIN) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE), SPEED, SOUND (DRONE, INVERSE, EDEN, BABEL, RUNES) and DRIFT (how far it strays) |
+| **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
 
 **INVERSE** is the drone's other half: no held sound at all. Each ear gets different sounds, and the rhythm is only there once your brain
 has put the two together. Headphones, always.
 
-**EDEN** is an orchestra heard while coming round: strings, a choir that hums and then opens, a horn, harp runs, bells far off, and angels
-who sing as they float past your head. It starts under, dull and swimming, and surfaces.
+**EDEN** is a full orchestra: strings in six parts, horns, trombones and trumpets, flute and oboe, timpani, a harp, and a choir when everybody
+is in. Each shell makes up its own theme, and it comes back: one player has it, then the strings, then the brass at the top of a great swell.
 
 **BABEL** is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is
 nothing near you: only what the reverb and the echoes have made of them.
 
 **RUNES** is drawings, heard. Each rune is a line drawn in the air round your head by a shower of plinks: left and right is where you hear
 it, up and down is pitch. Some take ten seconds and fill the whole space, some are over in a third of one. No beat, no loop, nothing held.
-SLAB shows every plink being cut where you hear it.
 
-**MAZE** is the picture you can hear. Things stand about in it, and each has a sound of its own that stays where it is: faint and full of echo
-a long way off, then nearer, past one ear, and behind you. Headphones.
+**MAZE** is the picture you can hear. The only light in it is neon, seen in the smoke round a corner before you reach it, and each piece hums
+from where it hangs: faint, nearer, past one ear, behind you. On a wall, the neon is a map of the way you have just walked. Headphones.
 
 HOME also shuts a page. Nothing else does anything, on purpose. The keys only breathe. Stop with PLAY before switching off and wait a second:
 the same shell is there next time.

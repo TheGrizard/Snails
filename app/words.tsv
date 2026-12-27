@@ -16,7 +16,6 @@ REC PICKS	rec picks
 LIDS	lids
 TRAILS	trails
 SAND	sand
-FUR	fur
 DRONE	drone
 INVERSE	inverse
 PROCESSOR	processor
@@ -28,7 +27,5 @@ OUT	clock out
 ON	on
 OFF	off
 BABEL	Babel
-SCRIPT	script
 RUNES	runes
-SLAB	slab
 MAZE	maze

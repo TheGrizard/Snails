@@ -12,12 +12,12 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It pulses**, sinking to four or five a second, as thirty-five oscillators fall into step.
 - **It surrounds you** on headphones: true binaural tones, and sounds that circle your head.
 - **It records** straight into a computer over USB, in stereo.
-- **It draws in the air**: RUNES is shapes made of plinks, traced round your head, and SLAB shows each one being cut where you hear it.
-- **It gets you lost**: a 3D maze, steered by the music, with things in it that sound from where they stand and go past your ears as you walk.
-- **It goes to heaven**: EDEN is an orchestra heard while coming round, with angels who sing as they float past.
+- **It draws in the air**: RUNES is shapes made of plinks, traced round your head.
+- **It gets you lost**: a 3D maze of smoke and neon, steered by the music. The lights hum from where they hang and go past your ears, they are maps of where you have walked, and somebody is always just ahead.
+- **It fills a hall**: EDEN is a full orchestra, with a theme of its own in every shell, and a climax worth waiting for.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
-- **It opens up**: a vast reverb and a granular tape delay.
-- **It shows you a small world**: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, shaken sand, living letters, a carved slab, a maze.
+- **It opens up**: a vast reverb, a tape delay and a cloud of grains.
+- **It shows you a small world**: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, sand drawn by the sound itself, a maze.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.
