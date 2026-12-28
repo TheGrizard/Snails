@@ -193,7 +193,9 @@ void shell_grow(shell_t *s, uint32_t seed)
 uint32_t shell_sound(uint32_t seed)
 {
     uint32_t h = (seed ^ 0x51A115u) * 2654435769u;
-    return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % NSOUND;
+    if (((h ^ h >> 13) * 0x297A2D39u >> 9) % 7u == 0u)       /* (one in seven; the rest as they were before it came, so that a shell that is kept keeps its sound, mostly) */
+        return SOUND_FATHOM;
+    return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % SOUND_FATHOM;
 }
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
 {
@@ -212,6 +214,12 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
         fx[FX_SIZE] = (uint8_t)(60u + pick(&d, 41));
         fx[FX_TAPE] = (uint8_t)(72u + pick(&d, 29));
         fx[FX_GRAIN] = (uint8_t)(35u + pick(&d, 51));
+    }
+    if (sound == SOUND_FATHOM) {                             /* a very large room, and nothing to chop it up */
+        fx[FX_SPACE] = (uint8_t)(52u + pick(&d, 34));
+        fx[FX_SIZE] = (uint8_t)(70u + pick(&d, 31));
+        fx[FX_TAPE] = (uint8_t)pick(&d, 34);
+        fx[FX_GRAIN] = (uint8_t)pick(&d, 16);
     }
 }
 

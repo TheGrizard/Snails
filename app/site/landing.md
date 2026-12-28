@@ -15,10 +15,11 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It draws in the air**: RUNES is shapes made of plinks, traced round your head.
 - **It gets you lost**: an empty building in 3D, steered by the music: dead strip lights, neon that maps where you have walked and hums past your ears, things that shouldn't be there, and somebody always just ahead.
 - **It leaves the music on**: LIMINAL is a tune for nobody, through the walls of a place that ought to have people in it.
+- **It goes under**: FATHOM is the bottom of the sea, with clangs a long way off, and a drowned city whose windows light up as each one passes.
 - **It fills a hall**: EDEN is a full orchestra, with a theme of its own in every shell, and a climax worth waiting for.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.
 - **It opens up**: a vast reverb, a tape delay and a cloud of grains.
-- **It shows you a small world**: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, windblown sand in shapes that never settle, neon paint dripping into water with every note a drop, a wood cut in lino, an empty building.
+- **It shows you a small world**: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, windblown sand in shapes that never settle, neon paint dripping into water with every note a drop, a wood cut in lino, an empty building, a city under the sea.
 - **It never repeats**, and never does anything suddenly.
 
 Never while driving. It is an instrument, not a medical device.

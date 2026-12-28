@@ -69,6 +69,10 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.9 on his FM-1: WOOD "only 7 frames", MAZE "16frames", "still a bit of shakiness and jumping" (25 to 30 had been reckoned: x86 instruction counts say little about this chip; never
   promise a frame rate, ask for HOME's DRAWING numbers). Asked for: MAZE "smoother edges" and "a bit more contrast". So (v0.10): wood.h and maze_band rebuilt; every edge in the MAZE soft; GAIN, BLACK;
   its floor and strip lights had been drawn at a quarter of their distance since v0.7 and slid past at the wrong speed: put right.
+- Asked for next (28 December, v0.10 not yet published): "I read a house at the bottom of a lake by Josh Malerman ... an underwater visual for like a sunken city with some underwater deep sea drones and
+  distant noises and clangs". So FATHOM (fathom.h), the seventh SOUND, and SUNKEN (sunken.h), its picture (always together at REC PICKS). Ours, nothing of the book's. Metal, never whales or voices: nothing
+  slides, nothing moans. The clangs are far off and have no edge. The one idea: a clang is a ring of light, and the windows come on behind it. Not heard by him yet.
+- Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
@@ -84,8 +88,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes' and Liminal's CPU, the frame rate and HOME's DRAWING numbers since v0.10 (WOOD and MAZE above all), MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's and Fathom's CPU, the frame rate and HOME's DRAWING numbers since v0.10 (WOOD and MAZE above all), MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

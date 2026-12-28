@@ -9,7 +9,7 @@ heaped by the wind, in a screen full of sand; neon paint dripping into dark wate
 cut in lino; or an empty building with no way out, neon where
 there should be none, and somebody just ahead of you in it.
 
-![The wood, rain, the maze, sand, lids and trails](docs/shells.png)
+![The drowned city, the wood, rain, the maze, sand, lids and trails](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -35,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD), SPEED, SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL) and DRIFT (how far it strays) |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN), SPEED, SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM) and DRIFT (how far it strays) |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -54,6 +54,12 @@ it, up and down is pitch. Some take ten seconds and fill the whole space, some a
 
 **LIMINAL** is a building with nobody in it. Two rooms away an old piano is playing for no one, off a tape that has been going round for thirty years:
 more of it when a door opens, less when it shuts. It sticks; it stops; it starts again somewhere else. Somebody walks about upstairs.
+
+**FATHOM** is the bottom of the sea: a low drone with most of it kept back by the water, and a long way off something is struck. A hull, a pipe, a hatch, a chain
+running out. Metal leans on metal and creaks. Something very large goes by.
+
+**SUNKEN** is where that is: a drowned city, drifted through, over the roofs and down into the streets. Each clang comes from a tower you can see, and goes out
+through the water as a ring of light; behind it, for a few seconds, the windows are lit.
 
 **MAZE** is the picture you can hear: empty rooms, doorways, carpet, strip lights, some of them dead, and things that have no business to be there. Neon
 hums from where it hangs, past one ear and then behind you, and on a wall it is a map of the way you have just walked. With LIMINAL on, the tune

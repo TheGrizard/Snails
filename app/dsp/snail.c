@@ -226,7 +226,7 @@ static float astray(float lg) { return stray(0.30f * drift) ? lg + (unit() < 0.5
 /* Where each note fell, for the picture (the maze goes that way) */
 #define NMARKED 32u
 static mark_t marked[NMARKED];
-static uint32_t marked_w, marked_r, bursts;
+static uint32_t marked_w, marked_r, bursts, clangs;
 static void mark_down(float x, float y)
 {
     mark_t *m = &marked[marked_w % NMARKED];
@@ -397,6 +397,8 @@ static void eden_born(void);
 static void babel_born(void);
 static void runes_born(void);
 static void liminal_born(void);
+static void fathom_born(void);
+static float send_l[N], send_r[N];
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
@@ -485,6 +487,8 @@ static void born(void)                            /* the shell just swapped in: 
         E.hd[i][0].pos = E.hd[i][1].pos = 0.0f;
         E.hd[i][0].rate = E.hd[i][1].rate = 1.0f;
     }
+    for (i = 0; i < N; i++)                                 /* (DRONE and INVERSE don't write to these: the last block of the sound before went round and round in the reverb) */
+        send_l[i] = send_r[i] = 0.0f;
     inverse_born();
     drift_born();
     if (E.mode == SOUND_EDEN)
@@ -495,8 +499,10 @@ static void born(void)                            /* the shell just swapped in: 
         runes_born();
     if (E.mode == SOUND_LIMINAL)
         liminal_born();
+    if (E.mode == SOUND_FATHOM)
+        fathom_born();
     hush();
-    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
+    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
     E.lev = 1.0f;
 }
 
@@ -609,7 +615,7 @@ static void clocks(void)
         to = E.age < s->on[i] ? 0.0f : w * (i == O_SWARM ? 1.0f + 0.15f * sky : fm_maxf(0.0f, 0.78f + 0.5f * sky));
         to = faded(i, to);
         if (E.mode != SOUND_DRONE)                        /* no drone: only the trail, behind what the inverse plays, or Eden */
-            to = i == O_TRAIL && E.mode != SOUND_RUNES && E.mode != SOUND_LIMINAL ? 0.26f + 0.34f * w : 0.0f;       /* (RUNES has none: slowed down and backwards, it moans) */
+            to = i == O_TRAIL && E.mode != SOUND_RUNES && E.mode != SOUND_LIMINAL && E.mode != SOUND_FATHOM ? 0.26f + 0.34f * w : 0.0f;       /* (RUNES has none: slowed down and backwards, it moans) */
 #ifdef SNAIL_TOOL
         to *= sn_solo[i];
 #endif
@@ -1319,8 +1325,9 @@ static void inverse(void)
 #include "babel.h"
 #include "runes.h"
 #include "liminal.h"
+#include "fathom.h"
 #undef TYPES
-static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; } one;
+static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; } one;
 static void clear(void *p, uint32_t n) { uint8_t *b = p; while (n--) *b++ = 0u; }
 #include "eden.h"
 #include "turning.h"
@@ -1791,7 +1798,7 @@ static void places(void)
     uint32_t i, k, heard = 0;
     if (!places_used)
         return;
-    for (k = E.mode == SOUND_LIMINAL ? 1u : 0u; k < NPLACE; k++) {         /* (there, the first of them is where the music is) */
+    for (k = E.mode == SOUND_FATHOM ? 2u : E.mode == SOUND_LIMINAL ? 1u : 0u; k < NPLACE; k++) {         /* (there, the first of them is where the music is; and in FATHOM, what is struck, and what goes by) */
         place_t *p = &stood[k];
         float to = place_to[k].dist, hz, near_, l, r, f, dl, dr, df, cl, cr, dull;
         int32_t sl, sr;
@@ -1860,6 +1867,7 @@ static void places(void)
         places_used = 0u;
 }
 #include "liminal.h"
+#include "fathom.h"
 static void block(void)
 {
     uint32_t i;
@@ -1878,6 +1886,8 @@ static void block(void)
         runes();
     else if (E.mode == SOUND_LIMINAL)
         liminal();
+    else if (E.mode == SOUND_FATHOM)
+        fathom();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -1917,9 +1927,9 @@ static void block(void)
         outr[i] = y;
     }
     ms *= 0.25f / FN;
-    E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL ? 0.9f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode == SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL ? 0.9f : E.mode == SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
@@ -2027,6 +2037,7 @@ void snail_view(view_t *v)
     v->crowd = E.mode == SOUND_BABEL || E.mode == SOUND_RUNES ? T.v_crowd : 0.0f;
     v->pace = E.tempo;
     v->burst = bursts;
+    v->clang = clangs;
     v->pull = E.mode == SOUND_RUNES ? one.runes.pull : 0.0f;
     v->sound = E.mode;
     v->shell = &shells[E.cur];
@@ -2089,6 +2100,22 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
             hz[n] = S()->root * 4.0f;
             amp[n++] = 0.10f;
         }
+        return n;
+    }
+    if (E.mode == SOUND_FATHOM) {
+        for (i = 0; i < FVO && n < max; i++)
+            if (one.fathom.v[i].l + one.fathom.v[i].r > 0.01f) {
+                hz[n] = S()->root * fm_exp2f(one.fathom.v[i].lg);
+                amp[n++] = one.fathom.v[i].l + one.fathom.v[i].r;
+            }
+        for (i = 0; i < FBODY; i++)
+            for (j = 0; j < 8u && n < max; j += 2u) {
+                float a = 6.0f * (fm_fabsf(one.fathom.b[i].x[j]) + fm_fabsf(one.fathom.b[i].y[j]));
+                if (a > 0.01f) {
+                    hz[n] = one.fathom.b[i].hz * FMODES[one.fathom.b[i].kind][j / 2u];
+                    amp[n++] = fm_minf(a, 0.6f);
+                }
+            }
         return n;
     }
     if (E.mode >= SOUND_BABEL) {

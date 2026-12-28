@@ -23,7 +23,7 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
-**The picture.** Six small worlds, one to a shell; each a thing that behaves. Five are drawn in two flat inks. *Trails*: seven snails, each a
+**The picture.** Seven small worlds, one to a shell; each a thing that behaves. Four are drawn in two flat inks. *Trails*: seven snails, each a
 stretch of the drone's pitch; a trail is as wide as its voice was loud, round, wet and lit low from one side, and they follow one another's
 trails until they tire of it. *Lids*: murk made of grain, and in it a shape of 22 soft hills and hollows under one low light. They lean towards
 the places a face's would have and mostly don't reach them; each part comes into focus, and goes out of it, in its own time. An eye tires of it,
@@ -43,7 +43,7 @@ The next eight blocks of the walk are settled ahead (towards the side the last n
 always goes round the corner that we will: put there while it is still out of sight, at least four blocks off, most of the way round already; a few soft
 smudges and a longer one along the floor. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
 0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
-REC deals lids (most often), rain, the wood, the maze, then trails and sand.
+REC deals the drowned city one time in six; else lids (most often), rain, the wood, the maze, then trails and sand.
 
 **Speed.** The screen takes about 21 ms to send. It is drawn in eight bands of thirty rows, in one half of the canvas while the other is still going out
 (v0.9; before, that time was only waited for). MAZE works out every other column and the RAIN a colour to each cell of water, and what is between is
@@ -69,6 +69,14 @@ apart; when we are twice as near there is room for another between two, which st
 lines of a flow past a disc. Somebody is a patch where cuts are narrower: tall and straight, then a head and shoulders, then straight again, over
 6.5 s, only where the path bends enough, with its shadow away from the moon; every 13 to 26 s at most. Trunks within three units close up, black, as they
 pass: white cuts going by there flickered.
+
+*Sunken* (sunken.h): a town on a plan of 64 x 64 squares, each with a height at its four corners, so that roofs slope: houses, a few towers, churches with a
+spire, domes, squares; three in ten have a corner down. For every other column one line is walked outward from the eye, and only what stands higher than all
+before it is drawn, so no dot is drawn twice. Colour is worked out at each end of a stretch and added on between, in full colour, at half the screen's
+width, which fills fb exactly. We drift: every 1.3 s the most open of eleven ways is chosen, the turn is never over 0.026 of a circle a second, and the
+depth goes between the street and the roofs, up in time for whatever is ahead. A blow starts at a tall building 5 to 12 squares off and spreads at about 2 squares a second as a ball of light with nothing in it, brightest at its
+edge, fading over 30; what it has passed is lit by it for two and a half squares, and two windows in five come on behind it, each in its own
+moment, and go. Something 11 squares long goes by every 35 to 80 s, only ever a darkening. Weed, and 110 flecks always coming down. x86, millions a frame: 4.2; flashes at most 2 a second in what was tried.
 
 **The neon's hum** (snail.c, places). The picture says where each lamp is (side, ahead, how many steps); the sound gives each ear its own delay (up to
 0.66 ms), its own dulling, loudness by distance, less top when it is behind, and an echo that hardly falls with distance, so that far things are
@@ -111,6 +119,12 @@ one, two or three pulses, so that it is never under a third of a second, and it 
 round of a wave made of the overtones of 120 Hz, 1 to 34, as strong as each was in a recording of a real one the owner sent (only measured; nothing of it is
 in the firmware), and hiss that swells with it; they flutter for a second as they catch, and come and go. The maze's neon is 16 dB down here, so that nothing is held.
 
+**Fathom** (GLO, SOUND; fathom.h). All at 11 kHz: water has no top. Six voices on the shell's low waves, 20 to 42 s each, a tenth of a beat a second apart in the two ears, through two poles at about 200 Hz
+that wander and sink with the depth; two sines at three times the root, one an ear, a pulse apart. Three bodies, each twelve modes (six places, as plates, free bars, shells and links have them,
+each twice, a hair apart, so it wavers), decaying over 4 to 12 s, the high ones first. A blow is a scrape under a bump that takes 6 ms to rise: 20 to 50 ms before it is loud. Heard at the further ear up to
+0.66 ms later and duller, duller with distance, and again after 74 and 131 ms. One every 9 to 24 s, an answer after about half. Strain: 26 to 75 slips, 6 to 30 a second, on a body that keeps its notes: nothing
+slides. What goes by: the root, a fifth and an octave and a half over it, swelling at the pulse. The rush of water is some 40 dB down. It is the lightest of the sounds.
+
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
 dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50
 and 0 the sound is bit for bit what it was without them.
@@ -138,7 +152,7 @@ keeps five to eight steps.
   of the FM-1; Babel less than the drone. These are estimates: HOME shows the real figure.
 - Runes now costs about a third more than the drone. Notes that had died away went on being worked out in numbers too small to matter, which
   cost the inverse and Eden about half their time on a computer; stopped in v0.7, the sound the same bit for bit.
-- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most; the maze about three times lids, rain a little less than the maze, the wood about the same).
+- The picture: 0.5 to 3 million x86 instructions a frame (trails least, sand and lids most; the maze about three times lids, rain a little less than the maze, the wood and the drowned city about the same).
 - Memory, from v0.6's FM-1 build (refused: it left 7,948 bytes of the pool, and 8,192 must be spare): 328 of 336 KB of pool, 77 of 96 KB of
   RAM, the program 186 KB. Since then the word that goes round is 2 KB
   shorter, and EDEN, BABEL and RUNES share their RAM; tests/run_tests.sh now counts.

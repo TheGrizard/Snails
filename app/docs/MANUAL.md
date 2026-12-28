@@ -27,9 +27,11 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![The wood, rain, the maze, sand, lids and trails](img/shells.png)
+![The drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
+- **Sunken**: a drowned city, drifted through, over the roofs and down into the streets. Now and then a ring of light goes out through the water, and behind it
+  the windows come on for a few seconds. Something very large goes by between the towers.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
 - **Sand**: a whole screen of it, in a low light, with the wind blowing. It heaps up round something that never keeps its shape: ridges open,
   swell with what is sounding, run together, part, and blow away. Their edges carry the wave of what you are hearing, live.
@@ -58,9 +60,9 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN or WOOD.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD or SUNKEN.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES or LIMINAL. The shell you are on dissolves into its other self.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL or FATHOM. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -100,6 +102,12 @@ you hear is what comes through the walls: more when a door opens, less when it s
 middle, and there is next to nothing, a strip light perhaps; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and
 stops. A telephone rings, a long way off, and nobody answers it. With PICTURE at REC PICKS you are always in the MAZE, and there the tune has a
 place: you walk towards it, and away.
+
+**FATHOM** is the bottom of the sea. A drone lies under everything, dark, each of its voices let up over a quarter of a minute and let down again, with a true
+binaural beat beneath. Over it, a long way off, things are struck: a hull, a pipe, a hatch that bounces, a chain running out. Nothing has an edge; the water
+keeps it. Each blow is heard again off the bottom and off the surface, and sometimes something answers from the other side. In between, metal leans on metal
+and creaks, and now and then something very large goes past, purring. With PICTURE at REC PICKS you are always in the city, SUNKEN, and there each blow comes from the
+tower the light comes from. With another sound on, SUNKEN's rings are set off by its notes.
 
 ## FX: reverb and tape
 
@@ -160,6 +168,7 @@ Press **ARP** twice. (A third press shuts it.)
 | BABEL | one voice | another | the lowest |
 | RUNES | plinks on the left | plinks on the right | the low ones |
 | LIMINAL | the chords | the tune | the bass |
+| FATHOM | the drone | what is struck | |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.
