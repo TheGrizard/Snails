@@ -245,7 +245,7 @@ int main(void)
         CHECK(step < 0.2, "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }
-    /* SPEED and DRIFT at their ends, the seven sounds, turned while playing: level, no clicks, notes let go of */
+    /* SPEED and DRIFT at their ends, the eight sounds, turned while playing: level, no clicks, notes let go of */
     for (seed = 0; seed < 4 * NSOUND; seed++) {
         static const uint32_t SP[4] = {0, 100, 50, 100}, DR[4] = {0, 0, 100, 100};
         double e = 0, worst = 0, was = 0, quiet = 0;
@@ -272,12 +272,36 @@ int main(void)
             if (fails > 20) return 1;
         }
         printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / NSOUND], DR[seed / NSOUND],
-               seed % NSOUND == 0 ? "drone" : seed % NSOUND == 1 ? "inverse" : seed % NSOUND == 2 ? "Eden" : seed % NSOUND == 3 ? "Babel" : seed % NSOUND == 4 ? "Runes" : seed % NSOUND == 5 ? "Liminal" : "Fathom", 10 * log10(e), quiet / 172 / 1.3, worst, on);
+               seed % NSOUND == 0 ? "drone" : seed % NSOUND == 1 ? "inverse" : seed % NSOUND == 2 ? "Eden" : seed % NSOUND == 3 ? "Babel" : seed % NSOUND == 4 ? "Runes" : seed % NSOUND == 5 ? "Liminal" : seed % NSOUND == 6 ? "Fathom" : "Stratus", 10 * log10(e), quiet / 172 / 1.3, worst, on);
         CHECK(10 * log10(e) > (seed % NSOUND == SOUND_LIMINAL ? -36 : -30) && 10 * log10(e) < (seed % NSOUND == SOUND_LIMINAL ? -20 : -11), "SPEED or DRIFT: the level");
         CHECK(worst < (seed % NSOUND == 2 ? 0.3 : 0.2), "a click");
         CHECK(on > 5, "no notes");
     }
     snail_speed(50); snail_drift(0);
+    /* SPEED in beats a minute: exactly that many, whatever the sound and DRIFT; and the breath turns on a beat, both ways */
+    for (seed = 0; seed < NSOUND; seed++) {
+        static const uint32_t BPM[8] = {60, 30, 72, 150, 100, 45, 61, 66};
+        double off = 0, was = 0;
+        uint32_t b0 = 0, breaths = 0, in_, n;
+        snail_sound((int)seed); snail_drift(seed == 2 ? 100 : 0); snail_bpm(BPM[seed]);
+        snail_init(seed * 31 + 2); snail_play(1);
+        for (i = 0; i < 172 * 200; i++) {
+            snail_render(lr, 256, 1.0e6f);
+            if (i == 172 * 20) b0 = E.beats;
+            n = snail_breath(&in_);
+            if (i > 172 * 60 && (inhale || (was < (double)in_ / n && E.tide_ph >= (float)in_ / (float)n))) {       /* it turns here: how far from a beat? */
+                double at = (E.beats & 3u) + E.beat_ph / 4294967296.0, d = at > 2 ? 4 - at : at;
+                breaths += inhale;
+                if (d * 15 / BPM[seed] > off) off = d * 15 / BPM[seed];
+            }
+            was = E.tide_ph;
+        }
+        CHECK(fabs((E.beats - b0) - (i - 172 * 20) * 256 / 44100.0 * BPM[seed] / 15.0) < 1.5, "%u BPM: %u pulses", BPM[seed], E.beats - b0);
+        CHECK(breaths >= 10 && breaths <= 22, "%u BPM: %u breaths in 140 s", BPM[seed], breaths);
+        CHECK(off < 0.12, "%u BPM: the breath turns %.2f s from a beat", BPM[seed], off);
+        if (seed < 3) printf("%u BPM: exact; a breath of %u beats, %u in, turning within %.0f ms of one\n", BPM[seed], n, in_, off * 1000);
+    }
+    snail_bpm(0); snail_drift(0);
     /* any sound, and then DRONE: nothing of the old one goes on in the reverb (it did: the last block of it, round and round) */
     for (seed = 1; seed < NSOUND; seed++) {
         snail_sound((int)seed); snail_init(5); snail_play(1);
@@ -360,7 +384,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
         }
-        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 6 ? "Fathom" : seed == 5 ? "Liminal" : seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
+        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 7 ? "Stratus" : seed == 6 ? "Fathom" : seed == 5 ? "Liminal" : seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
         CHECK(10 * log10(e) > (seed == SOUND_LIMINAL ? -36 : -28) && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < (seed == 2 ? 0.3 : 0.2), "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);

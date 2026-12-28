@@ -35,10 +35,15 @@ wait 9000
 shot wood.png
 turn K1 1
 expect picture 7
-turn K1 1
-expect picture 7
 wait 12000
 shot sunken.png
+turn K1 1
+expect picture 8
+turn K1 1
+expect picture 8
+wait 12000
+shot aloft.png
+turn K1 -1
 turn K1 -1
 turn K1 -1
 turn K1 -1
@@ -143,8 +148,9 @@ wait 5000
 expect picture 1
 expect sound 0
 expect rolled 1
-# GLO's other two: SPEED from 50, DRIFT from 0; and the third sound
-expect speed 50
+# GLO's other two: SPEED from FREE, DRIFT from 0; and the third sound
+expect speed 0
+expect lights 60
 expect drift 0
 tap HOME
 wait 100
@@ -152,14 +158,40 @@ expect page 0
 tap GLO
 wait 300
 expect page 2
-turn K2 -4
-expect speed 30
-turn K2 40
-expect speed 100
-turn K2 -10
-expect speed 50
+turn K2 -1
+expect speed 0
+turn K2 1
+expect speed 60
+turn K2 -1
+expect speed 59
+turn K2 1
+wait 4000
+shot bpm.png
+turn K2 100
+expect speed 150
+turn K2 -130
+expect speed 0
 turn K4 7
 expect drift 35
+# GLO again: LIGHTS; and again, shut
+tap GLO
+wait 300
+expect page 6
+turn K1 4
+expect lights 80
+wait 200
+shot lights.png
+turn K1 -20
+expect lights 0
+wait 200
+turn K1 12
+expect lights 60
+tap GLO
+wait 100
+expect page 0
+tap GLO
+wait 300
+expect page 2
 turn K3 1
 wait 100
 expect sound 1
@@ -168,6 +200,8 @@ wait 9000
 expect sound 2
 expect vol 100
 shot eden.png
+tap GLO
+wait 100
 tap GLO
 wait 100
 tap GLO
@@ -183,11 +217,15 @@ tap GLO
 wait 100
 tap GLO
 wait 100
+tap GLO
+wait 100
 turn K3 1
 wait 14000
 expect sound 4
 expect rolled 1
 shot runes.png
+tap GLO
+wait 100
 tap GLO
 wait 100
 tap GLO
@@ -201,6 +239,8 @@ tap GLO
 wait 100
 tap GLO
 wait 100
+tap GLO
+wait 100
 turn K3 1
 wait 14000
 expect sound 6
@@ -210,10 +250,24 @@ tap GLO
 wait 100
 tap GLO
 wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 14000
+expect sound 7
+expect vol 100
+shot stratus.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+tap GLO
+wait 100
 turn K3 1
 wait 100
-expect sound 6
+expect sound 7
 # SOUND at REC PICKS (the first, before DRONE): each new shell another sound
+turn K3 -1
 turn K3 -1
 turn K3 -1
 turn K3 -1

@@ -48,7 +48,7 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
@@ -84,6 +84,8 @@ void snail_sound(int mode);                       /* for the next shell taken up
 int snail_sounds(void);                           /* the way it sounds, or is about to */
 void snail_fx(uint32_t which, uint32_t v);        /* 0..100 each; 0 0 0 0: none of it */
 void snail_speed(uint32_t v);                     /* 0..100, 50 as it was grown: how fast it changes (x 1/4..4), its pulse and breath (x 1/2..2) */
+void snail_bpm(uint32_t v);                       /* or beats a minute, 30..150, four pulses to one, and the breath counted in them; 0: as it was grown */
+uint32_t snail_breath(uint32_t *in);              /* then: how many beats a breath is, and how many of them are in. 0: it isn't counted */
 void snail_drift(uint32_t v);                     /* 0..100, 0 as it was grown: fades, sides, crowds and gaps, out of tune, out of time */
 void snail_follow(float hz, float at);            /* a clock's beat: beats a second, and where in the beat it is now, 0..1 (< 0: not said). 0 0: let go */
 uint32_t snail_clock(uint32_t *ms);               /* the beat as a clock of 6 to the beat, 16.16; and what a millisecond adds */

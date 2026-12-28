@@ -27,14 +27,17 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![The drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
+![From the air, the drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
-- **Sunken**: a drowned city, drifted through, over the roofs and down into the streets. Now and then a ring of light goes out through the water, and behind it
+- **Aloft**: straight down, from very high up; the top of the screen is forwards. Farmland and villages, woods, rivers, lakes and mountains come over the edge and
+  never come round again. Clouds pass under you, with their shadows. The time of day goes round in about nine minutes: in the dark the villages are lit. A note
+  is something down there catching the light.
+- **Sunken**: a drowned city, in the gloom, drifted through, over the roofs and down into the streets. Now and then a ring of light goes out through the water, and behind it
   the windows come on for a few seconds. Something very large goes by between the towers.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
-- **Sand**: a whole screen of it, in a low light, with the wind blowing. It heaps up round something that never keeps its shape: ridges open,
-  swell with what is sounding, run together, part, and blow away. Their edges carry the wave of what you are hearing, live.
+- **Sand**: a whole screen of it, in a low light, heaped up round something that never keeps its shape: ridges open, swell with what is sounding, run together and part.
+  You see its grains, each with the light or without it, and where it is too steep to lie they slide. The edges carry the wave of what you are hearing, live.
 - **Maze**: a building with nobody in it. Smooth walls, damp carpet, a tiled ceiling, strip lights that are on here and dead there; a new one with
   each shell, and no way out. You can't steer; the music does. Neon has got in from somewhere: on a wall, it is a map, the way you have just walked,
   and a dot where you were. There are things that shouldn't be there. Now and then, as you come round a corner, something dark is just leaving by the
@@ -60,11 +63,18 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD or SUNKEN.
-- **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL or FATHOM. The shell you are on dissolves into its other self.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN or ALOFT.
+- **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
+  faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
+  time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM or STRATUS. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
+
+Press GLO again for **LIGHTS**: K1, how bright the keys and the buttons are, down to OFF. The buttons that open something are steady; the keys spread out and get
+brighter as the breath goes in, and dim as it goes out. (PLAY's green light breathes with the keys: it has no steady middle.)
+
+LIDS, TRAILS, SAND and WOOD change colour as you watch: every half a minute or so they melt into other inks.
 
 **INVERSE** has no drone in it. Each ear gets different sounds: beads of tone, small drops circling your head, things that pass, a snail
 eating close by. Neither ear is given the whole rhythm; you hear it only because your brain puts the halves together. Use headphones.
@@ -108,6 +118,11 @@ binaural beat beneath. Over it, a long way off, things are struck: a hull, a pip
 keeps it. Each blow is heard again off the bottom and off the surface, and sometimes something answers from the other side. In between, metal leans on metal
 and creaks, and now and then something very large goes past, purring. With PICTURE at REC PICKS you are always in the city, SUNKEN, and there each blow comes from the
 tower the light comes from. With another sound on, SUNKEN's rings are set off by its notes.
+
+**STRATUS** is a sound bath. Seven bowls, tuned to the shell; they are rubbed, hardly ever struck, so one takes some seconds to begin to sing and half a minute to stop.
+The sound goes round each bowl's rim, and so round your head, and the one that leads gives each ear its own note, a true binaural beat. A bowl is taken up as the breath
+goes in and let go of as it goes out. About once a minute there is a large soft gong: nothing at first, then the low of it, then the rest, opening upward.
+With PICTURE at REC PICKS you are ALOFT.
 
 ## FX: reverb and tape
 
@@ -169,6 +184,7 @@ Press **ARP** twice. (A third press shuts it.)
 | RUNES | plinks on the left | plinks on the right | the low ones |
 | LIMINAL | the chords | the tune | the bass |
 | FATHOM | the drone | what is struck | |
+| STRATUS | the bowls | the one that leads | the low ones and the gong |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.

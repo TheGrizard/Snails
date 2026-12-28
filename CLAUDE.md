@@ -74,6 +74,11 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   slides, nothing moans. The clangs are far off and have no edge. The one idea: a clang is a ring of light, and the windows come on behind it.
 - v0.10 published. FATHOM heard: "the high krell type noises are a bit too loud and busy maybe softer quieter and sparser". They were small bubbles (28 a minute, each climbing nearly an octave) and the chain. So (v1.0, his number:
   "let's move to version 1.0 next"): three bubbles a minute, large, low, quiet, that don't climb; one blow in twenty a chain, an octave lower, shorter, softer; less ring at the top of the pipe. Keep FATHOM's top quiet and empty.
+- v1.0 on his FM-1 (a photo of HOME, MAZE): CPU 32, PEAK 37, DROPS 0, FRAMES 23, DRAWING 9 28 7. "Maze looks fantastic now. And wood." Asked for (v1.1): "a button/key backlight brightness option on glo page two" (LIGHTS); menu
+  buttons "solid medium brightness", the keys "brighter as they spread out and then dimmer as they collapse to the centre"; SUNKEN "too bright I would expect the bottom of the buildings to fade into gloom and not be able to see as far", "a bit
+  jerky" (gloom, 11 squares' sight, drawn in bands); MAZE quicker if possible; SAND "remove the wind over the surface and just have the blobs moving and looking more sandlike" (no wind there again); "the sand and the lids and the trails
+  and the wood should change colour" (inks_on); "what you would see if you strapped a camera under a passenger aircraft ... the top of the screen is forwards" (ALOFT) and "another sound bath to go with it" (STRATUS); "I'd like speed to be bpm if
+  possible for syncing up meditation" (SPEED: FREE or 30 to 150; the breath is then counted in beats). Settings version 6. Not heard or seen by him yet.
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
@@ -90,8 +95,8 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's and Fathom's CPU, the frame rate and HOME's DRAWING numbers since v0.10 (WOOD and MAZE above all), MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's, Fathom's and Stratus' CPU; FRAMES and DRAWING for anything but MAZE (v1.0: 23; 9 28 7), SUNKEN and ALOFT above all; how bright LIGHTS' steps look, MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

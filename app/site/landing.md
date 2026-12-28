@@ -15,6 +15,8 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It draws in the air**: RUNES is shapes made of plinks, traced round your head.
 - **It gets you lost**: an empty building in 3D, steered by the music: dead strip lights, neon that maps where you have walked and hums past your ears, things that shouldn't be there, and somebody always just ahead.
 - **It leaves the music on**: LIMINAL is a tune for nobody, through the walls of a place that ought to have people in it.
+- **It flies**: ALOFT looks straight down on fields, rivers and mountains that never repeat, with STRATUS, a sound bath of singing bowls.
+- **It counts your breath**: set a tempo and it tells you how many beats to breathe in and out for.
 - **It goes under**: FATHOM is the bottom of the sea, with clangs a long way off, and a drowned city whose windows light up as each one passes.
 - **It fills a hall**: EDEN is a full orchestra, with a theme of its own in every shell, and a climax worth waiting for.
 - **It turns inside out**: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.

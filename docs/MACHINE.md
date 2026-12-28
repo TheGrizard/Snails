@@ -23,14 +23,14 @@ beats, prime lengths, each holding one pitch for minutes.
 
 **Trail, space.** Three seconds of memory read by three heads at -1, -1/2, 1/2, 1 or 2 times speed; an eight-line reverb of 7-15 s.
 
-**The picture.** Seven small worlds, one to a shell; each a thing that behaves. Four are drawn in two flat inks. *Trails*: seven snails, each a
+**The picture.** Eight small worlds, one to a shell; each a thing that behaves. Four are drawn in two flat inks. *Trails*: seven snails, each a
 stretch of the drone's pitch; a trail is as wide as its voice was loud, round, wet and lit low from one side, and they follow one another's
 trails until they tire of it. *Lids*: murk made of grain, and in it a shape of 22 soft hills and hollows under one low light. They lean towards
 the places a face's would have and mostly don't reach them; each part comes into focus, and goes out of it, in its own time. An eye tires of it,
 and its ghost stays. *Sand*: a surface, lit low. Six bodies drift about, each as big as something that sounds is loud, two of them hollows; the sum of their pulls,
 on a grid of 61 x 61, is cut into ridges of equal depth that move outward, so lines are born, join and leave. A ridge has a long rise and a short steep fall.
-The wave of each ear (512 samples at 5.5 kHz, held still where it rises through nothing) bends the ridges round three of them. Over it the wind's small
-ripples, a fixed grain, and two sheets of blown grains going at different speeds. *Maze*: 16 x 16 rooms grown as one root, opened in 34 places, with seven halls knocked through, and no edge to it; seen by casting a ray for each
+The wave of each ear (512 samples at 5.5 kHz, held still where it rises through nothing) bends the ridges round three of them. Each dot is a grain with a face of
+its own, that has the light or hasn't, in ones and in clumps; on the falls they are dealt afresh seven times a second, so they slide. (A wind blew over it until v1.0.) *Maze*: 16 x 16 rooms grown as one root, opened in 34 places, with seven halls knocked through, and no edge to it; seen by casting a ray for each
 of the 240 columns. In full colour, a band at a time. Light: six lamps; what each can see is worked out by casting back to it, for every column of
 wall at five heights, for the floor and for the smoke every eight dots; the smoke along 31 lines of sight, ten places on each, thick where two
 drifting noises agree. What comes round corners is let through from room to room, less with each, and where two colours meet the stronger has it.
@@ -43,14 +43,15 @@ The next eight blocks of the walk are settled ahead (towards the side the last n
 always goes round the corner that we will: put there while it is still out of sight, at least four blocks off, most of the way round already; a few soft
 smudges and a longer one along the floor. A lamp on a wall is the last 7 to 24 rooms of our own walk. The whole screen fills with a colour in
 0.45 s and fades over three, at EDEN's and RUNES' big moments or after 34 s, never twice in eight seconds. If frames come slower than 85 ms for a while, every
-REC deals the drowned city one time in six; else lids (most often), rain, the wood, the maze, then trails and sand.
+REC deals the drowned city one time in six, the flight one in seven; else lids (most often), rain, the wood, the maze, then trails and sand.
 
 **Speed.** The screen takes about 21 ms to send. It is drawn in eight bands of thirty rows, in one half of the canvas while the other is still going out
 (v0.9; before, that time was only waited for). MAZE works out every other column and the RAIN a colour to each cell of water, and what is between is
 between; WOOD and SAND are drawn a band at a time. Measured on the owner's FM-1 with v0.9: maze 16 frames a second, wood 7 (13 and "very jerky" with v0.8;
 25 to 30 had been reckoned by counting x86 instructions, which was wrong by up to three times). Since then (v0.10) the maze's colours are worked out every eighth dot
 and only added on between, and the wood's cuts and strokes run on whole numbers, its sky kept in a strip and cut only where it is new; a page's words are only looked at in
-their own band. Instructions a frame, x86, in millions: maze 8.5 to 5.9, wood 8.6 to 4.1. What that comes to on the FM-1 isn't known: HOME now shows where a picture's time goes
+their own band. Instructions a frame, x86, in millions: maze 8.5 to 5.9, wood 8.6 to 4.1. v1.0 on his FM-1: the maze 23 frames a second with HOME open; 9 ms to work it out, 28 to draw it, 7 for the page and the screen, at 32 % sound. So about 6 ms to a million x86 instructions,
+and what is done before the bands is not overlapped with the 21 ms of sending: v1.1 moved SUNKEN's drawing into the bands (3.3 million before them, now 1.0), and took the maze's bands from 4.0 to 3.65. HOME shows where a picture's time goes
 (DRAWING: thousandths of a second to work it out, to draw it, and for the page and the screen). 27 KB of its memory for code that runs from RAM (plat.h, PLAT_RAM_CODE) is unused,
 and the second core (base/docs/SECOND-CORE.md): both kept for when those numbers are in. When the sound is stopped the picture stops within a second.
 
@@ -77,6 +78,15 @@ width, which fills fb exactly. We drift: every 1.3 s the most open of eleven way
 depth goes between the street and the roofs, up in time for whatever is ahead. A blow starts at a tall building 5 to 12 squares off and spreads at about 2 squares a second as a ball of light with nothing in it, brightest at its
 edge, fading over 30; what it has passed is lit by it for two and a half squares, and two windows in five come on behind it, each in its own
 moment, and go. Something 11 squares long goes by every 35 to 80 s, only ever a darkening. Weed, and 110 flecks always coming down. x86, millions a frame: 4.2; flashes at most 2 a second in what was tried.
+
+*Aloft* (aloft.h): fb is 240 rows of country, one byte a dot, material and light, and it is a ring: a row is made in the time it takes to move down one dot
+(some 8 a second), a stretch of it a frame, and nothing already made is touched. The two rows a dot lies between are blended, so it glides. A place is worked out from
+where it is alone: height from hills, turned ridges where it is wild, and valleys along the middle line of a warped noise, which is the river; lakes where another noise is low;
+light from the slope; snow, rock, heath and wood by height, steepness and noise; fields by sharing a 58-dot square up to four times, the square turned by which part of the country it
+is in. The colour of the 256 is worked out each frame for the time of day, round in nine minutes. Clouds: three octaves on a grid of four dots, 1.55 times as fast as the ground, and their shadow.
+
+Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle
+level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread.
 
 **The neon's hum** (snail.c, places). The picture says where each lamp is (side, ahead, how many steps); the sound gives each ear its own delay (up to
 0.66 ms), its own dulling, loudness by distance, less top when it is behind, and an echo that hardly falls with distance, so that far things are
@@ -125,7 +135,14 @@ each twice, a hair apart, so it wavers), decaying over 4 to 12 s, the high ones 
 0.66 ms later and duller, duller with distance, and again after 74 and 131 ms. One every 9 to 24 s, an answer after about half; one in twenty is a chain, four to eight soft links. Seldom, two to four large bubbles, 190 to 420 Hz, that hold their pitch. Strain: 26 to 75 slips, 6 to 30 a second, on a body that keeps its notes: nothing
 slides. What goes by: the root, a fifth and an octave and a half over it, swelling at the pulse. The rush of water is some 40 dB down. It is the lightest of the sounds.
 
-**SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
+**Stratus** (GLO, SOUND; stratus.h). Seven bowls of four notes (1, 2.76, 5.21, 8.10), each two sines 0.2 to 0.8 Hz apart, one mostly to an ear; the first of the bowl that leads is a pulse apart and
+not shared, a binaural beat. Rubbed: the first note rises over some 3 s, the others only as it sings; let go of at the turn of the breath, it dies over 7 to 10 s; its place goes round +-0.3 at
+0.1 to 0.3 Hz. One in seven is tapped, over 40 ms. The gong: sixteen notes, each beginning up to 4.4 s after the first and dying sooner. The ground: twice and three times the root, by the breath.
+
+**BPM** (GLO, SPEED). Four pulses to a beat, exact, and DRIFT doesn't lean on it. A breath is then a whole number of beats, bpm / (8.6 down to about 6), two in five of them in; its phase is drawn to the beat
+count by at most 60 %, never jumped. FREE is what it always was, bit for bit.
+
+**SPEED, DRIFT** (GLO). SPEED (as tempo / 68 now): every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
 dice of their own, on each part's level, the near and far sounds' sides, how crowded it is, pitch (up to about half a semitone) and time. At 50
 and 0 the sound is bit for bit what it was without them.
 

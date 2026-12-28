@@ -7,14 +7,15 @@
  *
  * How: the town is a plan, 64 x 64, with no edge to it: how high each square is at its four corners, so that a roof can slope. For each other column of the screen one line is walked across the plan, from the
  * eye outwards, and only what stands higher than all before it is drawn: so no dot is drawn twice. The colour is worked out where a wall or a
- * roof begins and ends, and only added on between. Half as wide as the screen, in full colour, it fills fb exactly */
+ * roof begins and ends, and only added on between, at half the screen's width. What each column holds is only written down first (in fb); it is drawn a
+ * band at a time while the one before is sent. (v1.0 drew it all and then sent it, and it was "a bit jerky".) And it is dark down there: he "would expect the
+ * bottom of the buildings to fade into gloom and not be able to see as far" */
 #define UN 64                                       /* the plan: so many paces square */
 #define UC 120                                      /* columns */
-#define UFAR 22.0f
-#define UBRK 8
+#define UFAR 11.5f
+#define UBRK 6
 #define UZ (1.0f / 16.0f)                           /* a height's step, in paces */
-static const float UAT[UBRK] = {1.0f, 2.0f, 3.5f, 5.0f, 7.0f, 9.5f, 13.0f, 18.0f};
-static uint16_t *const upx = (uint16_t *)(void *)fb;
+static const float UAT[UBRK] = {1.0f, 2.0f, 3.5f, 5.0f, 7.0f, 9.5f};
 #define U M.sunk
 /* the water, what is lit by our lamp, what lives in it, the windows: 0..255 */
 static const uint8_t SEA[5][4][3] = {
@@ -75,7 +76,7 @@ static void sunken_born(void)
     for (j = 0; j < UN; j++)
         for (i = 0; i < UN; i++) {
             for (k = 0; k < 4; k++)                  /* (silt, in heaps) */
-                U.h[uat(i, j)][k] = (uint8_t)((umix((uint32_t)(((i + (k & 1)) & (UN - 1)) * 71 + ((j + (k >> 1)) & (UN - 1)) * 1237) + K.seed) & 3u) == 0u ? 3u : 0u);
+                U.h[uat(i, j)][k] = (uint8_t)((umix((uint32_t)(((i + (k & 1)) & (UN - 1)) * 71 + ((j + (k >> 1)) & (UN - 1)) * 1237) + K.seed) & 31u) == 0u ? 4u : 0u);
             U.kind[uat(i, j)] = 0u;
         }
     for (y0 = 0; y0 < UN; y0 = y1) {                 /* each block of it, in one to four lots */
@@ -236,118 +237,158 @@ static void sunken_go(float dt, float pace)
     U.x += c * U.go * dt * pace;
     U.y += s * U.go * dt * pace;
 }
-static float upale(int32_t t8) { return fm_expf(-0.15f * 0.125f * (float)t8); }
+static float upale(int32_t t8) { return fm_expf(-0.235f * 0.125f * (float)t8); }
 
-/* a stretch of one column, from row b up to row a (both between dots), from one colour to another */
+/* a stretch of one column: from row `top` down, n of them; its colour at the top, and what is added a row; how much of the top dot is it */
 typedef struct { int32_t r, g, b; } ucol_t;
-typedef struct { uint16_t *col; float low; uint32_t held, part, gr; } upen_t;       /* what is under the pen: how low it has got; the last dot, and how much of it was that */
+typedef struct { uint8_t top, n, part, pad; uint16_t pane, g; int16_t dg; uint16_t pad2; uint32_t rb, d; } useg_t;
+typedef struct { int32_t hh, dh, top, half, mid, inv; uint32_t id; uint16_t r, g, b; uint8_t across, dark, few, pad; } upane_t;      /* its windows */
+#define USEG 2000u
+#define UPANE 400u
+static useg_t *const useg = (useg_t *)(void *)fb;
+static upane_t *const upane = (upane_t *)(void *)(fb + USEG * sizeof(useg_t));
+_Static_assert(USEG * sizeof(useg_t) + UPANE * sizeof(upane_t) <= sizeof fb, "what is written down of the city fits");
+typedef struct { float low; } upen_t;                /* how low (how high up the screen) this column has got */
 static inline int32_t uc_(float v) { return v < 16.0f ? 16 : v > 63400.0f ? 63400 : (int32_t)v; }
 #define UDOT(rb_, g_) (uint16_t)(((rb_) >> 16 & 0xF800u) | ((rb_) >> 11 & 31u) | ((g_) * 2u + lo) >> 11 << 5)
-typedef struct { int32_t on, hh, dh, top, half, mid, across, inv, dark; uint32_t id, few; ucol_t lit; } upane_t;      /* its windows, if it has any */
 static void upstroke(upen_t *p, float to, const ucol_t *cb, const ucol_t *ca, const upane_t *w)
 {
-    int32_t b = (int32_t)p->low, a = (int32_t)(to + 1000.0f) - 1000, y, n, dr, dg, db;
-    uint32_t rb, g, d, gr = p->gr, lo, first = 1u;
-    uint16_t *o;
-    a = a < 0 ? 0 : a;
-    if (b > W - 1)
-        b = W - 1;
+    int32_t b = (int32_t)p->low, a = to <= 0.0f ? 0 : (int32_t)to, n;
+    useg_t *o = useg + U.nseg;
+    b = b > W - 1 ? W - 1 : b;
     n = b - a + 1;
     if (n <= 0 || to >= p->low)
         return;
-    dr = (ca->r - cb->r) / n;
-    dg = (ca->g - cb->g) / n;
-    db = (ca->b - cb->b) / n;
-    rb = (uint32_t)cb->r << 16 | (uint32_t)cb->b;
-    g = (uint32_t)cb->g;
-    d = (uint32_t)dr * 65536u + (uint32_t)db;
-    o = p->col + b * UC;
-    if (!w || !w->on)
-        for (y = n; y; y--, o -= UC) {
-            uint32_t v;
-            gr = gr * 1103515245u + 12345u;
-            lo = gr >> 21;
-            v = rb + lo * 65535u + 2047u;
-            v = UDOT(v, g);
-            if (first) {                             /* (the dot the thing before ended in is part of both) */
-                first = 0u;
-                if (p->part)
-                    v = mix565(v, p->held, p->part);
-            }
-            *o = (uint16_t)v;
-            rb += d;
-            g += (uint32_t)dg;
-        }
-    else {                                           /* two storeys to a pace; a window is dark, or somebody is home */
-        int32_t hh = w->hh, was = -1, lamp = 0;
-        uint32_t lr = (uint32_t)w->lit.r << 16 | (uint32_t)w->lit.b;
-        for (y = n; y; y--, o -= UC) {
-            uint32_t v, r_ = rb, q = g;
-            int32_t f = hh & 65535, in_ = w->half - (f > w->mid ? f - w->mid : w->mid - f);            /* (from its sill to its head, soft over a dot) */
-            if (in_ > -16000 && hh > 0 && hh < w->top) {
-                in_ = (in_ >> 4) * w->inv >> 8;
-                in_ += 16;
-                in_ = in_ < 0 ? 0 : in_ > 32 ? 32 : in_;
-                in_ = in_ * w->across >> 5;
-                if (in_) {
-                    if (was != hh >> 16) {
-                        was = hh >> 16;
-                        lamp = (umix(w->id + (uint32_t)was * 977u) & 255u) < w->few;
+    p->low = to;
+    if (U.nseg >= USEG)
+        return;
+    U.nseg++;
+    o->top = (uint8_t)a;
+    o->n = (uint8_t)n;
+    o->part = to <= 0.0f ? 32u : (uint8_t)(int32_t)(32.0f * ((float)(a + 1) - to));
+    o->pane = 0u;
+    o->rb = (uint32_t)ca->r << 16 | (uint32_t)ca->b;
+    o->g = (uint16_t)ca->g;
+    o->d = 0u;
+    o->dg = 0;
+    if (n > 1) {
+        o->dg = (int16_t)((cb->g - ca->g) / n);
+        o->d = (uint32_t)((cb->r - ca->r) / n) * 65536u + (uint32_t)((cb->b - ca->b) / n);
+    }
+    if (w && U.npane < UPANE) {
+        upane[U.npane] = *w;
+        upane[U.npane].hh += w->dh * (n - 1);        /* (at the top of it) */
+        o->pane = (uint16_t)++U.npane;
+    }
+}
+/* and drawn: so many rows of so many columns. From the top down: where one ends in the dot the next begins in, the nearer is laid over the further */
+static void ucolumns(int32_t y0, int32_t y1)
+{
+    uint32_t gr = K.rng + (uint32_t)y0 * 2654435769u, lo;
+    int32_t c;
+    for (c = 0; c < UC; c++) {
+        int32_t s = U.cur[c];
+        const int32_t first = U.first[c];
+        while (s >= first) {
+            const useg_t *q = useg + s;
+            int32_t a = q->top > y0 ? q->top : y0, e = q->top + q->n, b = e < y1 ? e : y1, n = b - a, k = a - q->top;
+            uint16_t *o = U.t + (a - y0) * UC + c;
+            uint32_t rb, g, d = q->d, v;
+            if (q->top >= y1)
+                break;
+            if (n > 0) {
+                rb = q->rb + (uint32_t)((int32_t)q->d * k);
+                g = (uint32_t)(q->g + q->dg * k);
+                if (!q->pane) {
+                    if (!k && q->part < 32u) {
+                        gr = gr * 1103515245u + 12345u;
+                        lo = gr >> 21;
+                        v = rb + lo * 65535u + 2047u;
+                        *o = (uint16_t)mix565(*o, UDOT(v, g), q->part);
+                        o += UC;
+                        rb += d;
+                        g += (uint32_t)q->dg;
+                        n--;
                     }
-                    if (lamp) {                      /* light is added */
-                        uint32_t e = (r_ >> 16) + ((lr >> 16) * (uint32_t)in_ >> 5), b_ = (r_ & 65535u) + ((lr & 65535u) * (uint32_t)in_ >> 5);
-                        q += (uint32_t)w->lit.g * (uint32_t)in_ >> 5;
-                        e = e > 63400u ? 63400u : e;
-                        b_ = b_ > 63400u ? 63400u : b_;
-                        q = q > 63400u ? 63400u : q;
-                        r_ = e << 16 | b_;
-                    } else {
-                        uint32_t k = (uint32_t)(in_ * w->dark) >> 5;       /* of 32 */
-                        r_ -= (r_ >> 5 & 0x07FF07FFu) * k;
-                        q -= (q >> 5) * k;
+                    for (; n > 0; n--, o += UC) {
+                        gr = gr * 1103515245u + 12345u;
+                        lo = gr >> 21;
+                        v = rb + lo * 65535u + 2047u;
+                        *o = UDOT(v, g);
+                        rb += d;
+                        g += (uint32_t)q->dg;
+                    }
+                } else {                             /* a window is dark, or somebody is home */
+                    const upane_t *w = upane + q->pane - 1u;
+                    int32_t hh = w->hh - w->dh * k, was = -1, lamp = 0, y = k;
+                    for (; n > 0; n--, o += UC, y++) {
+                        uint32_t r_ = rb, g_ = g;
+                        int32_t f = hh & 65535, in_ = w->half - (f > w->mid ? f - w->mid : w->mid - f);         /* (from its sill to its head, soft over a dot) */
+                        if (in_ > -16000 && hh > 0 && hh < w->top) {
+                            in_ = ((in_ >> 4) * w->inv >> 8) + 16;
+                            in_ = in_ < 0 ? 0 : in_ > 32 ? 32 : in_;
+                            in_ = in_ * w->across >> 5;
+                            if (in_) {
+                                if (was != hh >> 16) {
+                                    was = hh >> 16;
+                                    lamp = (umix(w->id + (uint32_t)was * 977u) & 255u) < w->few;
+                                }
+                                if (lamp) {          /* light is added */
+                                    uint32_t e_ = (r_ >> 16) + ((uint32_t)w->r * (uint32_t)in_ >> 5), b_ = (r_ & 65535u) + ((uint32_t)w->b * (uint32_t)in_ >> 5);
+                                    g_ += (uint32_t)w->g * (uint32_t)in_ >> 5;
+                                    e_ = e_ > 63400u ? 63400u : e_;
+                                    b_ = b_ > 63400u ? 63400u : b_;
+                                    g_ = g_ > 63400u ? 63400u : g_;
+                                    r_ = e_ << 16 | b_;
+                                } else {
+                                    uint32_t m = (uint32_t)(in_ * w->dark) >> 5;         /* of 32 */
+                                    r_ -= (r_ >> 5 & 0x07FF07FFu) * m;
+                                    g_ -= (g_ >> 5) * m;
+                                }
+                            }
+                        }
+                        hh -= w->dh;
+                        gr = gr * 1103515245u + 12345u;
+                        lo = gr >> 21;
+                        v = r_ + lo * 65535u + 2047u;
+                        v = UDOT(v, g_);
+                        *o = (uint16_t)(!y && q->part < 32u ? mix565(*o, v, q->part) : v);
+                        rb += d;
+                        g += (uint32_t)q->dg;
                     }
                 }
             }
-            hh += w->dh;
-            gr = gr * 1103515245u + 12345u;
-            lo = gr >> 21;
-            v = r_ + lo * 65535u + 2047u;
-            v = UDOT(v, q);
-            if (first) {
-                first = 0u;
-                if (p->part)
-                    v = mix565(v, p->held, p->part);
-            }
-            *o = (uint16_t)v;
-            rb += d;
-            g += (uint32_t)dg;
+            if (e > y1)
+                break;                               /* (the rest of it is the next band's) */
+            s--;
         }
-    }
-    p->gr = gr;
-    p->low = to;
-    if (to > 0.0f) {
-        o += UC;                                     /* the last of them: how much of it is this */
-        p->held = *o;
-        p->part = (uint32_t)(int32_t)(32.0f * ((float)(a + 1) - to));
+        U.cur[c] = (int16_t)s;
     }
 }
-typedef struct { float hor, cam, rx, ry, lamp, amp[3], off[3], near_[3]; const float *pale; } uray_t;       /* near_, off: how far along it passes nearest to a ring's middle, and how near, squared */
+typedef struct { float hor, cam, rx, ry, lamp, amp[3], off[3], near_[3], r2[3]; const float *pale; } uray_t;       /* near_, off: how far along it passes nearest to a ring's middle, and how near, squared */
 static inline const float *usea(const uray_t *q, float y)            /* the water's own light, by how high we look */
 {
     return U.sea[clamp_((int32_t)((y - q->hor) * 0.25f) + 40, 0, 95)];
 }
 /* the colour of something at (x, y), so far off, in row `at`: how much of our lamp it throws back, how much of what comes down */
-static void ushade(ucol_t *c, const uray_t *q, float t, float at, float x, float y, float lamp, float sky)
+#define UGLOOM 3.4f                                   /* below this it gets dark, and at the bottom there is hardly anything */
+static float ugloom(float h)
+{
+    float a = fm_clampf(h * (1.0f / UGLOOM), 0.0f, 1.0f);
+    return 0.07f + 0.93f * a * a * (1.6f - 0.6f * a);
+}
+static void ushade(ucol_t *c, const uray_t *q, float t, float at, float x, float y, float h, float lamp, float sky)
 {
     const float *w = usea(q, at), *s = U.tone[1], *l = U.tone[2];
-    float far_ = q->pale[clamp_((int32_t)(t * 8.0f), 0, 199)], n = far_ * far_ * lamp * q->lamp * 1.25f / (1.7f + 0.26f * t * t), m = 1.0f - far_ * (1.0f - sky), glow_ = 0.0f;
+    float far_ = q->pale[clamp_((int32_t)(t * 8.0f), 0, 199)], n = far_ * far_ * lamp * q->lamp * 1.25f / (1.7f + 0.26f * t * t), m = 1.0f - far_ * (1.0f - sky), glow_ = 0.0f, g = ugloom(h), away = fm_clampf((t - 3.5f) * (1.0f / 6.5f), 0.0f, 1.0f);
     uint32_t i;
+    m *= g + (1.0f - g) * smooth_(away);             /* (but far off there is only the water between: so what is far goes into it, and has no edge) */
     for (i = 0; i < 3u; i++)
         if (U.wave[i].a > 0.0f) {
-            float dx = x - U.wave[i].x, dy = y - U.wave[i].y, e;
-            dx -= (float)UN * fm_floorf(dx * (1.0f / (float)UN) + 0.5f);
-            dy -= (float)UN * fm_floorf(dy * (1.0f / (float)UN) + 0.5f);
-            e = U.wave[i].r - fm_sqrtf(dx * dx + dy * dy + 0.01f);
+            float dx = x - U.wave[i].nx, dy = y - U.wave[i].ny, e, d2 = dx * dx + dy * dy, r0 = U.wave[i].r;
+            if (d2 > (r0 + 0.9f) * (r0 + 0.9f) || (r0 > 2.4f && d2 < (r0 - 2.4f) * (r0 - 2.4f)))
+                continue;                            /* (it isn't there yet, or is long gone) */
+            e = r0 - fm_sqrtf(d2 + 0.01f);
             e = e > 0.0f ? 1.0f - e * 0.42f : 1.0f + e * 1.1f;       /* (it comes up over a pace, and goes down over two and a half) */
             if (e > 0.0f)
                 glow_ += U.wave[i].a * e * e;
@@ -370,9 +411,9 @@ static void uroof(upen_t *pen, const uray_t *q, float hs, float t)   /* flat, an
     if (up_ <= 0.0f)
         return;
     for (n = 0; n < 12 && y1 < pen->low - 0.02f && pen->low > 0.0f; n++) {                           /* (in pieces: it runs away from us) */
-        float ya = fm_maxf(y1, pen->low - 22.0f), tb = fm_maxf(up_ / fm_maxf(pen->low - q->hor, 0.5f), 0.05f), ta = up_ / fm_maxf(ya - q->hor, 0.5f);
-        ushade(&lo_, q, tb, pen->low, U.x + q->rx * tb, U.y + q->ry * tb, pale, 0.20f);
-        ushade(&hi_, q, ta, ya, U.x + q->rx * ta, U.y + q->ry * ta, pale, 0.20f);
+        float ya = fm_maxf(y1, pen->low - 30.0f), tb = fm_maxf(up_ / fm_maxf(pen->low - q->hor, 0.5f), 0.05f), ta = up_ / fm_maxf(ya - q->hor, 0.5f);
+        ushade(&lo_, q, tb, pen->low, U.x + q->rx * tb, U.y + q->ry * tb, hs, pale, 0.16f);
+        ushade(&hi_, q, ta, ya, U.x + q->rx * ta, U.y + q->ry * ta, hs, pale, 0.16f);
         upstroke(pen, ya, &lo_, &hi_, 0);
     }
 }
@@ -380,20 +421,20 @@ static void uwall(upen_t *pen, const uray_t *q, float t, float from, float to, u
 {
     static const float ACROSS[4] = {2.0f, 3.0f, 2.0f, 1.0f}, UPW[4] = {1.7f, 2.4f, 2.0f, 1.0f}, WIDE[4] = {0.17f, 0.20f, 0.24f, 0.20f};
     static const int32_t HALF[4] = {21000, 14500, 13000, 25000};
-    float foc = U.foc, z = U.z, y1 = q->hor + (z - to) * foc / t, wx = U.x + q->rx * t, wy = U.y + q->ry * t, face = along ? 0.60f : 0.90f, ytop = fm_maxf(y1, -1.0f), foot = fm_minf(pen->low, q->hor + (z - from) * foc / t);
-    uint32_t kind = U.kind[at], n, st = kind >> 4 & 3u;
+    float foc = U.foc, z = U.z, kn = q->hor + (z - UGLOOM * 0.55f) * foc / t, y1 = q->hor + (z - to) * foc / t, wx = U.x + q->rx * t, wy = U.y + q->ry * t, face = along ? 0.60f : 0.90f, ytop = fm_maxf(y1, -1.0f), foot = fm_minf(pen->low, q->hor + (z - from) * foc / t);
+    uint32_t kind = U.kind[at], n, few, has = 0, st = kind >> 4 & 3u;
     const uint8_t *hs = U.h[at];
     ucol_t lo_, hi_;
     upane_t w;
+    w.dh = w.hh = 0;
     if (y1 >= pen->low)
         return;
     (void)foot;
-    w.on = 0;
     face *= 0.70f + 0.045f * (float)(kind & 7u);
-    ushade(&lo_, q, t, pen->low, wx, wy, face * 0.75f, 0.0f);
-    ushade(&hi_, q, t, ytop, wx, wy, face, 0.12f);
-    if (kind && kind < 128u && t < 15.0f) {
-        float u = (along ? wx : wy) * ACROSS[st], wide = 2.0f * ACROSS[st] * t / foc / fm_maxf(fm_fabsf(along ? q->ry : q->rx), 0.12f), clear = fm_clampf((15.0f - t) * 0.16f, 0.0f, 1.0f), lit = 0.0f, cut, by, off;
+    ushade(&lo_, q, t, pen->low, wx, wy, z - (pen->low - q->hor) * t / foc, face * 0.75f, 0.0f);
+    ushade(&hi_, q, t, ytop, wx, wy, fm_minf(to, z - (ytop - q->hor) * t / foc), face, 0.10f);
+    if (kind && kind < 128u && t < 9.0f) {
+        float u = (along ? wx : wy) * ACROSS[st], wide = 2.0f * ACROSS[st] * t / foc / fm_maxf(fm_fabsf(along ? q->ry : q->rx), 0.12f), clear = fm_clampf((9.0f - t) * 0.3f, 0.0f, 1.0f), lit = 0.0f, cut, by, off;
         int32_t which = (int32_t)fm_floorf(u);
         off = fm_fabsf(u - (float)which - 0.5f);
         cut = fm_clampf((WIDE[st] - off) / wide + 0.5f, 0.0f, 1.0f);
@@ -402,32 +443,31 @@ static void uwall(upen_t *pen, const uray_t *q, float t, float from, float to, u
             cut += (by - cut) * fm_minf(1.0f, (wide - by) * 2.5f);
         if (cut > 0.02f) {
             uint8_t lowest = hs[0] < hs[1] ? hs[0] : hs[1], l2 = hs[2] < hs[3] ? hs[2] : hs[3];
-            w.on = 1;
             w.id = umix((uint32_t)(which & 255) * 131u + (uint32_t)along * 7919u + (uint32_t)(cell & (UN - 1)) * 4099u);
             for (n = 0; n < 3u; n++)                 /* the ring has gone by: they come on, not all together, and go */
                 if (U.wave[n].a > 0.0f) {
-                    float dx = wx - U.wave[n].x, dy = wy - U.wave[n].y, e;
-                    dx -= (float)UN * fm_floorf(dx * (1.0f / (float)UN) + 0.5f);
-                    dy -= (float)UN * fm_floorf(dy * (1.0f / (float)UN) + 0.5f);
+                    float dx = wx - U.wave[n].nx, dy = wy - U.wave[n].ny, e;
                     e = U.wave[n].r - 0.7f - 1.6f * (float)(w.id >> 24) * (1.0f / 255.0f) - fm_sqrtf(dx * dx + dy * dy + 0.01f);
                     if (e > 0.0f) {
                         e = fm_minf(1.0f, e * 0.8f) * fm_maxf(0.0f, 1.0f - e * (0.08f + 0.04f * (float)(w.id >> 16 & 3u)));
                         lit = fm_maxf(lit, e * fm_minf(1.0f, 1.3f * U.wave[n].a));
                     }
                 }
-            w.few = 105u;
+            few = 105u;
             if ((w.id >> 8 & 31u) == 0u && lit < 0.4f && t > 2.0f) {                                   /* and here and there one is on all the time: until we come near */
                 lit = fm_maxf(lit, 0.4f * fm_clampf((t - 2.0f) * 0.7f, 0.0f, 1.0f));
-                w.few = 40u;
+                few = 40u;
             }
             if (lit < 0.01f)
-                w.few = 0u;
+                few = 0u;
             lit *= q->pale[clamp_((int32_t)(t * 6.0f), 0, 199)] * clear;                               /* (a light carries further than what it falls on) */
-            w.lit.r = (int32_t)fm_minf(U.tone[3][0] * lit, 63400.0f);
-            w.lit.g = (int32_t)fm_minf(U.tone[3][1] * lit, 63400.0f);
-            w.lit.b = (int32_t)fm_minf(U.tone[3][2] * lit, 63400.0f);
-            w.across = (int32_t)(32.0f * cut);
-            w.dark = (int32_t)(21.0f * clear);
+            w.r = (uint16_t)(int32_t)fm_minf(U.tone[3][0] * lit, 63400.0f);
+            w.g = (uint16_t)(int32_t)fm_minf(U.tone[3][1] * lit, 63400.0f);
+            w.b = (uint16_t)(int32_t)fm_minf(U.tone[3][2] * lit, 63400.0f);
+            w.few = (uint8_t)few;
+            has = 1u;
+            w.across = (uint8_t)(int32_t)(32.0f * cut);
+            w.dark = (uint8_t)(int32_t)(21.0f * clear);
             w.top = (int32_t)((float)(lowest < l2 ? lowest : l2) * UZ * 65536.0f * UPW[st]);           /* (none in a gable) */
             w.dh = (int32_t)(65536.0f * UPW[st] * t / foc);
             w.hh = (int32_t)(65536.0f * UPW[st] * (z - ((float)clamp_((int32_t)pen->low, 0, W - 1) + 0.5f - q->hor) * t / foc));
@@ -442,7 +482,15 @@ static void uwall(upen_t *pen, const uray_t *q, float t, float from, float to, u
             }
         }
     }
-    upstroke(pen, y1, &lo_, &hi_, &w);
+    if (kn > y1 + 6.0f && kn < pen->low - 6.0f) {    /* (it darkens faster towards the bottom: so it has a joint) */
+        ucol_t mid_;
+        int32_t up_ = (clamp_((int32_t)pen->low, 0, W - 1) - (int32_t)fm_maxf(kn, 0.0f)) * w.dh * (int32_t)has;
+        ushade(&mid_, q, t, kn, wx, wy, UGLOOM * 0.55f, face * 0.9f, 0.04f);
+        upstroke(pen, kn, &lo_, &mid_, has ? &w : 0);
+        w.hh += up_;
+        lo_ = mid_;
+    }
+    upstroke(pen, y1, &lo_, &hi_, has ? &w : 0);
 }
 static void ucolumn(int32_t c, uray_t *q)
 {
@@ -451,10 +499,8 @@ static void ucolumn(int32_t c, uray_t *q)
     uint32_t code = 0xFFFFFFFFu;
     upen_t pen;
     ucol_t lo_, hi_;
-    pen.col = upx + c;
     pen.low = (float)W;
-    pen.held = pen.part = 0u;
-    pen.gr = K.rng * 7u + (uint32_t)c * 2654435769u;
+    U.first[c] = (int16_t)U.nseg;
     nx = (rx > 0.0f ? (float)(cx + 1) - px : px - (float)cx) * ix;
     ny = (ry > 0.0f ? (float)(cy + 1) - py : py - (float)cy) * iy;
     was = z - 9.0f;
@@ -477,16 +523,17 @@ static void ucolumn(int32_t c, uray_t *q)
             if (now == (now >> 8 | now << 24)) {
                 flat_ = (float)h[0] * UZ;
                 was = flat_;
-            } else {                                 /* it slopes: half of it, and the other half */
+            } else {                                 /* it slopes: half of it, and the other half (far off, all of it) */
                 float ta = t, ha = h0;
                 flat_ = -1.0f;
-                for (n = 1; n < 3 && pen.low > 0.0f; n++) {
-                    float f = 0.5f * (float)n, tb = t + (t1 - t) * f, hb = slope_at(h, fm_clampf(u0 + (u1 - u0) * f, 0.0f, 1.0f), fm_clampf(w0 + (w1 - w0) * f, 0.0f, 1.0f)), y1 = hor + (z - hb) * foc / tb;
+                const int32_t parts = t < 3.0f ? 2 : 1;
+                for (n = 1; n <= parts && pen.low > 0.0f; n++) {
+                    float f = parts == 2 ? 0.5f * (float)n : 1.0f, tb = t + (t1 - t) * f, hb = slope_at(h, fm_clampf(u0 + (u1 - u0) * f, 0.0f, 1.0f), fm_clampf(w0 + (w1 - w0) * f, 0.0f, 1.0f)), y1 = hor + (z - hb) * foc / tb;
                     if (y1 < pen.low - 0.02f) {
                         float up_ = (hb - ha) / fm_maxf(tb - ta, 0.05f);
                         up_ = U.kind[at] ? fm_clampf(0.62f + 0.55f * up_, 0.35f, 1.15f) : fm_clampf(0.75f + 0.35f * up_, 0.60f, 0.90f);
-                        ushade(&lo_, q, ta, pen.low, px + rx * ta, py + ry * ta, up_, 0.20f);
-                        ushade(&hi_, q, tb, y1, px + rx * tb, py + ry * tb, up_, 0.20f);
+                        ushade(&lo_, q, ta, pen.low, px + rx * ta, py + ry * ta, ha, up_, 0.16f);
+                        ushade(&hi_, q, tb, y1, px + rx * tb, py + ry * tb, hb, up_, 0.16f);
                         upstroke(&pen, y1, &lo_, &hi_, 0);
                     }
                     ta = tb;
@@ -504,7 +551,7 @@ static void ucolumn(int32_t c, uray_t *q)
     while (b < UBRK)
         U.brk[b++][c] = (uint8_t)clamp_((int32_t)pen.low, 0, 255);
     while (pen.low > 0.0f) {                         /* and beyond it all, water; and the ring in it, a ball of light with nothing inside: brightest at its edge */
-        float ya = fm_maxf(pen.low - 14.0f, -0.5f), y = pen.low;
+        float ya = fm_maxf(pen.low - (q->amp[0] + q->amp[1] + q->amp[2] > 0.01f ? 20.0f : 40.0f), -0.5f), y = pen.low;
         const float *l = U.tone[2];
         ucol_t *o = &lo_;
         for (n = 0; n < 2; n++, o = &hi_, y = ya) {
@@ -513,7 +560,7 @@ static void ucolumn(int32_t c, uray_t *q)
             int32_t i;
             for (i = 0; i < 3; i++)
                 if (q->amp[i] > 0.0f) {
-                    float up_ = z + (hor - y) / foc * q->near_[i] - 3.0f, r = U.wave[i].r, off = (q->off[i] + up_ * up_) / (r * r);
+                    float up_ = z + (hor - y) * U.ifoc * q->near_[i] - 3.0f, off = (q->off[i] + up_ * up_) * q->r2[i];
                     off = off < 1.0f ? 0.20f / (1.36f - off) : 0.55f * fm_maxf(0.0f, 1.0f - 1.3f * (off - 1.0f)) * fm_maxf(0.0f, 1.0f - 1.3f * (off - 1.0f));
                     e += q->amp[i] * off;
                 }
@@ -523,19 +570,23 @@ static void ucolumn(int32_t c, uray_t *q)
         }
         upstroke(&pen, ya, &lo_, &hi_, 0);
     }
+    U.cur[c] = (int16_t)(U.nseg - 1u);
 }
-/* something very large. It is only ever where the light isn't; and a few cold lights down its side, that go along it */
+/* something very large. It is only ever where the light isn't; and a few cold lights down its side, that go along it. Here, where it is: how far up and down
+ * each column it goes */
 static void ubig(float dt)
 {
-    float c = cosine(U.a), s = sine(U.a), dx, dy, t, x, foc = U.foc, len, y0, fade, dark;
-    int32_t i, k, x0, x1;
+    float c = cosine(U.a), s = sine(U.a), dx, dy, t, x, foc = U.foc, len, y0, fade;
+    int32_t i, k;
+    U.bx0 = U.bx1 = 0;
+    U.nlamp = 0u;
     if (!U.big) {
         U.big_t -= dt;
         if (U.big_t > 0.0f)
             return;
         U.big = 1;
         U.big_side = unit() < 0.5f ? -1.0f : 1.0f;
-        U.big_d = span_(8.5f, 13.0f);
+        U.big_d = span_(6.0f, 9.0f);
         U.big_x = U.x + U.big_d * c - U.big_side * (U.big_d + 6.0f) * s;
         U.big_y = U.y + U.big_d * s + U.big_side * (U.big_d + 6.0f) * c;
         U.big_a = U.a - U.big_side * 0.25f + 0.03f * both();
@@ -555,76 +606,111 @@ static void ubig(float dt)
         return;
     }
     fade = fm_minf(1.0f, U.big_t * 0.3f) * fm_minf(1.0f, (48.0f - U.big_t) * 0.3f) * fm_minf(1.0f, (t - 2.5f) * 0.7f);
-    dark = 36.0f * fade * fm_expf(-0.105f * t);
+    for (i = 0; i < 65; i++)
+        U.shade[i] = (uint8_t)(int32_t)(40.0f * fade * fm_expf(-0.105f * t) * smooth_(1.0f - (float)i * (1.0f / 64.0f)));
     len = 5.6f * foc / t;
     y0 = U.hor + (U.z - U.big_z) * foc / t;
     x = 120.0f + x * foc / t;
-    x0 = clamp_((int32_t)((x - len) * 0.5f), 0, UC);
-    x1 = clamp_((int32_t)((x + len) * 0.5f), 0, UC);
+    U.bx0 = clamp_((int32_t)((x - len) * 0.5f), 0, UC);
+    U.bx1 = clamp_((int32_t)((x + len) * 0.5f), 0, UC);
     for (k = 0; k < UBRK - 1 && UAT[k] < t; k++) {}
-    for (i = x0; i < x1; i++) {
-        float u = ((float)(2 * i) - x) / len * (U.big_side < 0.0f ? 1.0f : -1.0f), th, mid, low;             /* u: 1 its head */
-        int32_t y, a, b, lamp_;
+    for (i = U.bx0; i < U.bx1; i++) {
+        float u = ((float)(2 * i) - x) / len * (U.big_side < 0.0f ? 1.0f : -1.0f), th, mid, low = (float)U.brk[k][i];             /* u: 1 its head */
+        int32_t lamp_;
         th = fm_maxf(0.0f, 1.0f - u * u);            /* (blunt in front, and going away to nothing behind) */
         th = 0.40f * len * th * fm_sqrtf(th) * (0.55f + 0.45f * u) + 0.03f * len * th;
         mid = y0 + 0.10f * len * (1.0f - u) * sine(0.30f * u - K.t * 0.085f) + (float)(2 * i - 120) * U.roll;
-        low = (float)U.brk[k][i];
-        a = clamp_((int32_t)(mid - th), 0, W);
-        b = clamp_((int32_t)fm_minf(mid + th, low), 0, W);
-        for (y = a; y < b; y++) {
-            float e = fm_fabsf((float)y - mid) / fm_maxf(th, 1.0f);
-            uint32_t q = (uint32_t)(int32_t)(dark * smooth_(fm_clampf(1.0f - e, 0.0f, 1.0f)));
-            upx[y * UC + i] = (uint16_t)mix565(upx[y * UC + i], 0u, q);
-        }
+        U.body[i].a = (uint8_t)clamp_((int32_t)(mid - th), 0, W);
+        U.body[i].b = (uint8_t)clamp_((int32_t)fm_minf(mid + th, low), 0, W);
+        U.body[i].mid = (int16_t)(int32_t)fm_clampf(mid, -2000.0f, 2000.0f);
+        U.body[i].inv = (uint16_t)(int32_t)(16384.0f / fm_maxf(th, 1.0f));
         lamp_ = (int32_t)(u * 7.0f + 20.0f);
-        if (fm_fabsf(u) < 0.8f && fm_fabsf(u * 7.0f + 20.5f - (float)(lamp_ + 1)) < 0.12f + 1.0f / len * 4.0f) {
-            y = (int32_t)(mid + 0.25f * th);
-            if (y >= 1 && y < (int32_t)low - 1 && y < W - 1) {
+        if (U.nlamp < 8u && fm_fabsf(u) < 0.8f && fm_fabsf(u * 7.0f + 20.5f - (float)(lamp_ + 1)) < 0.12f + 1.0f / len * 4.0f) {
+            int32_t y = (int32_t)(mid + 0.25f * th);
+            if (y >= 1 && y < (int32_t)low - 1) {
                 float g = fade * fm_maxf(0.0f, sine(0.09f * (float)lamp_ - K.t * 0.16f)) * 0.34f;
-                uint32_t v = (uint32_t)(int32_t)(U.tone[2][0] * g) >> 11 << 11 | (uint32_t)(int32_t)(U.tone[2][1] * g) >> 10 << 5 | (uint32_t)(int32_t)(U.tone[2][2] * g) >> 11;
-                upx[y * UC + i] = (uint16_t)mix565(upx[y * UC + i], v, 20u);
-                upx[(y + 1) * UC + i] = (uint16_t)mix565(upx[(y + 1) * UC + i], v, 9u);
+                U.lamp[U.nlamp].x = (uint8_t)i;
+                U.lamp[U.nlamp].y = (uint8_t)y;
+                U.lamp[U.nlamp++].v = (uint16_t)((uint32_t)(int32_t)(U.tone[2][0] * g) >> 11 << 11 | (uint32_t)(int32_t)(U.tone[2][1] * g) >> 10 << 5 | (uint32_t)(int32_t)(U.tone[2][2] * g) >> 11);
             }
         }
     }
 }
-/* weed, on the roofs and in the gutters: it leans with whatever the water is doing */
+/* weed, on the roofs and in the gutters: it leans with whatever the water is doing. Each strand is nine places down the screen */
 static void uweed(void)
 {
     float c = cosine(U.a), s = sine(U.a), foc = U.foc;
     int32_t i, j, n = 0, bx = (int32_t)fm_floorf(U.x), by = (int32_t)fm_floorf(U.y);
-    for (j = -7; j <= 7; j++)
-        for (i = -7; i <= 7; i++) {
-            uint32_t at = uat(bx + i, by + j), id, m;
+    U.nweed = 0u;
+    for (j = -5; j <= 5; j++)
+        for (i = -5; i <= 5; i++) {
+            uint32_t at = uat(bx + i, by + j), id = umix(at + (K.seed & 0xFFFFu) * 4096u), m;
             float wx, wy, t, x, h, pale;
-            id = umix(at + (K.seed & 0xFFFFu) * 4096u);
             if ((id & 15u) > 1u || (h = most4(U.h[at])) > U.z + 0.6f || h - (float)U.h[at][0] * UZ > 0.3f)
                 continue;
             wx = (float)(bx + i) + 0.2f + 0.6f * (float)(id >> 8 & 255u) * (1.0f / 255.0f) - U.x;
             wy = (float)(by + j) + 0.2f + 0.6f * (float)(id >> 16 & 255u) * (1.0f / 255.0f) - U.y;
             t = wx * c + wy * s;
             x = wy * c - wx * s;
-            if (t < 0.9f || t > 6.5f || fm_fabsf(x) > t || n > 10)
+            if (t < 0.9f || t > 5.0f || fm_fabsf(x) > t || n >= 8)
                 continue;
             n++;
-            pale = fm_minf(1.0f, (t - 0.9f) * 1.5f) * fm_minf(1.0f, (6.5f - t) * 0.5f);
+            pale = fm_minf(1.0f, (t - 0.9f) * 1.5f) * fm_minf(1.0f, (5.0f - t) * 0.6f);
             for (m = 0; m < 3u; m++) {
                 float tall = (0.55f + 0.30f * (float)(id >> (24u + m) & 3u)) * foc / t, foot = U.hor + (U.z - h) * foc / t, sx = 120.0f + (x + 0.10f * ((float)m - 1.0f)) * foc / t, ph = K.t * 0.055f + 0.13f * (wx + U.x) + 0.17f * (float)m;
-                int32_t y, k, y1 = clamp_((int32_t)foot, -1, W - 1), y0 = clamp_((int32_t)(foot - tall), 0, W), wide = t < 2.2f ? 2 : 1;
-                for (k = 0; k < UBRK - 1 && UAT[k + 1] < t; k++) {}
-                for (y = y1; y >= y0; y--) {
-                    float u = (foot - (float)y) / tall;
-                    int32_t q = (int32_t)((sx + 0.16f * tall * u * (sine(ph + 0.45f * u) + 0.5f * u)) * 0.5f), e;
-                    for (e = 0; e < wide; e++, q++)
-                        if (q >= 0 && q < UC && y < (int32_t)U.brk[k][q])
-                            upx[y * UC + q] = (uint16_t)mix565(upx[y * UC + q], U.weed, (uint32_t)(int32_t)(pale * (24.0f - 13.0f * u)));
+                int32_t k;
+                if (foot < 1.0f || foot - tall > 239.0f)
+                    continue;
+                U.strand[U.nweed].y0 = (int16_t)(int32_t)(foot - tall);
+                U.strand[U.nweed].y1 = (int16_t)(int32_t)foot;
+                for (k = 0; k < 9; k++) {            /* (from its tip) */
+                    float u = 1.0f - (float)k * 0.125f;
+                    U.strand[U.nweed].x[k] = (int16_t)(int32_t)fm_clampf((sx + 0.16f * tall * u * (sine(ph + 0.45f * u) + 0.5f * u)) * 32.0f, -9000.0f, 32000.0f);
                 }
+                U.strand[U.nweed].step = (uint16_t)(int32_t)(2048.0f / fm_maxf(tall, 1.0f));
+                for (k = 0; k < UBRK - 1 && UAT[k + 1] < t; k++) {}
+                U.strand[U.nweed].k = (uint8_t)k;
+                U.strand[U.nweed].wide = t < 2.2f ? 2u : 1u;
+                U.strand[U.nweed++].pale = (uint8_t)(int32_t)(24.0f * pale);
             }
         }
 }
+/* the two of them, in so many rows */
+static void uthings(int32_t y0, int32_t y1)
+{
+    int32_t i, y;
+    uint32_t n;
+    for (i = U.bx0; i < U.bx1; i++) {
+        int32_t a = U.body[i].a > y0 ? U.body[i].a : y0, b = U.body[i].b < y1 ? U.body[i].b : y1;
+        uint16_t *p = U.t + (a - y0) * UC + i;
+        for (y = a; y < b; y++, p += UC) {
+            int32_t e = y - U.body[i].mid;
+            e = (e < 0 ? -e : e) * U.body[i].inv >> 8;
+            if (e < 64)
+                *p = (uint16_t)mix565(*p, 0u, U.shade[e]);
+        }
+    }
+    for (n = 0; n < U.nlamp; n++)
+        for (i = 0; i < 2; i++) {
+            y = U.lamp[n].y + i - y0;
+            if (y >= 0 && y < y1 - y0)
+                U.t[y * UC + U.lamp[n].x] = (uint16_t)mix565(U.t[y * UC + U.lamp[n].x], U.lamp[n].v, i ? 9u : 20u);
+        }
+    for (n = 0; n < U.nweed; n++) {
+        int32_t a = U.strand[n].y0 > y0 ? U.strand[n].y0 : y0, b = U.strand[n].y1 < y1 ? U.strand[n].y1 : y1;
+        uint32_t at = (uint32_t)(a - U.strand[n].y0) * U.strand[n].step;               /* 256 to a joint */
+        for (y = a; y < b; y++, at += U.strand[n].step) {
+            uint32_t k = at >> 8 > 7u ? 7u : at >> 8, f = at & 255u, e;
+            int32_t q = (U.strand[n].x[k] * (int32_t)(256u - f) + U.strand[n].x[k + 1u] * (int32_t)f) >> 14;
+            for (e = 0; e < U.strand[n].wide; e++, q++)
+                if (q >= 0 && q < UC && y < (int32_t)U.brk[U.strand[n].k][q])
+                    U.t[(y - y0) * UC + q] = (uint16_t)mix565(U.t[(y - y0) * UC + q], U.weed, (uint32_t)U.strand[n].pale * (12u + k) >> 5);
+        }
+    }
+}
 static void sunken(const view_t *v, float dt)
 {
-    static const float DIM[4] = {1.0f, 1.05f, 0.80f, 1.25f};
+    static const float DIM[4] = {0.66f, 0.85f, 0.75f, 1.15f};
     float pale[200], c, s, pace = fm_clampf(0.4f + 0.6f * v->pace, 0.55f, 1.7f), side = 9.0f, light = K.lit;
     uint32_t i, n, hit = 0;
     int32_t x;
@@ -654,7 +740,9 @@ static void sunken(const view_t *v, float dt)
     for (i = 0; i < 3u; i++)
         if (U.wave[i].a > 0.0f) {
             U.wave[i].r += dt * 2.1f * (0.6f + 0.4f * pace);
-            if (U.wave[i].r > 30.0f)
+            U.wave[i].nx = U.wave[i].x - (float)UN * fm_floorf((U.wave[i].x - U.x) * (1.0f / (float)UN) + 0.5f);          /* (the nearest of all the places it is: the town goes round) */
+            U.wave[i].ny = U.wave[i].y - (float)UN * fm_floorf((U.wave[i].y - U.y) * (1.0f / (float)UN) + 0.5f);
+            if (U.wave[i].r > 24.0f)
                 U.wave[i].a = 0.0f;
             else if (U.wave[i].r > 14.0f)
                 U.wave[i].a -= fm_minf(U.wave[i].a, dt * 0.12f);
@@ -675,19 +763,21 @@ static void sunken(const view_t *v, float dt)
         for (n = 0; n < 3u; n++)
             U.tone[i][n] = (float)SEA[U.hues][i][n] * 256.0f * DIM[i] * light;
     for (i = 0; i < 96u; i++) {                      /* by how high we look, four rows at a time: from under us, where there is none, to over us, where there is some left */
-        float e = (40.0f - (float)i) * 4.0f / 132.0f, l = 0.10f + 0.90f * smooth_(fm_clampf(0.42f + e * 0.62f, 0.0f, 1.0f));
+        float e = (40.0f - (float)i) * 4.0f / 132.0f, l = 0.04f + 0.96f * smooth_(fm_clampf(0.33f + e * 0.66f, 0.0f, 1.0f));
         l *= 0.92f + 0.08f * K.tide;
         for (n = 0; n < 3u; n++)
-            U.sea[i][n] = U.tone[0][n] * l + 500.0f * light;
+            U.sea[i][n] = U.tone[0][n] * l + 260.0f * light;
     }
     for (i = 0; i < 200u; i++)
         pale[i] = upale((int32_t)i);
     {
-        float d = 0.16f * light;
+        float d = 0.10f * light;
         const uint8_t *w = SEA[U.hues][0];
         U.weed = (uint32_t)(int32_t)((float)w[0] * d * 0.35f) >> 3 << 11 | (uint32_t)(int32_t)((float)w[1] * d) >> 2 << 5 | (uint32_t)(int32_t)((float)w[2] * d * 0.5f) >> 3;
     }
     U.foc = 132.0f;
+    U.ifoc = 1.0f / 132.0f;
+    U.nseg = U.npane = 0u;
     U.hor = fm_clampf(114.0f - 9.5f * (U.z - 1.2f), 58.0f, 116.0f) + 2.2f * sine(K.t * 0.061f) - 20.0f * U.vz;
     rnd();
     for (x = 0; x < UC; x++) {
@@ -699,15 +789,14 @@ static void sunken(const view_t *v, float dt)
         q.pale = pale;
         q.lamp = 1.0f - 0.55f * q.cam * q.cam;
         for (i = 0; i < 3u; i++) {
-            float dx = U.wave[i].x - U.x, dy = U.wave[i].y - U.y, l2 = 1.0f / (1.0f + q.cam * q.cam), a;
+            float dx = U.wave[i].nx - U.x, dy = U.wave[i].ny - U.y, l2 = 1.0f / (1.0f + q.cam * q.cam), a;
             q.amp[i] = 0.0f;
             if (U.wave[i].a <= 0.0f)
                 continue;
-            dx -= (float)UN * fm_floorf(dx * (1.0f / (float)UN) + 0.5f);
-            dy -= (float)UN * fm_floorf(dy * (1.0f / (float)UN) + 0.5f);
             a = (dx * q.rx + dy * q.ry) * l2;
             q.off[i] = fm_maxf(0.0f, dx * dx + dy * dy - a * a / l2);
             q.near_[i] = fm_maxf(a, 0.0f);
+            q.r2[i] = 1.0f / (U.wave[i].r * U.wave[i].r);
             q.amp[i] = 0.44f * U.wave[i].a * pale[clamp_((int32_t)(q.near_[i] * 6.0f), 0, 199)] * fm_minf(1.0f, U.wave[i].r * 0.4f) * fm_clampf(1.4f - 0.06f * U.wave[i].r, 0.0f, 1.0f);
         }
         ucolumn(x, &q);
@@ -747,9 +836,11 @@ static void uflake(uint16_t *px, int32_t x, int32_t y, int32_t rows, uint32_t a)
 }
 static void sunken_band(uint16_t *px, int32_t y0, int32_t rows)
 {
-    const uint16_t *p = upx + y0 * UC;
+    const uint16_t *p = U.t;
     int32_t x, y;
     uint32_t i;
+    ucolumns(y0, y0 + rows);
+    uthings(y0, y0 + rows);
     for (y = 0; y < rows; y++, p += UC)
         for (x = 0; x < UC; x += 4) {
             uint16_t *o = px + y * W + 2 * x;
