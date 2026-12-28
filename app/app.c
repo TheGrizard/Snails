@@ -27,6 +27,7 @@ static struct {
     char msg[24];
     uint32_t msg_t, msg_ms;              /* when the words came, how long they stay */
     uint32_t page, shown, page_t;        /* the page open (PG_), the one still fading; when it was last touched */
+    uint32_t sum[3], many, took[3];      /* where a picture's time goes, ms, over the last 24 of them: working it out, drawing it, and the page and the waiting for the screen */
     float t, page_a;                     /* page_a: how far the page has faded in, 0..1 */
     uint32_t home_t, cpu, peak, read_t;  /* HOME's reading: when it was pressed; the load now, and the most this shell took */
     uint32_t xr_seen, xr_save, save_t;   /* the sound's drops: a save makes one that nobody hears, kept apart */
@@ -622,13 +623,20 @@ static void draw_words(uint16_t *px)         /* over the last band, just drawn, 
         if (px[i] != behind[i])
             px[i] = (uint16_t)blend(behind[i], px[i], a);
 }
+/* a page's words, where this band has any of them. (cv_text works every dot of a word out before it finds that it is not in the band: eight times over, the page
+ * cost more than some pictures) */
+static void text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+{
+    if (y < 30 && y > -40)
+        cv_text(x, y, f, s, c);
+}
 #define PAGE_Y 134                           /* the page: from here down, as on the siblings */
 static void page_text(int32_t x, int32_t y, int32_t room, const char *t, uint16_t c)     /* the large letters if they fit */
 {
     if (text_w(&FONT_B, t) <= room)
-        cv_text(x, y, &FONT_B, t, c);
+        text(x, y, &FONT_B, t, c);
     else
-        cv_text(x, y + 4, &FONT_XS, t, c);
+        text(x, y + 4, &FONT_XS, t, c);
 }
 static void number(char *n, uint32_t v)      /* 0..9999 */
 {
@@ -650,48 +658,48 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
     for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 30u; i++)
         px[i] = (uint16_t)blend(px[i], 0u, a);
     if (ui.shown == PG_USB) {
-        cv_text(6, top + 4, &FONT_B, "USB AUDIO", val);
-        cv_text(6, top + 27, &FONT_XS, set.usb_full & 2u ? "CLEAN: NO REVERB, NO ECHO" : "MIX: EVERYTHING", lab);
-        cv_text(10, top + 50, &FONT_XS, "OUTPUT", lab);
+        text(6, top + 4, &FONT_B, "USB AUDIO", val);
+        text(6, top + 27, &FONT_XS, set.usb_full & 2u ? "CLEAN: NO REVERB, NO ECHO" : "MIX: EVERYTHING", lab);
+        text(10, top + 50, &FONT_XS, "OUTPUT", lab);
         page_text(10, top + 64, 108, set.usb_full & 2u ? "CLEAN" : "MIX", val);
-        cv_text(126, top + 50, &FONT_XS, "CONTROL", lab);
+        text(126, top + 50, &FONT_XS, "CONTROL", lab);
         page_text(126, top + 64, 66, set.usb_full & 1u ? "FIXED" : "MASTER", val);
         if (set.usb_full & 1u) {
             number(n, set.usb_lvl);
-            cv_text(198, top + 50, &FONT_XS, "GAIN", lab);
+            text(198, top + 50, &FONT_XS, "GAIN", lab);
             page_text(198, top + 64, 42, n, val);
             cv_rect(198, top + 90, 34, 3, dim);
             cv_rect(198, top + 90, (int32_t)(set.usb_lvl * 34u / 100u), 3, val);
         }
     } else if (ui.shown == PG_GLO) {
         const uint32_t now_ = (uint32_t)snail_sounds();
-        cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : "ONE LONG DRONE", lab);
-        cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
+        text(6, top + 4, &FONT_B, "GLOBAL", val);
+        text(6, top + 27, &FONT_XS, now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : "ONE LONG DRONE", lab);
+        text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
-        cv_text(126, top + 50, &FONT_XS, "SOUND", lab);
+        text(126, top + 50, &FONT_XS, "SOUND", lab);
         page_text(126, top + 64, 54, sound_word(set.sound), val);
         for (i = 0; i < 2u; i++) {
             int32_t x = 68 + (int32_t)i * 116, is = i ? set.drift : set.speed;
             number(n, (uint32_t)is);
-            cv_text(x, top + 50, &FONT_XS, i ? "DRIFT" : "SPEED", lab);
+            text(x, top + 50, &FONT_XS, i ? "DRIFT" : "SPEED", lab);
             page_text(x, top + 64, 52, n, val);
             cv_rect(x, top + 90, 44, 3, dim);
             cv_rect(x, top + 90, is * 44 / 100, 3, val);
         }
     } else if (ui.shown == PG_MIDI) {
-        cv_text(6, top + 4, &FONT_B, "MIDI", val);
-        cv_text(6, top + 27, &FONT_XS, set.clock == CLOCK_IN ? (mid.hz > 0.0f ? "FOLLOWING A CLOCK" : "WAITING FOR A CLOCK") : set.clock == CLOCK_OUT ? "SENDING ITS CLOCK BY USB" : "ITS OWN TIME", lab);
-        cv_text(10, top + 50, &FONT_XS, "CLOCK", lab);
+        text(6, top + 4, &FONT_B, "MIDI", val);
+        text(6, top + 27, &FONT_XS, set.clock == CLOCK_IN ? (mid.hz > 0.0f ? "FOLLOWING A CLOCK" : "WAITING FOR A CLOCK") : set.clock == CLOCK_OUT ? "SENDING ITS CLOCK BY USB" : "ITS OWN TIME", lab);
+        text(10, top + 50, &FONT_XS, "CLOCK", lab);
         page_text(10, top + 64, 52, CLOCK[set.clock], val);
-        cv_text(68, top + 50, &FONT_XS, "NOTES", lab);
+        text(68, top + 50, &FONT_XS, "NOTES", lab);
         page_text(68, top + 64, 52, set.notes ? "ON" : "OFF", val);
         if (set.notes) {
             number(n, set.chan + 1u);
             i = set.chan > 8u ? 2u : 1u;
             n[i++] = '-';
             number(n + i, set.chan + 3u);
-            cv_text(126, top + 50, &FONT_XS, "CHANNELS", lab);
+            text(126, top + 50, &FONT_XS, "CHANNELS", lab);
             page_text(126, top + 64, 108, n, val);
         }
     } else if (ui.shown == PG_CPU) {
@@ -701,12 +709,17 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
         is[1] = ui.peak;
         is[2] = drops();
         is[3] = (uint32_t)(int32_t)(1.0f / fm_maxf(ui.dt, 0.01f) + 0.5f);
-        cv_text(6, top + 4, &FONT_B, "PROCESSOR", val);
-        cv_text(6, top + 27, &FONT_XS, ui.store == 0u ? "NOTHING SAVED YET" : ui.store == 1u ? "SAVING OK" : "NOT SAVING", lab);
+        text(6, top + 4, &FONT_B, "PROCESSOR", val);
+        text(6, top + 27, &FONT_XS, ui.store == 0u ? "NOTHING SAVED YET" : ui.store == 1u ? "SAVING OK" : "NOT SAVING", lab);
+        text(118, top + 27, &FONT_XS, "DRAWING", lab);              /* (where a picture's time goes: for the workshop) */
+        for (i = 0; i < 3u; i++) {
+            number(n, ui.took[i]);
+            text(172 + (int32_t)i * 22, top + 27, &FONT_XS, n, val);
+        }
         for (i = 0; i < 4u; i++) {
             int32_t x = 10 + (int32_t)i * 58;
             number(n, is[i]);
-            cv_text(x, top + 50, &FONT_XS, NAME[i], lab);
+            text(x, top + 50, &FONT_XS, NAME[i], lab);
             page_text(x, top + 64, 52, n, val);
         }
         for (i = 0; i < 2u; i++) {
@@ -715,13 +728,13 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
         }
     } else {
         static const char *const NAME[NFX] = {"SPACE", "SIZE", "TAPE", "GRAIN"};
-        cv_text(6, top + 4, &FONT_B, "EFFECTS", val);
-        cv_text(6, top + 27, &FONT_XS, "REVERB", lab);
-        cv_text(126, top + 27, &FONT_XS, "TAPE DELAY", lab);
+        text(6, top + 4, &FONT_B, "EFFECTS", val);
+        text(6, top + 27, &FONT_XS, "REVERB", lab);
+        text(126, top + 27, &FONT_XS, "TAPE DELAY", lab);
         for (i = 0; i < NFX; i++) {
             int32_t x = 10 + (int32_t)i * 58;
             number(n, set.fx[i]);
-            cv_text(x, top + 50, &FONT_XS, NAME[i], lab);
+            text(x, top + 50, &FONT_XS, NAME[i], lab);
             page_text(x, top + 64, 52, n, val);
             cv_rect(x, top + 90, 44, 3, dim);
             cv_rect(x, top + 90, (int32_t)(set.fx[i] * 44u / 100u), 3, val);
@@ -730,8 +743,11 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
 }
 static void draw(const view_t *v, float dt)
 {
-    uint32_t b;
+    uint32_t b, t0 = plat_ms(), t1;
     look_frame(v, dt);
+    t1 = plat_ms();
+    ui.sum[0] += t1 - t0;
+    t0 = t1;
     ui.page_a += ((ui.page ? 1.0f : 0.0f) - ui.page_a) * fm_minf(1.0f, dt * 7.0f);
     for (b = 0; b < 8u; b++) {               /* thirty rows at a time, in one half of the canvas while the other is still being sent: half a frame was only waiting for that */
         uint16_t *px = cv_px + (b & 1u) * 30u * 240u;
@@ -740,11 +756,24 @@ static void draw(const view_t *v, float dt)
         cv_oy = cv_y0 = (int32_t)(b & 1u) * 30;
         cv_y1 = cv_y0 + 30;
         look_band(px, b * 30u, 30u);
+        t1 = plat_ms();
+        ui.sum[1] += t1 - t0;
+        t0 = t1;
         if (ui.page_a > 0.03f)
             draw_page(b * 30u, px);
         else if (b == 7u)
             draw_words(px);
         lcd_blit(0, b * 30u, 240, 30, px);   /* (it waits for the one before first: so the half drawn next is free) */
+        t1 = plat_ms();
+        ui.sum[2] += t1 - t0;
+        t0 = t1;
+    }
+    if (++ui.many >= 24u) {
+        for (b = 0; b < 3u; b++) {
+            ui.took[b] = (ui.sum[b] + 12u) / 24u;
+            ui.sum[b] = 0u;
+        }
+        ui.many = 0u;
     }
 }
 

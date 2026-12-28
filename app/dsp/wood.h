@@ -13,6 +13,10 @@
 #define WG 60                                        /* where the cuts are thinner: every four dots */
 #define EYE 1.0f
 
+typedef uint32_t __attribute__((may_alias)) w32;
+#define SKYH 124                                     /* the sky's strip: so many rows, 256 round; it lies in fb after the band */
+#define SKYROW(y) (fb + 30 * W + (y) * 256)
+#define ROW(y) (fb + ((y) - M.wood.top) * W)
 static inline uint32_t mixed(uint32_t h) { h = (h ^ (h >> 15)) * 0x2C1B3C6Du; h = (h ^ (h >> 12)) * 0x297A2D39u; return h ^ (h >> 15); }
 static inline float part_of(uint32_t h, uint32_t k) { return (float)(mixed(h + k * 0x9E3779B9u) >> 16) * (1.0f / 65536.0f); }       /* 0..1, always the same for that one */
 static inline int32_t rough(int32_t x, int32_t y) { return M.wood.n[(y & 127) * 128 + (x & 127)]; }        /* 0..255, soft; joins up with itself */
@@ -31,14 +35,16 @@ static void wood_on(uint32_t i)
 {
     uint32_t k = i % WP;
     if (K.w_left == 0u) {
-        K.w_left = 9u + (rnd() >> 9) % 13u;
+        K.w_left = 8u + (rnd() >> 9) % 9u;
         K.w_to = unit() < 0.16f ? 0.0f : (unit() < 0.5f + 0.35f * K.pan ? 1.0f : -1.0f) * span_(0.13f, 0.25f);
-        if (fm_fabsf(K.w_turn + K.w_to * 5.0f) > 1.7f)           /* (it winds, but it is going somewhere) */
-            K.w_to = -K.w_to;
+        if (fm_fabsf(K.w_turn + K.w_to * 4.0f) > 0.80f)          /* (it winds, but it is going somewhere: the moon, that stands still, is never lost) */
+            K.w_to = K.w_turn > 0.0f ? -fm_fabsf(K.w_to) : fm_fabsf(K.w_to);
     }
+    if (fm_fabsf(K.w_turn) > 0.85f && K.w_to * K.w_turn >= 0.0f)
+        K.w_to = K.w_turn > 0.0f ? -0.20f : 0.20f;
     K.w_left--;
     K.w_kap += (K.w_to - K.w_kap) * 0.24f;
-    K.w_turn = K.w_turn * 0.985f + K.w_kap * WSTEP;
+    K.w_turn += K.w_kap * WSTEP;
     M.wood.kap[k] = K.w_kap;
     M.wood.id[k] = rnd() | 1u;
 }
@@ -66,6 +72,8 @@ static void wood_born(void)
     for (i = 0; i < WP; i++)
         wood_on(i);
     K.w_moon = both() * 0.35f;
+    K.w_bear = 0.0f;
+    K.w_sky0 = K.w_sky1 = 0;
     K.w_who = -span_(9.0f, 14.0f);
 }
 /* a cut's edge, soft over one dot. d: how far from the middle of it, half: half its width, in 1/256 of a dot */
@@ -88,130 +96,281 @@ static inline float spaced(float per, float least, float *t, uint32_t *shift)
     *shift = s;
     return f;
 }
-/* a stroke, thick to thin; dark (0) or light, in dots */
-static inline uint8_t between_(uint32_t a, uint32_t b)             /* the dot between two: half way, if they are in one ink */
-{
-    if (!((a ^ b) & 128u) || !a || !b) {
-        uint32_t in = (a | b) & 128u, v = ((a & 127u) + (b & 127u)) >> 1;
-        return (uint8_t)(v ? in | v : (a | b) == 128u ? 128u : 0u);
-    }
-    return (uint8_t)a;
-}
+/* A stroke, thick to thin; dark (0) or light, in dots. They are all worked out once a frame, in the order of their trees, and then each
+ * band draws those that cross it, in whole numbers. (Every jump costs this chip eight steps, and every fraction a few: drawn dot by dot, with fractions, this picture
+ * came to seven frames a second on the owner's FM-1) */
 static void stroke(float x0, float y0, float x1, float y1, float sag, float w0, float w1, uint32_t v)
 {
-    float dx = x1 - x0, dy = y1 - y0, ax = fm_fabsf(dx), ay = fm_fabsf(dy) + 2.0f * fm_fabsf(sag), len = ax > ay ? ax : ay, t, by;
-    int32_t n = (int32_t)len + 1, i;
-    if (len > 500.0f || (x0 < 0.0f && x1 < 0.0f) || (x0 > WF && x1 > WF))
+    float dx = x1 - x0, dy = y1 - y0, by = fm_fabsf(sag) + fm_maxf(w0, w1) + 1.5f, lo = fm_minf(y0, y1) - by, hi = fm_maxf(y0, y1) + by;
+    stroke_t *o = &M.wood.s[M.wood.ns];
+    if (M.wood.ns >= NSTROKE || hi < 0.0f || lo > WF || fm_fabsf(dx) + fm_fabsf(dy) > 420.0f || (x0 < -2.0f && x1 < -2.0f) || (x0 > WF + 2.0f && x1 > WF + 2.0f) || fm_fabsf(x0) > 900.0f || fm_fabsf(y0) > 900.0f)
         return;
-    by = fm_fabsf(sag) + fm_maxf(w0, w1) + 2.0f;
-    if (fm_minf(y0, y1) - by > (float)M.wood.end || fm_maxf(y0, y1) + by < (float)M.wood.top)          /* (not in this band) */
-        return;
-    by = 1.0f / (float)n;
-    for (i = 0, t = 0.0f; i <= n; i++, t += by) {
-        float px = x0 + dx * t, py = y0 + dy * t + sag * 4.0f * t * (1.0f - t), wide = w0 + (w1 - w0) * t;
-        int32_t cx = (int32_t)(px + 256.0f) - 256, cy = (int32_t)(py + 256.0f) - 256, k = (int32_t)(wide * 2.0f + 0.5f), e, g;
-        k = k < 1 ? 1 : k;
-        if (ax > ay) {                               /* (a nib held square to the way it goes) */
-            cy -= k >> 1;
-            if ((uint32_t)cx < LOOK_W)
-                for (e = cy < M.wood.top ? M.wood.top : cy, g = cy + k > M.wood.end ? M.wood.end : cy + k; e < g; e++)
-                    fb[e * W + cx] = (uint8_t)v;
-        } else {
-            cx -= k >> 1;
-            if (cy >= M.wood.top && cy < M.wood.end)
-                for (e = cx < 0 ? 0 : cx, g = cx + k > W ? W : cx + k; e < g; e++)
-                    fb[cy * W + e] = (uint8_t)v;
-        }
+    M.wood.ns++;
+    o->x = (int16_t)(int32_t)(x0 * 16.0f);
+    o->y = (int16_t)(int32_t)(y0 * 16.0f);
+    o->dx = (int16_t)(int32_t)(dx * 16.0f);
+    o->dy = (int16_t)(int32_t)(dy * 16.0f);
+    o->sag = (int16_t)(int32_t)(sag * 16.0f);
+    o->w0 = (uint8_t)(int32_t)fm_clampf(w0 * 16.0f, 0.0f, 255.0f);
+    o->w1 = (uint8_t)(int32_t)fm_clampf(w1 * 16.0f, 0.0f, 255.0f);
+    o->lo = (uint8_t)(int32_t)fm_clampf(lo, 0.0f, 255.0f);
+    o->hi = (uint8_t)(int32_t)fm_clampf(hi, 0.0f, 255.0f);
+    o->v = (uint8_t)v;
+}
+static void strokes(uint32_t i, uint32_t end)
+{
+    const int32_t top = M.wood.top, stop = M.wood.end;
+    for (; i < end; i++) {
+        const stroke_t *o = &M.wood.s[i];
+        int32_t ax, ay, n, px, py, vx, vy, ay2, w, dw, j;
+        uint8_t v = o->v;
+        if (o->lo >= stop || o->hi < top)
+            continue;
+        ax = o->dx < 0 ? -o->dx : o->dx;
+        ay = (o->dy < 0 ? -o->dy : o->dy) + 2 * (o->sag < 0 ? -o->sag : o->sag);
+        n = ((ax > ay ? ax : ay) >> 4) + 1;
+        px = o->x * 4096;
+        py = o->y * 4096;                            /* 16.16 */
+        vx = o->dx * 4096 / n;
+        vy = (o->dy + 4 * o->sag) * 4096 / n - 4 * o->sag * 4096 / (n * n);          /* (a line, and a curve on it: each step's step changes evenly) */
+        ay2 = -8 * o->sag * 4096 / (n * n);
+        w = o->w0 * 8192;                            /* its width, twice what was given */
+        dw = (o->w1 - o->w0) * 8192 / n;
+        if (ax > ay)                                 /* (a nib held square to the way it goes) */
+            for (j = n; j >= 0; j--, px += vx, py += vy, vy += ay2, w += dw) {
+                int32_t x = px >> 16, k = (w + 0x8000) >> 16, y;
+                k = k < 1 ? 1 : k;
+                y = (py >> 16) - (k >> 1);
+                k += y;
+                y = y < top ? top : y;
+                k = k > stop ? stop : k;
+                if ((uint32_t)x < LOOK_W && y < k) {
+                    uint8_t *p = ROW(y) + x;
+                    do { *p = v; p += W; } while (++y < k);
+                }
+            }
+        else
+            for (j = n; j >= 0; j--, px += vx, py += vy, vy += ay2, w += dw) {
+                int32_t y = py >> 16, k = (w + 0x8000) >> 16, x;
+                if (y < top || y >= stop)
+                    continue;
+                k = k < 1 ? 1 : k;
+                x = (px >> 16) - (k >> 1);
+                k += x;
+                x = x < 0 ? 0 : x;
+                k = k > W ? W : k;
+                if (x < k) {
+                    uint8_t *p = ROW(y) + x;
+                    do *p++ = v; while (++x < k);
+                }
+            }
     }
 }
-/* one trunk. side: where the moon is, -1..1 */
+/* so many dots of one ink */
+static inline void run(uint8_t *p, int32_t n, uint32_t v)
+{
+    uint32_t w = v * 0x01010101u;
+    for (; n > 0 && ((uint32_t)(uintptr_t)p & 3u); n--)
+        *p++ = (uint8_t)v;
+    for (; n >= 16; n -= 16, p += 16) {
+        ((w32 *)(void *)p)[0] = w;
+        ((w32 *)(void *)p)[1] = w;
+        ((w32 *)(void *)p)[2] = w;
+        ((w32 *)(void *)p)[3] = w;
+    }
+    for (; n >= 4; n -= 4, p += 4)
+        *(w32 *)(void *)p = w;
+    for (; n > 0; n--)
+        *p++ = (uint8_t)v;
+}
+/* a trunk's boughs, behind it; side: where the moon is, -1..1 */
+static void boughs(const trunk_t *t, float foc, float hor, float side)
+{
+    float per = foc / t->z, haze = fm_clampf((t->z - 5.0f) * 0.075f, 0.0f, 1.0f), lit = side < 0.0f ? -1.0f : 1.0f;
+    uint32_t i, solid = haze < 0.03f ? 0u : 128u + (uint32_t)(int32_t)(haze * 40.0f);
+    if (t->z > 12.0f)
+        return;
+    for (i = 0; i < 5u; i++) {
+        float h = t->tall * (0.34f + 0.12f * (float)i + 0.08f * part_of(t->id, 20u + i)), way = (i & 1u) ? 1.0f : -1.0f, len = (0.55f + 1.1f * part_of(t->id, 30u + i)) * (1.25f - h / t->tall), w = t->r * 0.42f * (1.15f - h / t->tall);
+        float bx = 120.0f + (t->x + t->lean * h) * per, by = hor - (h - EYE) * per, ex = bx + way * len * per, ey = by - len * per * (0.25f + 0.9f * part_of(t->id, 40u + i));
+        if (by < -60.0f)
+            break;                                   /* (the rest are higher) */
+        stroke(bx, by, ex, ey, 0.12f * len * per, w * per, 0.35f * w * per + 0.3f, solid);
+        stroke(bx + 0.55f * (ex - bx), by + 0.55f * (ey - by) + 0.11f * len * per, bx + 0.8f * (ex - bx) - way * 0.1f * len * per, ey - 0.5f * len * per, 0.05f * len * per, 0.45f * w * per, 0.3f, solid);
+        if (t->z < 8.0f)
+            stroke(ex, ey, ex + way * 0.35f * len * per, ey - 0.15f * len * per, -0.05f * len * per, 0.32f * w * per + 0.2f, 0.25f, solid);
+        if (t->z > 2.0f && (way * lit > 0.0f || per > 30.0f))     /* and the moon along the top of it */
+            stroke(bx + 0.15f * (ex - bx), by + 0.15f * (ey - by) + (0.06f * len - 0.55f * w) * per, bx + 0.85f * (ex - bx), by + 0.85f * (ey - by) + (0.06f * len - 0.25f * w) * per, 0.05f * len * per, 0.16f * w * per, 0.2f, 84u);
+    }
+}
+/* one trunk, in this band. Its cuts are worked out every fourth dot across, and between those it is a straight line from one to the next */
 static void trunk(const trunk_t *t, float foc, float hor, float side, int shows)      /* shows: somebody is in front of it, or may be */
 {
-    float iz = 1.0f / t->z, per = foc * iz, base = hor + EYE * per, top = hor - (t->tall - EYE) * per, tt, f, haze = fm_clampf((t->z - 5.0f) * 0.075f, 0.0f, 1.0f), lit = side < 0.0f ? -1.0f : 1.0f, strong, close;
-    uint32_t shift, i, solid = 128u + (uint32_t)(int32_t)(haze * 40.0f);
-    int32_t y, y1 = (int32_t)base, y0 = (int32_t)top, x, from_ = 0, to = 0;
-    solid = haze < 0.03f ? 0u : solid;
+    float iz = 1.0f / t->z, per = foc * iz, step = t->z / foc, tt, f, haze = fm_clampf((t->z - 5.0f) * 0.075f, 0.0f, 1.0f), lit = side < 0.0f ? -1.0f : 1.0f, strong, close, itall = 1.0f / t->tall, mid = 120.0f + t->x * per, bend_ = t->r * 0.55f * (1.0f / 128.0f), rk = 0.05f * t->r;
+    uint32_t shift, solid = haze < 0.03f ? 0u : 128u + (uint32_t)(int32_t)(haze * 40.0f);
+    int32_t y, y1 = (int32_t)(hor + EYE * per), y0 = (int32_t)(hor - (t->tall - EYE) * per), x, from_ = 0, to = 0, dn, grow, full, tone, second, rimw, i1 = (int32_t)(t->id & 127u), i2 = (int32_t)(t->id >> 8 & 127u);
     y0 = y0 < M.wood.top ? M.wood.top : y0;
     y1 = y1 > M.wood.end - 1 ? M.wood.end - 1 : y1;
-    if (y1 < M.wood.top)
+    if (y1 < y0)
         return;
     f = spaced(per, 5.5f, &tt, &shift);
     close = smooth_(fm_clampf((t->z - 1.25f) * 0.55f, 0.0f, 1.0f));        /* (right beside us it closes up, black: white cuts going by that fast would flicker) */
     strong = (0.80f + 0.20f * fm_fabsf(side)) * close;
-    /* its boughs first, behind it */
-    if (t->z < 13.0f)
-        for (i = 0; i < 5u; i++) {
-            float h = t->tall * (0.34f + 0.12f * (float)i + 0.08f * part_of(t->id, 20u + i)), way = (i & 1u) ? 1.0f : -1.0f, len = (0.55f + 1.1f * part_of(t->id, 30u + i)) * (1.25f - h / t->tall), w = t->r * 0.42f * (1.15f - h / t->tall);
-            float bx = 120.0f + (t->x + t->lean * h) * per, by = hor - (h - EYE) * per, ex = bx + way * len * per, ey = by - len * per * (0.25f + 0.9f * part_of(t->id, 40u + i));
-            if (by < -90.0f || fm_maxf(by, ey) + 0.3f * len * per + 3.0f < (float)M.wood.top || fm_minf(by, ey) - (0.75f * len + w) * per - 3.0f > (float)M.wood.end)
-                continue;
-            stroke(bx, by, ex, ey, 0.12f * len * per, w * per, 0.35f * w * per + 0.3f, solid);
-            stroke(bx + 0.55f * (ex - bx), by + 0.55f * (ey - by) + 0.11f * len * per, bx + 0.8f * (ex - bx) - way * 0.1f * len * per, ey - 0.5f * len * per, 0.05f * len * per, 0.45f * w * per, 0.3f, solid);
-            stroke(ex, ey, ex + way * 0.35f * len * per, ey - 0.15f * len * per, -0.05f * len * per, 0.32f * w * per + 0.2f, 0.25f, solid);
-            if (close > 0.6f && (way * lit > 0.0f || per > 30.0f))     /* and the moon along the top of it */
-                stroke(bx + 0.15f * (ex - bx), by + 0.15f * (ey - by) + (0.06f * len - 0.55f * w) * per, bx + 0.85f * (ex - bx), by + 0.85f * (ey - by) + (0.06f * len - 0.25f * w) * per, 0.05f * len * per, 0.16f * w * per, 0.2f, 84u);
-        }
+    dn = (int32_t)(per / f * 256.0f);
+    grow = (int32_t)(tt * 256.0f);
+    full = (int32_t)(1130.0f * strong);
+    tone = 58 + (int32_t)(40.0f * close - 14.0f * haze);
+    second = haze > 0.45f ? 128 : 0;
+    rimw = close > 0.1f ? (int32_t)(18.0f * close) : 0;                /* (128ths of its width: the lit edge itself) */
     for (y = y0; y <= y1; y++) {
-        if ((y & 1) && to > from_ && t->z > 4.5f) {              /* (not near: every other row is the one above it again) */
-            for (x = from_; x < to; x++)
-                fb[y * W + x] = fb[(y - 1) * W + x];
+        uint8_t *q = ROW(y);
+        float h, wob, hw, cx, bow;
+        int32_t xa, xb;
+        if ((y & 1) && to > from_ && t->z > 3.6f) {              /* (not near: every other row is the one above it again) */
+            const uint8_t *a = q + from_ - W;
+            uint8_t *b = q + from_;
+            for (x = to - from_; x >= 4; x -= 4, a += 4, b += 4) {
+                b[0] = a[0];
+                b[1] = a[1];
+                b[2] = a[2];
+                b[3] = a[3];
+            }
+            for (; x > 0; x--)
+                *b++ = *a++;
             to = from_;
             continue;
         }
-        float h = EYE + (hor - (float)y) * t->z / foc, up = h / t->tall, wob = (float)(rough((int32_t)(h * 26.0f), (int32_t)(t->id & 127u)) - 128) * (1.0f / 128.0f);
-        float flare = h < 0.9f ? (0.9f - h) * (0.9f - h) * 1.25f : 0.0f, hw = t->r * (1.05f - 0.85f * up) * (1.0f + flare) + t->r * 0.10f * wob, cx = 120.0f + (t->x + t->lean * h + t->r * 0.55f * (float)(rough((int32_t)(h * 9.0f) + 40, (int32_t)(t->id >> 8 & 127u)) - 128) * (1.0f / 128.0f)) * per, ihw, u, du, bow = fm_clampf((h - EYE) * t->r * iz * 0.9f, -0.45f, 0.45f);
-        int32_t xa, xb;
-        uint8_t *p;
-        hw *= per;
-        if (hw < 0.35f)
-            hw = 0.35f;
+        h = EYE + (hor - (float)y) * step;
+        wob = (float)(rough((int32_t)(h * 26.0f), i1) - 128) * (1.0f / 1280.0f);
+        hw = 1.05f - 0.85f * h * itall;
+        if (h < 0.9f)
+            hw *= 1.0f + (0.9f - h) * (0.9f - h) * 1.25f;
+        hw = (hw + wob) * t->r * per;
+        cx = mid + (t->lean * h + bend_ * (float)(rough((int32_t)(h * 9.0f) + 40, i2) - 128)) * per;
+        hw = hw < 0.35f ? 0.35f : hw;
         xa = (int32_t)(cx - hw + 0.5f);
         xb = (int32_t)(cx + hw + 0.5f);
         if (xb <= 0 || xa >= W)
             continue;
-        ihw = lit / hw;
         xa = xa < 0 ? 0 : xa;
         xb = xb > W ? W : xb;
         from_ = xa;
         to = xb;
-        u = ((float)xa + 0.5f - cx) * ihw;
-        du = ihw;
-        p = fb + y * W + xa;
         if (hw < 2.2f) {                             /* far off it is a line, and one light edge */
-            for (x = xa; x < xb; x++, p++, u += du)
-                *p = (uint8_t)(u > 0.35f && haze < 0.75f ? 128u + 58u : solid);
+            for (x = xa; x < xb; x++)
+                q[x] = (uint8_t)solid;
+            if (haze < 0.75f && hw > 0.8f)
+                q[lit > 0.0f ? xb - 1 : xa] = 128u + 58u;
             continue;
         }
         {
-            int32_t U = q16(u), dU = q16(du), H = q16(h * f), B = q16(bow * f), R = (int32_t)(0.05f * t->r * f * 2048.0f), was = -99999, from = 0, dn = (int32_t)(per / f * 256.0f), hy = (int32_t)(h * 30.0f), grow = (int32_t)(tt * 256.0f), full = (int32_t)(1130.0f * strong), rim = hw > 5.0f && close > 0.1f ? 65536 - (int32_t)(9176.0f * close) : 99999, tone = 58 + (int32_t)(40.0f * close - 14.0f * haze), second = haze > 0.45f ? 128 : 0;
             const uint8_t *th = M.wood.thin + (y >> 2) * WG;
-            x = xa;
-            for (; x < xb && U < -29500; x++, U += dU)           /* the side the moon isn't */
-                *p++ = (uint8_t)solid;
-            for (; x < xb && (dU > 0 || U >= -29500); x++, U += dU) {
-                int32_t l = H + (int32_t)((int32_t)((U >> 8) * (U >> 8)) >> 8) * (B >> 8), m = 0, id, w;
-                l += (rough(U * 22 >> 16, hy) - 128) * R;
-                id = near_id(l);
-                if (id != was) {
-                    was = id;
-                    from = -29500 + (int32_t)((mixed(((uint32_t)id << shift) ^ t->id) & 255u) * 295u);          /* each starts at the lit edge, and goes so far round */
-                }
-                w = U - from;
+            float ihw = lit / hw;
+            int32_t dU = q16(ihw), U0 = q16(((float)xa + 0.5f - cx) * ihw), H = q16(h * f), B, R = (int32_t)(rk * f * 2048.0f), hy = (int32_t)(h * 30.0f), a, b, U, v0 = -9999, m0 = 0, wide = (int32_t)(hw * 2.0f);
+            bow = fm_clampf((h - EYE) * t->r * iz * 0.9f, -0.45f, 0.45f);
+            B = q16(bow * f) >> 8;
+            a = xa;
+            b = xb;
+            x = xa + (int32_t)(0.55f * hw + (cx - hw - (float)xa)) - 4;                  /* the side the moon isn't: whole */
+            if (dU > 0) {
+                x = x < xa ? xa : x > xb ? xb : x;
+                run(q + xa, x - xa, solid);
+                a = x;
+            } else {
+                x = (int32_t)(cx + 0.45f * hw) + 4;
+                x = x < xa ? xa : x > xb ? xb : x;
+                run(q + x, xb - x, solid);
+                b = x;
+            }
+            U = U0 + (a - xa) * dU;
+            for (x = a;; x += 4, U += 4 * dU) {      /* how far inside a cut it is, here; and the four dots from the last place to this */
+                int32_t v = -9999, m = 0, u8 = U >> 8, l = H + ((u8 * u8) >> 8) * B + (rough(U * 22 >> 16, hy) - 128) * R, id = near_id(l), w;
+                w = U + 29500 - (int32_t)((mixed(((uint32_t)id << shift) ^ t->id) & 255u) * 295u);          /* each starts at the lit edge, and goes so far round */
                 if (w > 0) {
-                    w = (w > 48000 ? 48000 : w) >> 8;
-                    w = w * full >> 8;
+                    w = ((w > 48000 ? 48000 : w) >> 8) * full >> 8;
                     w = w > 700 ? 700 : w;
                     w = id & 1 ? w * grow >> 8 : w;
                     if (shows)
-                        w = w * (255 - th[x >> 2]) >> 8;
-                    m = cut_(w, (off_id(l, id) >> 4) * dn >> 12, tone);
+                        w = w * (255 - th[x >= W ? WG - 1 : x >> 2]) >> 8;
+                    if (w >= 16) {
+                        v = w - ((off_id(l, id) >> 4) * dn >> 12) + 128;
+                        m = w * 2 < 256 ? w * 2 : 256;
+                    }
                 }
-                if (U > rim && m < tone - 14 && (!shows || th[x >> 2] < 120))          /* the edge itself, against the dark behind */
-                    m = tone - 14;
-                *p++ = (uint8_t)(m > 10 ? second + m : shows && th[x >> 2] > 110 ? 0 : (int32_t)solid);
+                if (x > a) {
+                    int32_t e = x < b ? x : b, k = x - 4;
+                    uint32_t bare = shows && th[(x - 4) >> 2] > 110 ? 0u : solid;
+                    if (v <= 0 && v0 <= 0)
+                        for (; k < e; k++)
+                            q[k] = (uint8_t)bare;
+                    else {
+                        int32_t c, d;
+                        v0 = v0 < -512 ? -512 : v0;
+                        c = v0;
+                        d = ((v < -512 ? -512 : v) - v0) >> 2;
+                        m0 = m > m0 ? m : m0;
+                        for (; k < e; k++, c += d) {
+                            int32_t z = tone * (c < m0 ? c : m0) >> 8;
+                            q[k] = (uint8_t)(z > 10 ? second + z : (int32_t)bare);
+                        }
+                    }
+                }
+                if (x >= b)
+                    break;
+                v0 = v;
+                m0 = m;
             }
-            for (; x < xb; x++)
-                *p++ = (uint8_t)solid;
+            if (hw > 5.0f && rimw && (!shows || th[(dU > 0 ? xb - 1 : xa) >> 2] < 120)) {         /* the edge itself, against the dark behind */
+                int32_t k = wide * rimw >> 8, rim = tone - 14;
+                k = k < 1 ? 1 : k;
+                a = dU > 0 ? xb - k : xa;
+                b = dU > 0 ? xb : xa + k;
+                if ((dU > 0 && (float)xb < cx + hw - 1.0f) || (dU < 0 && (float)xa > cx - hw + 2.0f))
+                    b = a;                           /* (it is off the screen) */
+                a = a < xa ? xa : a;
+                b = b > xb ? xb : b;
+                for (; a < b; a++)
+                    if ((int32_t)(q[a] & 127u) < rim || q[a] > 127u)
+                        q[a] = (uint8_t)(second + rim);
+            }
+        }
+    }
+}
+/* The sky, the far trees along the bottom of it, and the moon don't move but turn: so they are cut once, as a strip that is longer than the screen is wide, and as we
+ * turn only what comes in at the side is cut new. From so far round, u, to so far */
+static void sky(int32_t u0, int32_t u1)
+{
+    int32_t u, y, um = 120 + (int32_t)(132.0f * K.w_moon);
+    for (u = u0 & ~3; u < u1; u += 4) {              /* four dots at a time */
+        float fu = (float)u * 0.085f, far_ = -103.0f + 13.0f * softly((float)u * 0.105f, 3.5f) + 11.0f * softly((float)u * 0.62f, 40.5f), dx = (float)(u - um), dx2 = dx * dx, bend0 = 0.0f, bend1 = 0.0f;
+        for (y = 0; y < SKYH; y++) {
+            uint8_t *p = SKYROW(y);
+            float dy = (float)y - 44.0f, r2 = dx2 + dy * dy;
+            int32_t k;
+            if (!(y & 7)) {                          /* (its wandering, every eighth row) */
+                bend0 = y ? bend1 : softly(fu, 0.0f);
+                bend1 = softly(fu, (float)(y + 8) * 0.16f);
+            }
+            if ((float)y + far_ > 0.0f) {
+                for (k = 0; k < 4; k++)
+                    p[(u + k) & 255] = (uint8_t)(168 - clamp_(rough((u + k) * 5, y >> 4) - 168, 0, 40));
+                continue;
+            }
+            {
+                float q = 1.15f * (bend0 + (bend1 - bend0) * (float)(y & 7) * 0.125f), r_ = r2 < 190.0f ? 190.0f : r2, w = ((0.10f + 0.34f * (float)y * (1.0f / 116.0f)) + 1500.0f / (r2 + 5200.0f)) * 3.7f * 256.0f;
+                int32_t l = q16(dy * (1.0f - 260.0f / r_) * 0.133f + q + 64.0f), id = l >> 16, d = off_id(l - 0x8000, id) * 15 >> 9, wi = (int32_t)w;
+                for (k = 0; k < 4; k++) {
+                    int32_t b = clamp_((rough(((u + k) >> 1) + id * 37, id * 11) - 62) * 6, 0, 256);              /* (a cut goes so far, and stops) */
+                    b = cut_(b * wi >> 8, d, 78);
+                    p[(u + k) & 255] = (uint8_t)(b > 8 ? 128 + b : 0);
+                }
+            }
+            if (r2 < 330.0f)                         /* the moon: cut right away, all but a ridge or two the gouge left */
+                for (k = 0; k < 4; k++) {
+                    float e = (dx + (float)k) * (dx + (float)k) + dy * dy;
+                    if (e < 15.5f * 15.5f)
+                        p[(u + k) & 255] = (uint8_t)(e > 14.6f * 14.6f ? 66 : rough(u + k, y * 5) > 214 ? 54 : 80);
+                }
         }
     }
 }
@@ -219,7 +378,7 @@ static void wood(const view_t *v, float dt)
 {
     mark_t q;
     trunk_t *t = M.wood.t;
-    float px[WP], pz[WP], ph[WP], h, x, z, c, s, foc = 132.0f, hor = 116.0f + 3.0f * K.tide, moon, mx, tan_, go, pace;
+    float px[WP], pz[WP], ph[WP], h, x, z, c, s, foc = 132.0f, hor = 116.0f + 3.0f * K.tide, moon, tan_, go, pace;
     int32_t i, k, y, n = 0;
     uint32_t j;
     while (snail_mark(&q))
@@ -266,11 +425,8 @@ static void wood(const view_t *v, float dt)
     }
     /* the moon: always the same way, but for being led along a little, so that it isn't lost */
     moon = K.w_moon - K.w_bear - K.w_face;
-    if (moon > 0.62f) K.w_moon -= (moon - 0.62f) * fm_minf(dt * 0.5f, 1.0f);
-    if (moon < -0.62f) K.w_moon -= (moon + 0.62f) * fm_minf(dt * 0.5f, 1.0f);
     moon = fm_clampf(moon, -1.1f, 1.1f);
     tan_ = fm_sinf(moon) / fm_cosf(moon);
-    mx = 120.0f + foc * tan_;
     /* what stands there: one each side at every step or nearly; nearest last */
     for (i = 0; i < WP - 1; i++)
         for (k = 0; k < 3; k++) {
@@ -376,9 +532,20 @@ static void wood(const view_t *v, float dt)
             }
         }
     }
-    M.wood.turn = (int32_t)((K.w_bear + K.w_face) * foc);
-    for (i = 0; i <= W / 8 + 1; i++)                 /* the far trees: how much of a ragged edge */
-        M.wood.far_[i] = 13.0f - hor + 13.0f * softly((float)(i * 8 + M.wood.turn) * 0.105f, 3.5f) + 11.0f * softly((float)(i * 8 + M.wood.turn) * 0.62f, 40.5f);
+    M.wood.turn = (int32_t)fm_floorf((K.w_bear + K.w_face) * foc);
+    if (K.w_sky1 <= K.w_sky0 || M.wood.turn < K.w_sky0 - 200 || M.wood.turn + W > K.w_sky1 + 200)
+        K.w_sky0 = K.w_sky1 = M.wood.turn & ~3;
+    if (M.wood.turn < K.w_sky0) {                    /* what has come in at the left */
+        sky(M.wood.turn & ~3, K.w_sky0);
+        K.w_sky0 = M.wood.turn & ~3;
+        K.w_sky1 = K.w_sky1 > K.w_sky0 + 256 ? K.w_sky0 + 256 : K.w_sky1;
+    }
+    if (M.wood.turn + W > K.w_sky1) {                /* or at the right */
+        i = (M.wood.turn + W + 3) & ~3;
+        sky(K.w_sky1, i);
+        K.w_sky1 = i;
+        K.w_sky0 = K.w_sky0 < i - 256 ? i - 256 : K.w_sky0;
+    }
     for (i = 0; i < WP; i++) {
         M.wood.px[i] = px[i];
         M.wood.pz[i] = pz[i];
@@ -386,178 +553,209 @@ static void wood(const view_t *v, float dt)
     }
     M.wood.hor = hor;
     M.wood.moon = moon;
-    M.wood.mx = mx;
     M.wood.tan_ = tan_;
     M.wood.many = n;
-}
-/* so many rows of it, from this one. (A band at a time, while the one before is sent to the screen: that is a third of a frame that was only waited for) */
-static void wood_band(int32_t top, int32_t rows)
-{
-    const trunk_t *t = M.wood.t;
-    const float *px = M.wood.px, *pz = M.wood.pz, *ph = M.wood.ph, foc = 132.0f, hor = M.wood.hor, moon = M.wood.moon, mx = M.wood.mx, my = 44.0f, tan_ = M.wood.tan_;
-    float h, x, z, c, s;
-    int32_t i, k, y, n = M.wood.many;
-    uint32_t j;
-    M.wood.top = top;
-    M.wood.end = top + rows;
-    /* the sky: the grain of the block, that parts round the moon. It turns as we turn */
-    {
-        float bend_[W / 8 + 2];                      /* the grain's own wandering */
-        int32_t turn = M.wood.turn, low = (int32_t)hor + 7;
-        for (y = top; y < low && y < top + rows; y++) {
-            float dy = (float)y - my, dy2 = dy * dy, dim = 0.10f + 0.34f * fm_clampf((float)y / hor, 0.0f, 1.0f);
-            uint8_t *p = fb + y * W;
-            const uint8_t *th = M.wood.thin + (y >> 2) * WG;
-            for (i = 0; i <= W / 8 + 1; i++)
-                bend_[i] = softly((float)(i * 8 + turn) * 0.085f, (float)y * 0.16f) * 1.15f;
-            for (i = 0; i <= W / 4; i++) {           /* (worked out every four dots, and straight between) */
-                float dx = (float)(i * 4) - mx, r2 = dx * dx + dy2, q_;
-                if (r2 < 190.0f)
-                    r2 = 190.0f;
-                q_ = i & 1 ? 0.5f * (bend_[i >> 1] + bend_[(i >> 1) + 1]) : bend_[i >> 1];
-                M.wood.l[i] = q16(dy * (1.0f - 260.0f / r2) * 0.133f + q_ + 64.0f);
-                M.wood.w[i] = (int16_t)(int32_t)((dim + 1500.0f / (r2 + 5200.0f)) * 3.7f * 256.0f * (1.0f - (float)th[i < WG ? i : WG - 1] * (1.0f / 255.0f)));
-            }
-            for (i = 0; i < W; i += 4) {
-                int32_t l = M.wood.l[i >> 2], dl = (M.wood.l[(i >> 2) + 1] - l) >> 2, w = M.wood.w[i >> 2], e = i + 4, id, b, x_ = i;
-                float f0 = M.wood.far_[i >> 3] + (float)y, f1 = M.wood.far_[(i >> 3) + 1] + (float)y;
-                if ((i & 4 ? 0.5f * (f0 + f1) : f0) > 0.0f) {
-                    for (; x_ < e; x_ += 2) {                                  /* (every other dot, here and in the sky and on the ground) */
-                        b = rough((x_ + turn) * 5, y >> 4) - 168;
-                        p[x_] = (uint8_t)(168 - clamp_(b, 0, 40));
-                    }
-                    continue;
-                }
-                for (; x_ < e; x_ += 2, l += 2 * dl) {
-                    id = l >> 16;
-                    b = rough(((x_ + turn) >> 1) + id * 37, id * 11);              /* (a cut goes so far, and stops) */
-                    b = clamp_((b - 62) * 6, 0, 256);
-                    b = cut_(b * w >> 8, off_id(l - 0x8000, id) * 15 >> 9, 78);
-                    p[x_] = (uint8_t)(b > 8 ? 128 + b : 0);
-                }
-            }
-            for (i = 1; i < W; i += 2)
-                p[i] = i < W - 1 ? between_(p[i - 1], p[i + 1]) : p[i - 1];
-            if (dy2 < 15.5f * 15.5f)                 /* the moon: cut right away, all but a ridge or two the gouge left */
-                for (i = clamp_((int32_t)mx - 16, 0, W); i < clamp_((int32_t)mx + 17, 0, W); i++) {
-                    float r2 = ((float)i - mx) * ((float)i - mx) + dy2;
-                    if (r2 < 15.5f * 15.5f)
-                        p[i] = (uint8_t)(r2 > 14.6f * 14.6f ? 66 : rough(i + turn, y * 5) > 214 ? 54 : 80);
-                }
-        }
-        /* the ground: each row of it is one distance off */
-        for (y = low > top ? low : top; y < top + rows; y++) {
-            float away = foc * EYE / ((float)y + 0.5f - hor), f, tt, g, gt, sway, a, across, dadx, dsdx, along, haze = fm_clampf((away - 4.0f) * 0.085f, 0.0f, 1.0f);
-            uint8_t *p = fb + y * W;
-            const uint8_t *th = M.wood.thin + (y >> 2) * WG;
-            uint32_t shift, gs;
-            int32_t m;
-            /* where the path is, that far off, and which way it is going (the rows come nearer, the steps are taken back) */
-            for (k = 1; k < WP - 1 && pz[k] < away; k++) {}
-            a = (away - pz[k - 1]) / fm_maxf(pz[k] - pz[k - 1], 0.05f);
-            a = fm_clampf(a, -1.0f, 1.5f);
-            h = ph[k];
-            c = fm_cosf(h);
-            s = fm_sinf(h);
-            x = px[k - 1] + (px[k] - px[k - 1]) * a;
-            along = ((float)(K.w_at & 1023u) + (float)(k - 1) + a) * WSTEP;
-            dadx = away / foc;
-            across = (-119.5f * dadx - x) * c;
-            dsdx = dadx * s;
-            along += (-119.5f * dadx - x) * s;
-            dadx *= c;
-            f = spaced(foc * EYE / (away * away) * 0.62f, 5.0f, &tt, &shift);
-            g = spaced(foc / away, 7.0f, &gt, &gs);
-            sway = 0.055f * softly(along * 5.0f, 21.0f) + 8.0f;
-            for (m = 0; m < W; m++)
-                M.wood.dark[m] = 0u;
-            for (i = 0; i < n; i++) {                /* the trunks' shadows, away from the moon */
-                float beyond = t[i].z - away, l = t[i].x - beyond * tan_, w;
-                int32_t xa, xb, shade = (int32_t)(230.0f - 30.0f * beyond);
-                if (beyond < 0.0f || beyond > 5.5f)
-                    continue;
-                w = t[i].r * (1.35f - 0.10f * beyond) * foc / away;
-                xa = clamp_((int32_t)(120.0f + l * foc / away - w), 0, W);
-                xb = clamp_((int32_t)(120.0f + l * foc / away + w) + 1, 0, W);
-                for (m = xa; m < xb; m++)
-                    M.wood.dark[m] = M.wood.dark[m] > shade ? M.wood.dark[m] : (uint8_t)shade;
-            }
-            {
-                int32_t A = q16(across), dA = q16(dadx), X = (int32_t)(along * 1024.0f), dX = (int32_t)(dsdx * 1024.0f), P = q16((across + sway) * g), dP = q16(dadx * g), F = q16(along * f + 8.0f), dF = q16(dsdx * f), was = -1, wf = -1, hold = 0, hf = 0;
-                int32_t calm = 46 + (int32_t)(42.0f * fm_clampf((away - 1.2f) * 0.8f, 0.0f, 1.0f)), wide[2], dp = (int32_t)(foc / away / g * 256.0f), df = (int32_t)(foc * EYE / (away * away) * 0.62f / f * 256.0f), gg = (int32_t)(gt * 256.0f), gf = (int32_t)(tt * 256.0f), tone = 104 - (int32_t)(24.0f * haze), bare = haze > 0.03f ? 128 + (int32_t)(haze * 40.0f) : 0, b, id, w, lit;
-                wide[0] = q16(0.80f) - (rough((int32_t)(along * 14.0f), 9) - 128) * 105;
-                wide[1] = q16(0.80f) - (rough((int32_t)(along * 14.0f), 70) - 128) * 105;
-                for (i = 0; i < W; i++, A += dA, X += dX, P += dP, F += dF) {
-                    int32_t edge = (A < 0 ? -A : A) - wide[A > 0];
-                    if (edge >= 0 && (i & 1)) {      /* (the wood's floor, every other dot: the rest is between, below) */
-                        p[i] = 1u;
-                        continue;
-                    }
-                    lit = (255 - M.wood.dark[i]) * (255 - th[i >> 2]) >> 8;
-                    if (edge < 0) {                  /* the path: long cuts, that go where it goes */
-                        id = near_id(P);
-                        if (id != was) {
-                            was = id;
-                            hold = (int32_t)(mixed((uint32_t)id << gs) & 127u);
-                        }
-                        b = rough((X * 17 >> 10) + hold, (int32_t)((uint32_t)id << gs >> 7) * 13);
-                        w = clamp_((b - 46) * 17, 0, 850);           /* (no wider than half of what is between them at their closest: so another can come) */
-                        w = w * lit >> 8;
-                        w = id & 1 ? w * gg >> 8 : w;
-                        if (edge > -9800)
-                            w = w * (3277 - edge) / 13077;
-                        b = cut_(w, (off_id(P, id) >> 4) * dp >> 12, tone);
-                    } else {                         /* the wood's floor: short ones across, few */
-                        int32_t l = F + (rough(A * 11 >> 16, X * 6 >> 10) - 128) * 393;
-                        id = near_id(l);
-                        if (id != wf) {
-                            wf = id;
-                            hf = (int32_t)(mixed((uint32_t)id << shift) & 127u);
-                        }
-                        b = rough((A >> 8) * 42 / 256 + hf, (int32_t)((uint32_t)id << shift >> 8) * 13) - 138;
-                        if (b > 0) {
-                            w = (b * 11 > 461 ? 461 : b * 11) * lit >> 8;
-                            w = id & 1 ? w * gf >> 8 : w;
-                            b = cut_(w, (off_id(l, id) >> 4) * df >> 12, calm);
-                            b = b > 8 ? 128 + b : 0;
-                        } else
-                            b = 0;
-                    }
-                    p[i] = (uint8_t)(b > 8 ? b : th[i >> 2] > 110 ? 0 : bare);
-                }
-                for (i = 1; i < W; i += 2)
-                    if (p[i] == 1u)
-                        p[i] = i < W - 1 && p[i + 1] > 127u ? between_(p[i - 1] > 127u ? p[i - 1] : 128u, p[i + 1]) : p[i - 1] > 127u ? p[i - 1] : (uint8_t)bare;
-            }
-        }
-    }
-    /* the trees and the grass at the path's edge, the furthest first */
+    /* the boughs, and the grass at the path's edge: every stroke of them, the furthest first, so that each trunk knows which are its own */
+    M.wood.ns = 0u;
     for (i = 0, k = WP - 2; i < n || k >= 0;) {
         if (i < n && (k < 0 || t[i].z >= pz[k])) {
-            trunk(&t[i], foc, hor, moon - t[i].x / t[i].z, t[i].z > K.w_whoz);
+            boughs(&t[i], foc, hor, moon - t[i].x / t[i].z);
+            M.wood.upto[i] = (uint16_t)M.wood.ns;
             i++;
             continue;
         }
-        if (pz[k] > 0.9f && pz[k] < 9.0f)
+        if (pz[k] > 0.9f && pz[k] < 8.0f)
             for (j = 0; j < 6u; j++) {
                 uint32_t id = M.wood.id[(K.w_at + (uint32_t)k) % WP] + j * 131u, m;
-                float off = (j & 1u ? 1.0f : -1.0f) * (0.84f + 0.75f * part_of(id, 50u) * part_of(id, 51u)), more = part_of(id, 52u) * WSTEP, per, tall;
+                float off = (j & 1u ? 1.0f : -1.0f) * (0.84f + 0.75f * part_of(id, 50u) * part_of(id, 51u)), more = part_of(id, 52u) * WSTEP, per, tall, ink_;
+                if (part_of(id, 53u) < 0.3f)
+                    continue;
                 x = px[k] + off * fm_cosf(ph[k]) + more * fm_sinf(ph[k]);
                 z = pz[k] - off * fm_sinf(ph[k]) + more * fm_cosf(ph[k]);
-                if (z < 1.15f || part_of(id, 53u) < 0.3f)
+                if (z < 1.15f || fm_fabsf(x) > z + 0.3f)
                     continue;
                 per = foc / z;
-                if (hor + EYE * per < (float)top || hor + 0.55f * per > (float)(top + rows))
-                    continue;
                 tall = (0.10f + 0.20f * part_of(id, 54u)) * per;
+                ink_ = 34.0f * fm_clampf((z - 1.3f) * 0.7f, 0.0f, 1.0f);
+                if (M.wood.thin[(uint32_t)clamp_((int32_t)(hor + per) >> 2, 0, WG - 1) * WG + (uint32_t)clamp_((int32_t)(120.0f + x * per) >> 2, 0, WG - 1)] > 120u)
+                    continue;
                 for (m = 0; m < 5u; m++) {
-                    float ink_ = 34.0f * fm_clampf((z - 1.3f) * 0.7f, 0.0f, 1.0f), at = ((float)m - 2.0f) * 0.045f * per, over_ = ((float)m - 2.0f + 1.5f * (part_of(id, 60u + m) - 0.5f)) * 0.30f * tall;
-                    uint32_t dim = M.wood.thin[(uint32_t)clamp_((int32_t)(hor + per) >> 2, 0, WG - 1) * WG + (uint32_t)clamp_((int32_t)(120.0f + x * per) >> 2, 0, WG - 1)];
-                    if (dim > 120u)
-                        continue;
+                    float at = ((float)m - 2.0f) * 0.045f * per, over_ = ((float)m - 2.0f + 1.5f * (part_of(id, 60u + m) - 0.5f)) * 0.30f * tall;
                     stroke(120.0f + x * per + at, hor + EYE * per, 120.0f + x * per + at + over_, hor + EYE * per - tall * (0.65f + 0.5f * part_of(id, 70u + m)), -0.12f * tall, 0.016f * per, 0.2f, (m == 1u || m == 3u ? 48u : 128u + 40u) + (uint32_t)(int32_t)ink_);
                 }
             }
         k--;
     }
+}
+/* so many rows of it, from this one, into the first rows of fb. (A band at a time, while the one before is sent to the screen) */
+static void wood_band(int32_t top, int32_t rows)
+{
+    const trunk_t *t = M.wood.t;
+    const float *px = M.wood.px, *pz = M.wood.pz, *ph = M.wood.ph, foc = 132.0f, hor = M.wood.hor, moon = M.wood.moon, tan_ = M.wood.tan_;
+    int32_t i, k, y, n = M.wood.many, low = (int32_t)hor + 7, down = (int32_t)hor - 116, who = K.w_whoz < 50.0f;
+    uint32_t from;
+    M.wood.top = top;
+    M.wood.end = top + rows;
+    for (y = top; y < low && y < top + rows; y++) {  /* the sky: out of its strip, as far round as we have turned. (It rides up and down with the breath) */
+        const uint8_t *q = SKYROW(clamp_(y - down, 0, SKYH - 1));
+        uint8_t *p = ROW(y);
+        int32_t u = M.wood.turn & 255;
+        for (i = 0; i < W;) {
+            int32_t m = 256 - u;
+            const uint8_t *a = q + u;
+            m = m > W - i ? W - i : m;
+            i += m;
+            for (; m >= 8; m -= 8, p += 8, a += 8) {
+                p[0] = a[0]; p[1] = a[1]; p[2] = a[2]; p[3] = a[3];
+                p[4] = a[4]; p[5] = a[5]; p[6] = a[6]; p[7] = a[7];
+            }
+            for (; m > 0; m--)
+                *p++ = *a++;
+            u = 0;
+        }
+        if (who) {                                   /* somebody: the cuts fail there */
+            const uint8_t *th = M.wood.thin + (y >> 2) * WG;
+            p = ROW(y);
+            for (k = 0; k < WG; k++)
+                if (th[k] > 20u)
+                    for (i = k * 4; i < k * 4 + 4; i++) {
+                        int32_t v = (int32_t)(p[i] & 127u) * (255 - th[k]) >> 8;
+                        p[i] = (uint8_t)(v > 12 ? (p[i] & 128u) | (uint32_t)v : 0u);
+                    }
+        }
+    }
+    /* the ground: each row of it is one distance off */
+    for (y = low > top ? low : top; y < top + rows; y++) {
+        float away = foc * EYE / ((float)y + 0.5f - hor), near_ = 1.0f / away, f, tt, g, gt, sway, a, across, dadx, dsdx, along, x, c, s, h, haze = fm_clampf((away - 4.0f) * 0.085f, 0.0f, 1.0f), per2 = foc * EYE * near_ * near_ * 0.62f;
+        uint8_t *p = ROW(y);
+        const uint8_t *th = M.wood.thin + (y >> 2) * WG;
+        uint8_t *lit = M.wood.dark;
+        uint32_t shift, gs;
+        int32_t m, tone = 104 - (int32_t)(24.0f * haze), bare = haze > 0.03f ? 128 + (int32_t)(haze * 40.0f) : 0, xl, xr;
+        /* where the path is, that far off, and which way it is going */
+        for (k = 1; k < WP - 1 && pz[k] < away; k++) {}
+        a = fm_clampf((away - pz[k - 1]) / fm_maxf(pz[k] - pz[k - 1], 0.05f), -1.0f, 1.5f);
+        h = ph[k];
+        c = fm_cosf(h);
+        s = fm_sinf(h);
+        x = px[k - 1] + (px[k] - px[k - 1]) * a;
+        dadx = away * (1.0f / foc);
+        across = -119.5f * dadx - x;
+        along = ((float)(K.w_at & 1023u) + (float)(k - 1) + a) * WSTEP + across * s;
+        dsdx = dadx * s;
+        across *= c;
+        dadx *= c;
+        f = spaced(per2, 5.0f, &tt, &shift);
+        g = spaced(foc * near_, 7.0f, &gt, &gs);
+        sway = 0.055f * softly(along * 5.0f, 21.0f) + 8.0f;
+        run(p, W, (uint32_t)bare);
+        for (m = 0; m < WG; m++)
+            lit[m] = 255u;
+        for (i = 0; i < n; i++) {                    /* the trunks' shadows, away from the moon: every four dots */
+            float beyond = t[i].z - away, l, w;
+            int32_t xa, xb, keep = 25 + (int32_t)(30.0f * beyond);
+            if (beyond > 5.5f)
+                continue;
+            if (beyond < 0.0f)
+                break;                               /* (they come in order) */
+            l = 30.0f + (t[i].x - beyond * tan_) * foc * near_ * 0.25f;
+            w = t[i].r * (1.35f - 0.10f * beyond) * foc * near_ * 0.25f;
+            xa = clamp_((int32_t)(l - w + 0.5f), 0, WG);
+            xb = clamp_((int32_t)(l + w + 0.5f), 0, WG);
+            for (m = xa; m < xb; m++)
+                lit[m] = lit[m] < keep ? lit[m] : (uint8_t)keep;
+        }
+        if (who)
+            for (m = 0; m < WG; m++) {
+                lit[m] = (uint8_t)(lit[m] * (255 - th[m]) >> 8);
+                if (th[m] > 110u)
+                    run(p + m * 4, 4, 0u);
+            }
+        /* the path: long cuts, that go where it goes. Each is found where it crosses this row, and laid down whole */
+        xl = xr = -1;
+        if (c > 0.12f) {
+            float idx = 1.0f / dadx, wl = 0.80f - (float)(rough((int32_t)(along * 14.0f), 9) - 128) * 0.0016f, wr = 0.80f - (float)(rough((int32_t)(along * 14.0f), 70) - 128) * 0.0016f, p0 = (across + sway) * g, dp = dadx * g, idp = 1.0f / dp, fx, q0 = (-wl - across) * idx, q1 = (wr - across) * idx;
+            int32_t id, end;
+            if (q1 > 0.0f && q0 < WF) {
+                xl = q0 < 0.0f ? 0 : (int32_t)q0;
+                xr = q1 > WF ? W : (int32_t)q1;
+                id = (int32_t)(p0 + dp * (float)xl);
+                end = (int32_t)(p0 + dp * (float)xr) + 1;
+                for (fx = ((float)id - p0) * idp; id <= end; id++, fx += idp) {
+                    int32_t b, w, e, ca, cb, at = clamp_((int32_t)fx, 0, W - 1), xc = (int32_t)(fx * 256.0f);
+                    float e0 = fx - q0, e1 = q1 - fx;
+                    b = rough((int32_t)((along + dsdx * fx) * 17.0f) + (int32_t)(mixed((uint32_t)id << gs) & 127u), (int32_t)((uint32_t)id << gs >> 7) * 13);
+                    w = clamp_((b - 46) * 17, 0, 850);           /* (no wider than half of what is between them at their closest: so another can come) */
+                    w = w * lit[at >> 2] >> 8;
+                    if (id & 1)
+                        w = w * (int32_t)(gt * 256.0f) >> 8;
+                    e0 = (e0 < e1 ? e0 : e1) * dadx;             /* (thinner, by the edge) */
+                    if (e0 < 0.15f)
+                        w = (int32_t)((float)w * fm_clampf(0.25f + 5.0f * e0, 0.0f, 1.0f));
+                    if (w < 16)
+                        continue;
+                    ca = xc - w;                     /* its two sides, in 1/256 of a dot */
+                    cb = xc + w;
+                    b = (ca + 127) >> 8;
+                    e = (cb + 128) >> 8;
+                    if (b < 0)
+                        b = 0, ca = -256;
+                    if (e > W - 1)
+                        e = W - 1, cb = W * 256 + 256;
+                    if (b >= e) {                    /* less than a dot or so */
+                        int32_t v = tone * (w * 2 < 256 ? w * 2 : 256) >> 8;
+                        if (b < W && e >= 0 && v > 8)
+                            p[b] = (uint8_t)v;
+                        continue;
+                    }
+                    {
+                        int32_t v = tone * clamp_(b * 256 - ca + 128, 0, 256) >> 8, z = tone * clamp_(cb - e * 256 + 128, 0, 256) >> 8;
+                        if (v > 8)
+                            p[b] = (uint8_t)v;
+                        if (z > 8)
+                            p[e] = (uint8_t)z;
+                        run(p + b + 1, e - b - 1, (uint32_t)tone);
+                    }
+                }
+            }
+        }
+        /* the wood's floor: short ones across, few. Every four dots, and straight between */
+        {
+            int32_t A = q16(across), dA = q16(dadx), X = (int32_t)(along * 1024.0f), dX = (int32_t)(dsdx * 1024.0f), F = q16(along * f + 8.0f), dF = q16(dsdx * f), df = (int32_t)(per2 / f * 256.0f), gf = (int32_t)(tt * 256.0f), calm = 46 + (int32_t)(42.0f * fm_clampf((away - 1.2f) * 0.8f, 0.0f, 1.0f)), v0 = -512, m0 = 0;
+            for (i = 0; i <= W; i += 4) {
+                int32_t v = -512, mm = 0;
+                if (i < xl || i >= xr) {
+                    int32_t a4 = A + dA * i, x4 = X + dX * i, l = F + dF * i + (rough(a4 * 11 >> 16, x4 * 6 >> 10) - 128) * 393, id = near_id(l), b;
+                    b = rough((a4 >> 8) * 42 / 256 + (int32_t)(mixed((uint32_t)id << shift) & 127u), (int32_t)((uint32_t)id << shift >> 8) * 13) - 138;
+                    if (b > 0) {
+                        int32_t w = (b * 11 > 461 ? 461 : b * 11) * lit[i >= W ? WG - 1 : i >> 2] >> 8;
+                        w = id & 1 ? w * gf >> 8 : w;
+                        if (w >= 16) {
+                            v = w - ((off_id(l, id) >> 4) * df >> 12) + 128;
+                            v = v < -512 ? -512 : v;
+                            mm = w * 2 < 256 ? w * 2 : 256;
+                        }
+                    }
+                }
+                if (i && (v > 0 || v0 > 0)) {
+                    int32_t d = (v - v0) >> 2, u = v0;
+                    m0 = mm > m0 ? mm : m0;
+                    for (k = i - 4; k < i; k++, u += d) {
+                        int32_t z = calm * (u < m0 ? u : m0) >> 8;
+                        if (z > 8 && (k < xl || k >= xr))
+                            p[k] = (uint8_t)(128 + z);
+                    }
+                }
+                v0 = v;
+                m0 = mm;
+            }
+        }
+    }
+    /* the trees, each after its own boughs and the grass that is beyond it, the furthest first */
+    for (i = 0, from = 0u; i < n; i++) {
+        strokes(from, M.wood.upto[i]);
+        from = M.wood.upto[i];
+        trunk(&t[i], foc, hor, moon - t[i].x / t[i].z, t[i].z > K.w_whoz);
+    }
+    strokes(from, M.wood.ns);
 }

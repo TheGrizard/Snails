@@ -47,8 +47,12 @@ REC deals lids (most often), rain, the wood, the maze, then trails and sand.
 
 **Speed.** The screen takes about 21 ms to send. It is drawn in eight bands of thirty rows, in one half of the canvas while the other is still going out
 (v0.9; before, that time was only waited for). MAZE works out every other column and the RAIN a colour to each cell of water, and what is between is
-between; WOOD and SAND are drawn a band at a time. Reckoned from the owner's 13 frames a second in the v0.8 maze (13.0 million instructions a frame, at
-35 % sound): maze 8.6, wood 9.2, sand 7.5, rain 6.7 now, so 25 to 30. When the sound is stopped the picture stops within a second.
+between; WOOD and SAND are drawn a band at a time. Measured on the owner's FM-1 with v0.9: maze 16 frames a second, wood 7 (13 and "very jerky" with v0.8;
+25 to 30 had been reckoned by counting x86 instructions, which was wrong by up to three times). Since then (v0.10) the maze's colours are worked out every eighth dot
+and only added on between, and the wood's cuts and strokes run on whole numbers, its sky kept in a strip and cut only where it is new; a page's words are only looked at in
+their own band. Instructions a frame, x86, in millions: maze 8.5 to 5.9, wood 8.6 to 4.1. What that comes to on the FM-1 isn't known: HOME now shows where a picture's time goes
+(DRAWING: thousandths of a second to work it out, to draw it, and for the page and the screen). 27 KB of its memory for code that runs from RAM (plat.h, PLAT_RAM_CODE) is unused,
+and the second core (base/docs/SECOND-CORE.md): both kept for when those numbers are in. When the sound is stopped the picture stops within a second.
 
 *Rain*: the wave equation on a grid of 120 x 120, thirty steps a second (SPEED moves it by a quarter either way), rings at about 36 dots a second, slow
 enough to stay well under three flashes a second anywhere; it lets them out at the edges. A drop pushes the water down and up for three seconds, at 0.9
