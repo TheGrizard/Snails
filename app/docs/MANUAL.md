@@ -27,7 +27,7 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![From the air, the drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
+![Triangles, the cameras, from the air, the drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Aloft**: straight down, from very high up; the top of the screen is forwards. Farmland and villages, woods, rivers, lakes and mountains come over the edge and
@@ -63,11 +63,11 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN or ALOFT.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES or WATCH.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM or STRATUS. The shell you are on dissolves into its other self.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER or NIGHT (night shift). The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -123,6 +123,23 @@ tower the light comes from. With another sound on, SUNKEN's rings are set off by
 The sound goes round each bowl's rim, and so round your head, and the one that leads gives each ear its own note, a true binaural beat. A bowl is taken up as the breath
 goes in and let go of as it goes out. About once a minute there is a large soft gong: nothing at first, then the low of it, then the rest, opening upward.
 With PICTURE at REC PICKS you are ALOFT.
+
+**ADDER** plays the picture called TILES, and with PICTURE at REC PICKS that is what you see. The screen is tiled with flat triangles at three sizes, one over another. There
+is one rule: at each turn every triangle folds what it has out over its three sides into the three beside it. Two colours make a third; two the same cancel. A few tiles go to
+pieces, fill the screen with lace, are several copies of themselves half way, and at the sixteenth turn are home again, with one thing about them changed. A reader goes across
+them, eight steps to a turn, and where it meets a tile that tile sounds and lights up: its colour is the instrument (wood, soft reeds, or small and bright), its height the note. The largest
+tiles choose the chord. A turn is one bar of four beats (two bars past 125 BPM). With another sound on, its notes land on the tiles and light them.
+
+**NIGHT SHIFT** is what you would hear in the room where the cameras are watched, and with PICTURE at REC PICKS you see them: WATCH. The mains hum. On another floor something plays a
+slow waltz by itself, and each time it comes round a note of it may have moved or gone, until there is hardly any left; it stops, and later begins again, whole. Low notes come up as one room
+becomes the next. Somebody walks about upstairs, in socks. Now and then something is put down, a long way off.
+
+### WATCH, the memory game
+
+Six rooms, a camera in each; the small squares at the bottom left say which one you are looking at. It begins with two rooms and lets the others in. Nothing you can see ever moves, but a
+room you have seen before may have changed while you were away: something stands elsewhere, is turned round, is gone, or has come from another room; a door is open; a light is out. In NIGHT
+SHIFT a soft knock says that something has been changed; with any other sound nobody says. You are never told what it was. The longer it goes on the odder it gets, and it is meant to be
+frightening, though never sudden. After some ten or fifteen minutes everything is as it was in the beginning. **Not for young children, or if you frighten easily.** REC, or another PICTURE, is always the way out.
 
 ## FX: reverb and tape
 
@@ -185,6 +202,8 @@ Press **ARP** twice. (A third press shuts it.)
 | LIMINAL | the chords | the tune | the bass |
 | FATHOM | the drone | what is struck | |
 | STRATUS | the bowls | the one that leads | the low ones and the gong |
+| ADDER | wood and reeds | small and bright, and the glass | the bass |
+| NIGHT SHIFT | the tune | what is put down | the low notes |
 
 - One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.
 - By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.

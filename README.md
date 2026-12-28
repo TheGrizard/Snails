@@ -9,7 +9,7 @@ heaped by the wind, in a screen full of sand; neon paint dripping into dark wate
 cut in lino; or an empty building with no way out, neon where
 there should be none, and somebody just ahead of you in it.
 
-![From the air, the drowned city, the wood, rain, the maze, sand, lids and trails](docs/shells.png)
+![Triangles, the cameras, from the air, the drowned city, the wood, rain, the maze, sand, lids and trails](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -35,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT), SPEED (FREE, or 30 to 150 BPM), SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS) and DRIFT (how far it strays). Again: how bright the keys and buttons are |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH), SPEED (FREE, or 30 to 150 BPM), SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT) and DRIFT (how far it strays). Again: how bright the keys and buttons are |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -66,6 +66,18 @@ and, seldom, a large soft gong that opens upward out of its own low note.
 
 **ALOFT** is the ground, straight down, from an airliner: fields, woods, rivers, lakes, villages, mountains with snow on them, coming over the top of the screen and
 never the same. Clouds go by under you, and the day goes round: after dark the villages are lit.
+
+**TILES** is flat triangles, at three sizes at once. At each turn every one of them folds its colour out over its three sides into its neighbours; two colours make a
+third, and two the same cancel. So shapes go to pieces, fill the screen with lace, and come home as they were, but for what was dropped in on the way.
+
+**ADDER** is those tiles, played: a tile's colour says who plays, its height says which note, the largest ones say the chord, and it lights up as it sounds. Warm,
+bright and in no hurry. Its notes are made as the picture is, out of two waves that cancel until one of them slips.
+
+**WATCH** is six rooms with a camera in the corner of each, dissolving one into the next. Nothing in them ever moves. But when a room comes round again something may have: a
+chair, a door, a light. It is never said, nor whether you were right. It begins gently. It doesn't stay that way: not for anybody who is easily frightened, or for children.
+
+**NIGHT SHIFT** is the sound of sitting there: the mains, a worn little tune on another floor that loses a note each time round, and now and then something being put down a long way off.
+The next room you know isn't quite as it was.
 
 **MAZE** is the picture you can hear: empty rooms, doorways, carpet, strip lights, some of them dead, and things that have no business to be there. Neon
 hums from where it hangs, past one ear and then behind you, and on a wall it is a map of the way you have just walked. With LIMINAL on, the tune

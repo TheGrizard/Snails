@@ -16,6 +16,8 @@ with its own tuning, breath, pulse and colours. PLAY stops it and starts it. Tha
 - **It gets you lost**: an empty building in 3D, steered by the music: dead strip lights, neon that maps where you have walked and hums past your ears, things that shouldn't be there, and somebody always just ahead.
 - **It leaves the music on**: LIMINAL is a tune for nobody, through the walls of a place that ought to have people in it.
 - **It flies**: ALOFT looks straight down on fields, rivers and mountains that never repeat, with STRATUS, a sound bath of singing bowls.
+- **It adds up**: TILES is flat triangles that mix and cancel at three sizes at once, and ADDER is the music they make, tile by tile.
+- **It watches**: WATCH is six camera views where nothing ever moves, except while you are looking at another one. A memory game, and a frightening one.
 - **It counts your breath**: set a tempo and it tells you how many beats to breathe in and out for.
 - **It goes under**: FATHOM is the bottom of the sea, with clangs a long way off, and a drowned city whose windows light up as each one passes.
 - **It fills a hall**: EDEN is a full orchestra, with a theme of its own in every shell, and a climax worth waiting for.

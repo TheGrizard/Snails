@@ -48,7 +48,7 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, SOUND_ADDER, SOUND_NIGHT, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h; adder.h; night.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
@@ -66,7 +66,8 @@ typedef struct {                        /* what the eyes need of the ears */
     float pace;                         /* SPEED: 1/2..2 */
     float pull;                         /* RUNES: 0..1 everything rushing to one point, -1..0 let go again */
     uint32_t burst;                     /* how many times the music has come to something big */
-    uint32_t clang;                     /* FATHOM: how many times something has been struck */
+    uint32_t clang;                     /* FATHOM: how many times something has been struck; NIGHT SHIFT: something put down, on another floor */
+    uint32_t turns;                     /* NIGHT SHIFT: how many times it has been time for the next room */
     uint32_t sound;
     const shell_t *shell;
 } view_t;
@@ -98,6 +99,23 @@ void snail_clean(int on);                         /* 1: without the room and the
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
 void snail_view(view_t *v);
 void snail_panic(void);
+/* the tiles (grid.h): three sizes of triangle, one over another; a byte is two of them, the one that points down and the one that points up on its right */
+#define TILE_L0 16u                     /* so many each way of the small ones, round and round */
+#define TILE_L1 8u
+#define TILE_L2 4u
+#define TILE_M 4u                       /* each size is so many times the one before */
+#define NSEED 6u
+#define NLIT 6u
+typedef struct { uint8_t x, y, up, layer, k, at; } tseed_t;           /* what was dropped in, how far through the turn; it is added at the end of it */
+typedef struct { uint8_t x, y, up, vel, n; } tlit_t;                  /* a tile that sounded; n: how many times this place has been used */
+typedef struct {
+    uint8_t fine[TILE_L0 * TILE_L0], mid[TILE_L1 * TILE_L1], big[TILE_L2 * TILE_L2];
+    tseed_t seed[NSEED];
+    tlit_t lit[NLIT];
+    uint32_t pulse, turns, nlit;
+    uint32_t at, len;                   /* so many pulses into the small ones' turn, of so many */
+} grid_t;
+void snail_grid(grid_t *g, float *way);          /* main loop: as they are; how far the small ones' turn has got, 0..1 */
 uint32_t snail_partials(float *hz, float *amp, uint32_t max);   /* what sounds now, for the picture */
 void shell_grow(shell_t *s, uint32_t seed);       /* seed -> shell (trip.c) */
 #define NLETTER 20u                     /* the shell's alphabet: eight vowels', twelve consonants' */

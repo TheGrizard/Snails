@@ -197,6 +197,10 @@ uint32_t shell_sound(uint32_t seed)
         return SOUND_FATHOM;
     if (((h ^ h >> 11) * 0x5BD1E995u >> 9) % 7u == 0u)       /* (and another) */
         return SOUND_STRATUS;
+    if (((h ^ h >> 14) * 0x1B873593u >> 9) % 7u == 0u)
+        return SOUND_ADDER;
+    if (((h ^ h >> 12) * 0xCC9E2D51u >> 9) % 7u == 0u)
+        return SOUND_NIGHT;
     return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % SOUND_FATHOM;
 }
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
@@ -222,6 +226,18 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
         fx[FX_SIZE] = (uint8_t)(65u + pick(&d, 36));
         fx[FX_TAPE] = (uint8_t)pick(&d, 30);
         fx[FX_GRAIN] = (uint8_t)pick(&d, 24);
+    }
+    if (sound == SOUND_ADDER) {                              /* out of doors, with an echo in the tune's own time, or near it */
+        fx[FX_SPACE] = (uint8_t)(22u + pick(&d, 30));
+        fx[FX_SIZE] = (uint8_t)(35u + pick(&d, 45));
+        fx[FX_TAPE] = (uint8_t)(12u + pick(&d, 36));
+        fx[FX_GRAIN] = (uint8_t)pick(&d, 30);
+    }
+    if (sound == SOUND_NIGHT) {                              /* long hard corridors; it is all somewhere else in the building */
+        fx[FX_SPACE] = (uint8_t)(38u + pick(&d, 24));
+        fx[FX_SIZE] = (uint8_t)(55u + pick(&d, 40));
+        fx[FX_TAPE] = (uint8_t)pick(&d, 26);
+        fx[FX_GRAIN] = (uint8_t)pick(&d, 10);
     }
     if (sound == SOUND_FATHOM) {                             /* a very large room, and nothing to chop it up */
         fx[FX_SPACE] = (uint8_t)(52u + pick(&d, 34));

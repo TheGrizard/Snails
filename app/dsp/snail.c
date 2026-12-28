@@ -261,6 +261,7 @@ void snail_wave(int8_t *l, int8_t *r)
 }
 /* What is played, told to whoever wants it as notes (MIDI, the app's): the audio puts them in, the audio takes them out */
 #define NNOTE 32u
+static void grid_note(float x, float y);
 static note_t notes[NNOTE];
 static uint32_t note_w, note_r;
 static void tell(uint32_t ch, float hz, float vel, float secs)               /* secs 0: let go of it */
@@ -270,7 +271,12 @@ static void tell(uint32_t ch, float hz, float vel, float secs)               /* 
     if (k < 0 || k > 127)
         return;
     if (secs > 0.0f && E.mode != SOUND_RUNES)
-        mark_down(0.9f * sn_sin[((uint32_t)k * 197u + note_w * 16u) & (SN_TAB - 1u)], ((float)k - 60.0f) * (1.0f / 32.0f));
+        {
+        const float x = 0.9f * sn_sin[((uint32_t)k * 197u + note_w * 16u) & (SN_TAB - 1u)], y = ((float)k - 60.0f) * (1.0f / 32.0f);
+        mark_down(x, y);
+        if (E.mode != SOUND_ADDER)
+            grid_note(x, y);
+    }
     if (note_w - note_r >= NNOTE)
         return;
     n->ch = (uint8_t)ch;
@@ -393,6 +399,21 @@ static float step_lg(const shell_t *s, int32_t k)
     return s->deg[k] + (float)o;
 }
 
+#include "grid.h"
+void snail_grid(grid_t *g, float *way)
+{
+    typedef uint32_t __attribute__((may_alias)) four;
+    uint32_t was, i;
+    do {                                          /* (the audio may turn them while they are being taken) */
+        was = TT.pulse;
+        *way = grid_way();
+        __asm__ volatile("" ::: "memory");
+        for (i = 0; i < sizeof TT / 4u; i++)
+            ((four *)(void *)g)[i] = ((const four *)(const void *)&TT)[i];
+        __asm__ volatile("" ::: "memory");
+    } while (was != TT.pulse);
+}
+
 /* --------------------------------------------------------------- a new life --- */
 static void inverse_born(void);
 static void eden_born(void);
@@ -401,6 +422,8 @@ static void runes_born(void);
 static void liminal_born(void);
 static void fathom_born(void);
 static void stratus_born(void);
+static void adder_born(void);
+static void night_born(void);
 static float send_l[N], send_r[N];
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
@@ -493,6 +516,7 @@ static void born(void)                            /* the shell just swapped in: 
     }
     for (i = 0; i < N; i++)                                 /* (DRONE and INVERSE don't write to these: the last block of the sound before went round and round in the reverb) */
         send_l[i] = send_r[i] = 0.0f;
+    grid_born(s->seed);
     inverse_born();
     drift_born();
     if (E.mode == SOUND_EDEN)
@@ -507,8 +531,12 @@ static void born(void)                            /* the shell just swapped in: 
         fathom_born();
     if (E.mode == SOUND_STRATUS)
         stratus_born();
+    if (E.mode == SOUND_ADDER)
+        adder_born();
+    if (E.mode == SOUND_NIGHT)
+        night_born();
     hush();
-    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS ? 0.012f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
+    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS ? 0.012f : E.mode == SOUND_ADDER ? 0.014f : E.mode == SOUND_NIGHT ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
     E.lev = 1.0f;
 }
 
@@ -647,6 +675,7 @@ static void clocks(void)
     E.v_cinc = (uint32_t)(E.beat * 393.216f);
     if (tick) {
         E.beats++;
+        grid_pulse();
         tick_at = (0u - old) / E.beat_inc;
         if (tick_at >= N)
             tick_at = N - 1u;
@@ -657,7 +686,7 @@ static void clocks(void)
         to = E.age < s->on[i] ? 0.0f : w * (i == O_SWARM ? 1.0f + 0.15f * sky : fm_maxf(0.0f, 0.78f + 0.5f * sky));
         to = faded(i, to);
         if (E.mode != SOUND_DRONE)                        /* no drone: only the trail, behind what the inverse plays, or Eden */
-            to = i == O_TRAIL && E.mode != SOUND_RUNES && E.mode != SOUND_LIMINAL && E.mode != SOUND_FATHOM && E.mode != SOUND_STRATUS ? 0.26f + 0.34f * w : 0.0f;       /* (RUNES has none: slowed down and backwards, it moans) */
+            to = i == O_TRAIL && E.mode != SOUND_RUNES && E.mode != SOUND_LIMINAL && E.mode < SOUND_FATHOM ? 0.26f + 0.34f * w : 0.0f;       /* (RUNES has none: slowed down and backwards, it moans) */
 #ifdef SNAIL_TOOL
         to *= sn_solo[i];
 #endif
@@ -1369,8 +1398,10 @@ static void inverse(void)
 #include "liminal.h"
 #include "fathom.h"
 #include "stratus.h"
+#include "adder.h"
+#include "night.h"
 #undef TYPES
-static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; } one;
+static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; adder_t adder; night_t night; } one;
 static void clear(void *p, uint32_t n) { uint8_t *b = p; while (n--) *b++ = 0u; }
 #include "eden.h"
 #include "turning.h"
@@ -1912,6 +1943,8 @@ static void places(void)
 #include "liminal.h"
 #include "fathom.h"
 #include "stratus.h"
+#include "adder.h"
+#include "night.h"
 static void block(void)
 {
     uint32_t i;
@@ -1934,6 +1967,10 @@ static void block(void)
         fathom();
     else if (E.mode == SOUND_STRATUS)
         stratus();
+    else if (E.mode == SOUND_ADDER)
+        adder();
+    else if (E.mode == SOUND_NIGHT)
+        night();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -1974,8 +2011,8 @@ static void block(void)
     }
     ms *= 0.25f / FN;
     E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode >= SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL ? 0.9f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT ? 0.54f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT ? 0.9f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
@@ -2090,6 +2127,7 @@ void snail_view(view_t *v)
     v->pace = E.tempo;
     v->burst = bursts;
     v->clang = clangs;
+    v->turns = E.mode == SOUND_NIGHT ? one.night.turns : 0u;
     v->pull = E.mode == SOUND_RUNES ? one.runes.pull : 0.0f;
     v->sound = E.mode;
     v->shell = &shells[E.cur];
@@ -2177,6 +2215,27 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
                     hz[n] = S()->root * fm_exp2f(one.stratus.b[i].lg) * BOWLP[j];
                     amp[n++] = one.stratus.b[i].now[j] * 0.7f;
                 }
+        return n;
+    }
+    if (E.mode == SOUND_NIGHT) {
+        for (i = 0; i < NTINE && n < max; i++)
+            if (one.night.v[i].now[0] > 0.004f) {
+                hz[n] = (float)one.night.v[i].inc[0] * (1.0f / TURN);
+                amp[n++] = one.night.v[i].now[0] * one.night.still;
+            }
+        for (i = 0; i < NDREAD && n < max; i++)
+            if (one.night.d[i].g > 0.004f) {
+                hz[n] = (float)one.night.d[i].inc[0] * (1.0f / TURN);
+                amp[n++] = 2.0f * one.night.d[i].g;
+            }
+        return n;
+    }
+    if (E.mode == SOUND_ADDER) {
+        for (i = 0; i < NTONE && n < max; i++)
+            if (one.adder.v[i].e > 0.01f) {
+                hz[n] = (float)one.adder.v[i].inc * (1.0f / TURN);
+                amp[n++] = one.adder.v[i].a * one.adder.v[i].e * 2.0f;
+            }
         return n;
     }
     if (E.mode >= SOUND_BABEL) {

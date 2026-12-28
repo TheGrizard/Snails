@@ -19,8 +19,38 @@ static double tone(const float *x, unsigned n, double hz)      /* how much of on
     }
     return sqrt(re * re + im * im) * 4.0 / n;
 }
+static const char *const NAME[NSOUND] = {"drone", "inverse", "Eden", "Babel", "Runes", "Liminal", "Fathom", "Stratus", "Adder", "Night shift"};
+#define QUIET(s_) ((s_) == SOUND_LIMINAL || (s_) == SOUND_NIGHT)
+/* the tiles: left alone, they come home; and half way there are seven of each */
+static void tiles_test(void)
+{
+    uint32_t t, i, n;
+    uint8_t was[TILE_L0 * TILE_L0];
+    grid_born(77);
+    memcpy(was, TT.fine, sizeof was);
+    for (t = 1; t <= 16; t++) {
+        grid_turn(0);
+        if (t == 16) CHECK(!memcmp(was, TT.fine, sizeof was), "the tiles don't come home");
+    }
+    memset(TT.fine, 0, sizeof TT.fine);
+    TT.fine[5 * 16 + 7] = 2;
+    for (t = 0; t < 8; t++) grid_turn(0);
+    for (i = n = 0; i < 256; i++) n += (TT.fine[i] & 3) == 2 && !(TT.fine[i] >> 2);
+    for (i = 0; i < 256; i++) CHECK(!(TT.fine[i] >> 2) && (TT.fine[i] == 0 || TT.fine[i] == 2), "half way: something else");
+    CHECK(n == 7, "half way there are %u", n);
+    printf("the tiles: home after sixteen turns; half way one is %u\n", n);
+    for (i = 0; i < 200; i++) {                             /* what a tile is about to be is what it is then */
+        uint32_t l = i % 3, x = grnd() >> 9, y = grnd() >> 11, u = grnd() >> 9 & 1, w;
+        grid_born(i * 7 + 1);
+        for (t = 0; t < i % 5; t++) grid_turn(l);
+        w = grid_next(l, x, y, u);
+        grid_turn(l);
+        CHECK(w == grid_is(l, x, y, u), "a tile wasn't what it was going to be");
+    }
+}
 int main(void)
 {
+    tiles_test();
     unsigned i, k, seed, leads[NORG] = {0}, fam[6] = {0}, same = 0;
     double lo = 1e9, hi = -99, top = 0;
     char last[16] = "";
@@ -272,15 +302,15 @@ int main(void)
             if (fails > 20) return 1;
         }
         printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / NSOUND], DR[seed / NSOUND],
-               seed % NSOUND == 0 ? "drone" : seed % NSOUND == 1 ? "inverse" : seed % NSOUND == 2 ? "Eden" : seed % NSOUND == 3 ? "Babel" : seed % NSOUND == 4 ? "Runes" : seed % NSOUND == 5 ? "Liminal" : seed % NSOUND == 6 ? "Fathom" : "Stratus", 10 * log10(e), quiet / 172 / 1.3, worst, on);
-        CHECK(10 * log10(e) > (seed % NSOUND == SOUND_LIMINAL ? -36 : -30) && 10 * log10(e) < (seed % NSOUND == SOUND_LIMINAL ? -20 : -11), "SPEED or DRIFT: the level");
+               NAME[seed % NSOUND], 10 * log10(e), quiet / 172 / 1.3, worst, on);
+        CHECK(10 * log10(e) > (QUIET(seed % NSOUND) ? -36 : -30) && 10 * log10(e) < (QUIET(seed % NSOUND) ? -20 : -11), "SPEED or DRIFT: the level");
         CHECK(worst < (seed % NSOUND == 2 ? 0.3 : 0.2), "a click");
         CHECK(on > 5, "no notes");
     }
     snail_speed(50); snail_drift(0);
     /* SPEED in beats a minute: exactly that many, whatever the sound and DRIFT; and the breath turns on a beat, both ways */
     for (seed = 0; seed < NSOUND; seed++) {
-        static const uint32_t BPM[8] = {60, 30, 72, 150, 100, 45, 61, 66};
+        static const uint32_t BPM[NSOUND] = {60, 30, 72, 150, 100, 45, 61, 66, 124, 54};
         double off = 0, was = 0;
         uint32_t b0 = 0, breaths = 0, in_, n;
         snail_sound((int)seed); snail_drift(seed == 2 ? 100 : 0); snail_bpm(BPM[seed]);
@@ -357,7 +387,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
             e = 10 * log10(e);
-            CHECK(e > (seed % NSOUND == SOUND_LIMINAL ? -36 : -29) && e < (seed % NSOUND == SOUND_LIMINAL ? -20 : -11), "rolled %u: %.1f dB", seed, e);
+            CHECK(e > (QUIET(seed % NSOUND) ? -36 : -29) && e < (QUIET(seed % NSOUND) ? -20 : -11), "rolled %u: %.1f dB", seed, e);
             if (e < lo2) lo2 = e;
             if (e > hi2) hi2 = e;
         }
@@ -384,8 +414,8 @@ int main(void)
                 if (fails > 20) return 1;
             }
         }
-        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", seed == 7 ? "Stratus" : seed == 6 ? "Fathom" : seed == 5 ? "Liminal" : seed == 4 ? "Runes" : seed == 3 ? "Babel" : seed == 2 ? "Eden" : seed ? "inverse" : "drone", 10 * log10(e), worst);
-        CHECK(10 * log10(e) > (seed == SOUND_LIMINAL ? -36 : -28) && 10 * log10(e) < -11, "the effects ran away, or died");
+        printf("effects flat out, %s: %.1f dB after ten minutes, the biggest step between samples %.3f\n", NAME[seed], 10 * log10(e), worst);
+        CHECK(10 * log10(e) > (QUIET(seed) ? -36 : -28) && 10 * log10(e) < -11, "the effects ran away, or died");
         CHECK(worst < (seed == 2 ? 0.3 : 0.2), "a click");
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }
@@ -432,6 +462,40 @@ int main(void)
             }
             printf("LIMINAL's tune: %.1f dB louder in the nearer ear, %.1f dB louder near than far\n", 10 * log10(t[1][0] / t[0][0]), 10 * log10((t[0][0] + t[1][0]) / (t[0][2] + t[1][2])));
             CHECK(t[1][0] > 1.15 * t[0][0] && t[0][1] > 1.15 * t[1][1] && t[0][0] + t[1][0] > 2 * (t[0][2] + t[1][2]), "LIMINAL's tune isn't where it is");
+        }
+        if (seed == SOUND_ADDER) {                            /* every note of the reader's lights a tile, and that one has something in it */
+            uint32_t lit = TT.nlit, bad = 0, on = 0, rests = 0, c0 = 0;
+            note_t q;
+            while (snail_note(&q)) ;
+            for (i = 0; i < 172 * 120; i++) {
+                snail_render(lr, 256, 1.0e6f);
+                while (snail_note(&q)) on += q.ch != 255 && q.vel;
+                if (TT.nlit != lit) {
+                    const tlit_t *t = &TT.lit[(TT.nlit - 1u) % NLIT];
+                    uint32_t small;
+                    c0 += TT.nlit - lit;
+                    lit = TT.nlit;
+                    bad += !(grid_seen(t->x, t->y, t->up, &small) && small);
+                } else if (tick) rests++;
+            }
+            printf("ADDER: %u notes in two minutes, %u of them seen on the tiles\n", on, c0);
+            CHECK(bad == 0 && c0 > 60 && on > c0 && on < 700, "ADDER: %u notes, %u tiles, %u of them empty", on, c0, bad);
+        }
+        if (seed == SOUND_NIGHT) {                            /* the tune loses its notes, and has them all again; rooms and knocks come at their own pace */
+            uint32_t least = 12, back = 0, t0 = one.night.turns, k0 = clangs, longest = 0, since = 0;
+            for (i = 0; i < 172 * 900; i++) {
+                uint32_t many = 0;
+                note_t q;
+                snail_render(lr, 256, 1.0e6f);
+                while (snail_note(&q)) ;
+                for (k = 0; k < 12; k++) many += one.night.tune[k] != 127;
+                if (least <= 3 && many > 4) back = 1;
+                if (many < least) least = many;
+                since = one.night.turns != t0 + 0 && inhale ? 0 : since + 1;
+                if (since > longest) longest = since;
+            }
+            printf("NIGHT SHIFT: a room every %.1f s, something put down every %.0f s; the tune down to %u notes, %s\n", 900.0 / (one.night.turns - t0), 900.0 / (clangs - k0), least, back ? "and back" : "and never back");
+            CHECK(one.night.turns - t0 > 35 && one.night.turns - t0 < 75 && clangs - k0 > 20 && clangs - k0 < 80 && least <= 3 && back, "NIGHT SHIFT's pace: %u rooms, %u knocks", one.night.turns - t0, clangs - k0);
         }
         if (seed == SOUND_FATHOM) {                           /* what is struck is where the tower is, and duller and quieter far off; and it is struck often enough */
             double t[2][3] = {{0}};

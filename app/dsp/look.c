@@ -10,6 +10,8 @@
  *   WOOD    a path through a wood at night, walked, and cut in lino (wood.h)
  *   SUNKEN  a city at the bottom of the sea, drifted through (sunken.h)
  *   ALOFT   the ground, from under an aeroplane (aloft.h)
+ *   TILES   triangles that mix and cancel (tiles.h)
+ *   WATCH   six rooms, a camera in each (watch.h)
  * All but the maze, the rain, the sea and the ground in flat inks on the dark, those four in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
@@ -49,6 +51,8 @@ typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBO
 typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 #define NSTROKE 1100u                               /* its boughs and grass */
 typedef struct { int16_t x, y, dx, dy, sag; uint8_t w0, w1, lo, hi, v, pad; } stroke_t;                /* 1/16 dots */
+typedef struct { uint8_t kind, x, y, turn, flags; } wob_t;                /* something in one of the rooms that are watched: where, in 5 cm; which way, in 256ths of a turn */
+typedef struct { float w, d, door; wob_t ob[9]; uint8_t kind, flip, lights, open, papers, seen, last; } wroom_t;
 static LK_POOL union {
     struct { int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
@@ -79,6 +83,9 @@ static LK_POOL union {
         uint32_t hues, weed, nseg, npane, nlamp, nweed; int32_t big, tower_ok, bx0, bx1; } sunk;
     struct { uint8_t next[LOOK_W], cloud[63][63]; uint16_t lut[256]; float under[LOOK_W], left, side, at, day, open, cx, cy, thick, thick_to, thick_t; int32_t row, top, done; uint32_t fill, white, dark, puff[8];
         struct { float x, y, a, t; } glint[8]; } aloft;
+    struct { grid_t g; float p[3], way, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
+    struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; uint8_t bag[6]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, uz, dip, cam[3], light[3][2], glow[3], eye[2], look[2]; int32_t at;
+        uint32_t now, next, turns, owed, heard, told, nlight, nbag, come, end, eyes, first, dealt, tone, grain, part; } watch;
 } M;
 static struct {
     uint16_t lut[256];
@@ -1198,10 +1205,11 @@ static void seen_from(float x, float y, float *d2)
             d2[i] = q;
     }
 }
+static uint8_t todo[3][130];                         /* (blocks still to be looked at: for the two below, one after the other) */
 /* which lamps are near, the way one would have to walk */
 static void ways(void)
 {
-    static uint8_t qx[130], qy[130], far_[130];
+    uint8_t *qx = todo[0], *qy = todo[1], *far_ = todo[2];
     uint32_t head = 0, tail = 1, k;
     qx[0] = (uint8_t)((uint32_t)(int32_t)K.mx & (MZ - 1u));
     qy[0] = (uint8_t)((uint32_t)(int32_t)K.my & (MZ - 1u));
@@ -1226,7 +1234,7 @@ static void ways(void)
 /* and what comes round the corners: from block to block, less with each; so a colour is seen before what throws it */
 static void bounce(float col[][3])
 {
-    static uint8_t qx[110], qy[110], far_[110];
+    uint8_t *qx = todo[0], *qy = todo[1], *far_ = todo[2];
     uint32_t i, k, n;
     for (i = 0; i < MZ * MZ; i++)
         M.maze.round[i][0] = M.maze.round[i][1] = M.maze.round[i][2] = 0u;
@@ -2540,6 +2548,8 @@ static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 #include "wood.h"
 #include "sunken.h"
 #include "aloft.h"
+#include "tiles.h"
+#include "watch.h"
 /* ----------------------------------------------------------------- outside --- */
 uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's favourite) */
 {
@@ -2548,6 +2558,10 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
         return W_SUNKEN;
     if ((seed * 3266489917u >> 12) % 6u == 0u)
         return W_ALOFT;
+    if ((seed * 374761393u >> 12) % 6u == 0u)
+        return W_TILES;
+    if ((seed * 668265263u >> 12) % 7u == 0u)
+        return W_WATCH;
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
 }
 void look_pick(int world) { K.pick = world; }
@@ -2583,6 +2597,8 @@ static void born(uint32_t seed)
     else if (K.world == W_WOOD) wood_born();
     else if (K.world == W_SUNKEN) sunken_born();
     else if (K.world == W_ALOFT) aloft_born();
+    else if (K.world == W_TILES) tiles_born();
+    else if (K.world == W_WATCH) watch_born();
     if (K.world != W_MAZE)                           /* (the drowned city says where its own are, each frame) */
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -2619,6 +2635,8 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_WOOD) wood(v, slow);
     else if (K.world == W_SUNKEN) sunken(v, slow);
     else if (K.world == W_ALOFT) aloft(v, slow);
+    else if (K.world == W_TILES) tiles(v, slow);
+    else if (K.world == W_WATCH) watch(v, slow);
     else lids(v, slow);
     inks_on(slow * fm_clampf(v->pace, 0.5f, 2.0f));
     ink();
@@ -2642,6 +2660,14 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
     if (K.world == W_RAIN) {
         rain_band(px, y0, rows);
+        return;
+    }
+    if (K.world == W_WATCH) {
+        watch_band(px, (int32_t)y0, (int32_t)rows);
+        return;
+    }
+    if (K.world == W_TILES) {
+        tiles_band(px, (int32_t)y0, (int32_t)rows);
         return;
     }
     if (K.world == W_ALOFT) {

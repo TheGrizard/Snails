@@ -79,6 +79,13 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   jerky" (gloom, 11 squares' sight, drawn in bands); MAZE quicker if possible; SAND "remove the wind over the surface and just have the blobs moving and looking more sandlike" (no wind there again); "the sand and the lids and the trails
   and the wood should change colour" (inks_on); "what you would see if you strapped a camera under a passenger aircraft ... the top of the screen is forwards" (ALOFT) and "another sound bath to go with it" (STRATUS); "I'd like speed to be bpm if
   possible for syncing up meditation" (SPEED: FREE or 30 to 150; the breath is then counted in beats). Settings version 6. Not heard or seen by him yet.
+- v1.1 published (28 December). Then he thought of a TrimUI Brick Pro (1024 x 768): a preview of MAZE at that size (WebGL, a private artifact, not in this repo) "looks fantastic", but "I might hold off for a bit and see what the fm2
+  looks like" (M-VAVE's FM-2: no specs yet). Asked for (v1.2): "one more easygoing psychedelic happy one and one eerie bleak horror type one". Of my ideas he took WATCH and NIGHT SHIFT ("amazing you could subtly move things or take things
+  away so it becomes like a sort of hypnotising memory game"; "needs to be scary too though"; footsteps "quite gentle please"), and gave his own for the happy one: "colour patterns that divide and mutate via a logic of mixing and cancelling creating moving
+  micro and macro shapes kind of like triangular tiles so quite flat and have the music synchronised". So TILES (tiles.h, grid.h) and ADDER (adder.h); WATCH (watch.h) and NIGHT SHIFT (night.h). Always together at REC PICKS. WATCH never says what changed, and nothing in it
+  happens suddenly: it frightens by waiting. TILES stays flat: no outlines, no light. Not heard or seen by him yet.
+- His next idea (not begun): *House of Leaves*, read twenty years ago: endless dark, a presence, a tunnel. What I offered, ours and nothing of the book's: bare black walls and one weak torch; the place changes size while you are in it (corridor, a hall with no walls in reach, a stair down
+  that is far too long, a tunnel); the size is heard first, in the echo of gentle footsteps; the presence only as a dimming, one step too many, something very low. He said "Great sounds good".
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
@@ -95,8 +102,10 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's, Fathom's and Stratus' CPU; FRAMES and DRAWING for anything but MAZE (v1.0: 23; 9 28 7), SUNKEN and ALOFT above all; how bright LIGHTS' steps look, MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's, Fathom's, Stratus', Adder's and Night shift's CPU; FRAMES and DRAWING for anything but MAZE (v1.0: 23; 9 28 7), SUNKEN, ALOFT and WATCH above all; how bright LIGHTS' steps look, MIDI with real gear, how the low end sits on its speaker.
+
+- Memory (v1.1's build): program 348 of 581 KB; pool 335.1 of 335.9; RAM 96.4 of 98.3. Pictures share one 46 KB, sounds one 24 KB: a new one costs only its code (25 to 45 KB a pair).
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus, 8 Adder, 9 Night shift] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

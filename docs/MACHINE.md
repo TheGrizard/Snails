@@ -85,6 +85,15 @@ where it is alone: height from hills, turned ridges where it is wild, and valley
 light from the slope; snow, rock, heath and wood by height, steepness and noise; fields by sharing a 58-dot square up to four times, the square turned by which part of the country it
 is in. The colour of the 256 is worked out each frame for the time of day, round in nine minutes. Clouds: three octaves on a grid of four dots, 1.55 times as fast as the ground, and their shadow.
 
+*Tiles* (tiles.h; the tiles themselves are the sound's, grid.h). Three lattices of triangles, 16, 8 and 4 each way and going round, sides 20, 80 and 320 dots; each tile two bits, added by
+exclusive or. The rule N: a tile becomes the sum of its three neighbours. Twice N is a polynomial over two elements, q = (1 + x + y)(1 + 1/x + 1/y), and squaring one of those only spreads its terms, so on 16
+round N to the 16th is 1: everything comes home; N to the 8th is nine terms, three of them the same place, so seven copies. The three sizes turn every 1, 2 and 4 bars and are added too. Between turns a colour has come so far in over each side, and is the sum of what has got there. Drawn
+as the places along a row where the colour turns into another, 2 rows to a dot row, the dot it does so in shared: the cheapest picture there is after WATCH, 3.4 million a frame. Four colours, ten sets. Flashes at most 2.5 a second at any tempo (past 125 BPM a turn is two bars, for that).
+
+*Watch* (watch.h): fb is the room that is seen; the next one is worked out meanwhile, some 350 dots a frame, and kept in 43 KB at six bits a dot. Each is two lines of sight into a room of up to nine things made of boxes, balls and
+standing drums (78 in all), and from what each meets two lines to every light: soft shadows. When the time comes one is turned into the other over 4 s. The camera has a faint light of its own, all there is when the lamps are out. What changes is
+decided when a room is begun; how odd it may be goes by how many have been seen (64 to the top). A figure, five visits to the corridor, nearer each time, from the 23rd room on; then another room; then after seven more all is reset. 5.1 million a frame; flashes 0.5 a second.
+
 Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle
 level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread.
 
@@ -138,6 +147,13 @@ slides. What goes by: the root, a fifth and an octave and a half over it, swelli
 **Stratus** (GLO, SOUND; stratus.h). Seven bowls of four notes (1, 2.76, 5.21, 8.10), each two sines 0.2 to 0.8 Hz apart, one mostly to an ear; the first of the bowl that leads is a pulse apart and
 not shared, a binaural beat. Rubbed: the first note rises over some 3 s, the others only as it sings; let go of at the turn of the breath, it dies over 7 to 10 s; its place goes round +-0.3 at
 0.1 to 0.3 Hz. One in seven is tapped, over 40 ms. The gong: sixteen notes, each beginning up to 4.4 s after the first and dying sooner. The ground: twice and three times the root, by the breath.
+
+**Adder** (GLO, SOUND; adder.h). Fourteen voices, each a triangle wave less the same wave e of a turn later, tri(p) - tri(p + e): at e = 0 nothing, at 1/2 twice the wave, and between them every partial n by sin(n pi e), so how far
+apart they are is the envelope and the tone at once; e differs by up to 12 % between the ears. Four held ones the same, e between 0.07 and 0.38 going round with the orbit, the lowest a pulse apart in the two ears. Five sets of four chords in equal temperament on the shell's root. Every note of
+the reader's is a small tile that isn't empty (a test holds it to that).
+
+**Night shift** (GLO, SOUND; night.h). The mains at 50 Hz and its next three, the second a pulse apart. Twelve steps in three-time, minor, on tines of three partials (the last at 5.42), through a wow of 0.3 %, dropouts, and a band of about 160 Hz to 0.6 to 1.1 kHz. A room every other breath; three low notes a semitone to a
+fifth apart rise 3.4 s and fall under it. A knock every 13 to 30 s, 24 ms to rise; steps at a quarter of it. All of it but the mains gone for 15 s every two or three minutes. As quiet as Liminal.
 
 **BPM** (GLO, SPEED). Four pulses to a beat, exact, and DRIFT doesn't lean on it. A breath is then a whole number of beats, bpm / (8.6 down to about 6), two in five of them in; its phase is drawn to the beat
 count by at most 60 %, never jumped. FREE is what it always was, bit for bit.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snails player</title>
-<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow drone with binaural beats; press rec to grow a new one, choose a picture, switch to a mode where each ear hears different sounds or to Eden, a full orchestra with a theme and a climax, to Babel, far-off voices drowned in reverb, to Runes, shapes drawn in the air by plinks, or to Liminal, a tune left playing in an empty building; walk that building in 3D, a liminal space where sounds stay where they are; or add reverb, tape delay and grains. A slow living picture in two inks on a dark screen moves with the sound: half-seen shapes that melt into one another, snail trails, windblown sand that morphs, neon paint dripping and rippling in dark water, a linocut walk down a winding forest path, or endless empty rooms. Also known as a drone synth, ambient generator or sound bath.">
+<meta name="claude:search" content="A generative drone machine that plays hypnotic, meditative sound in the browser. Press play to hear an endless slow piece, press rec to grow a new one. Choose from ten sounds (a drone, an orchestra, a sound bath, the sea bed, an empty building, a night shift, triangles that play themselves) and ten living pictures, such as a 3D maze, coloured triangles that mix and cancel, or eerie camera views of rooms where things change while you look away. Set speed, drift, reverb, tape delay and grains. A small dark page, like a pocket synth.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
@@ -39,8 +39,8 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <p id="now">Headphones on, lie back, press play.</p>
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
   <form id="set">
-    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="0">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="3">Maze</option><option value="4">Rain</option><option value="5">Wood</option><option value="6">Sunken</option><option value="7">Aloft</option></select></label>
-    <label class="two">Sound<select id="sound"><option value="-1">Rec picks</option><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option><option value="6">Fathom</option><option value="7">Stratus</option></select></label>
+    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="0">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="3">Maze</option><option value="4">Rain</option><option value="5">Wood</option><option value="6">Sunken</option><option value="7">Aloft</option><option value="8">Tiles</option><option value="9">Watch</option></select></label>
+    <label class="two">Sound<select id="sound"><option value="-1">Rec picks</option><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option><option value="6">Fathom</option><option value="7">Stratus</option><option value="8">Adder</option><option value="9">Night shift</option></select></label>
     <label class="two"><span id="bpm">Speed: free</span><input id="speed" type="range" min="29" max="150" step="1" value="29" aria-describedby="bpm"></label>
     <label class="two">Drift<input id="drift" type="range" min="0" max="100" step="5" value="0"></label>
     <label>Space<input id="space" type="range" min="0" max="100" value="0"></label>
@@ -94,14 +94,14 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while ((worldOf(want) === seen && (seen !== 0 || Math.random() < .5)) || (+$('sound').value < 0 && soundOf(want) === soundOf(x.seed() >>> 0))); seen = worldOf(want); fresh = true; last = soundOf(want); set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); let n = 0; do want = seed(); while (n++ < 40 && ((worldOf(want) === seen && (seen !== 0 || Math.random() < .5)) || (+$('sound').value < 0 && soundOf(want) === soundOf(x.seed() >>> 0)))); seen = worldOf(want); fresh = true; last = soundOf(want); set(true); feed(); };
 
 /* the pages of the FM-1: GLO (picture, sound) and FX. Remembered in this browser */
 const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain', 'speed', 'drift'];
 const keep = () => { try { localStorage.setItem('snails8', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
 try { (JSON.parse(localStorage.getItem('snails8')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
 const soundOf = s => +$('sound').value < 0 ? x.own(s) : +$('sound').value;                 /* at Rec picks, each track has a sound of its own */
-const HOME = { 5: 3, 6: 6, 7: 7 }, worldOf = s => HOME[soundOf(s)] ?? x.world(s);                /* (Liminal is always in the maze, Fathom in the drowned city, Stratus in the air, left to Rec) */
+const HOME = { 5: 3, 6: 6, 7: 7, 8: 8, 9: 9 }, worldOf = s => HOME[soundOf(s)] ?? x.world(s);                /* (Liminal is always in the maze, Fathom in the drowned city, Stratus in the air, left to Rec) */
 const apply = (s = want || x.seed() >>> 0) => { x.pick(+$('picture').value < 0 ? HOME[soundOf(s)] ?? -1 : +$('picture').value); x.sound(soundOf(s)); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); { const b = +$('speed').value; x.bpm(b < 30 ? 0 : b); $('bpm').textContent = b < 30 ? 'Speed: free' : 'Speed: ' + b + ' bpm'; } x.drift(+$('drift').value); };
 const rollFx = s => { const v = x.roll(s, soundOf(s)) >>> 0; IDS.slice(2, 6).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(s); };      /* REC rolls the effects too */
 let last = null, waiting = null;

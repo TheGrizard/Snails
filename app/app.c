@@ -40,11 +40,11 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI, PG_GLO2 };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
-#define NPICTURE 9
-static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT"};
-static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT};
+#define NPICTURE 11
+static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH};
 #define WORD_H 26u
 static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the words, to fade them over it */
 
@@ -52,7 +52,7 @@ static PLAT_POOL uint16_t behind[240u * WORD_H];   /* the picture under the word
 /* CLOCK, as on the siblings: INT its own pulse; IN follows a clock from USB or the MIDI jack (a pulse of Snails' is a sixteenth, or
  * whichever doubling or halving of one it can sit still at), start and stop with it; OUT sends its own, start and stop too.
  * NOTES OUT: what the shell plays, on three channels in a row: DRONE the foot, the drops, the line; INVERSE the left ear, the
- * right, the low pair; EDEN the strings, harp and short bows, the theme; LIMINAL the chords, the tune, the bass; FATHOM the drone, what is struck; STRATUS the bowls, the one that leads, the low ones. All in the audio's time, but the clock out: the tick's */
+ * right, the low pair; EDEN the strings, harp and short bows, the theme; LIMINAL the chords, the tune, the bass; FATHOM the drone, what is struck; STRATUS the bowls, the one that leads, the low ones; ADDER wood and reeds, what is small and bright, the bass; NIGHT SHIFT the tune, what is put down, the dread. All in the audio's time, but the clock out: the tick's */
 static struct {
     struct { uint8_t on, ch, note; uint16_t left; } held[24];
     uint32_t t[25], n, count, per, ago, was_play, was_out, was_notes;      /* CLOCK IN: its last 25 clocks; how many to a pulse */
@@ -227,7 +227,7 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 #define SOUND_PICKS 255u                 /* (a number no sound will ever have: it is what is stored) */
 static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : "REC PICKS"; }
 static uint32_t sound_of(uint32_t seed) { return set.sound < NSOUND ? set.sound : shell_sound(seed); }
-static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
+static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
 static uint32_t world_of(uint32_t seed) { return belongs(sound_of(seed)) >= 0 ? (uint32_t)belongs(sound_of(seed)) : look_world(seed); }
 static void ways(uint32_t seed)          /* the picture and the sound that shell is to have */
 {
@@ -720,7 +720,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
             number(n, all - in);
             text(186, top + 27, &FONT_XS, n, val);
         } else
-            text(6, top + 27, &FONT_XS, now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : "ONE LONG DRONE", lab);
+            text(6, top + 27, &FONT_XS, now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
         text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         text(126, top + 50, &FONT_XS, "SOUND", lab);

@@ -39,10 +39,20 @@ wait 12000
 shot sunken.png
 turn K1 1
 expect picture 8
-turn K1 1
-expect picture 8
 wait 12000
 shot aloft.png
+turn K1 1
+expect picture 9
+wait 12000
+shot tiles.png
+turn K1 1
+expect picture 10
+turn K1 1
+expect picture 10
+wait 16000
+shot watch.png
+turn K1 -1
+turn K1 -1
 turn K1 -1
 turn K1 -1
 turn K1 -1
@@ -264,9 +274,33 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 14000
+expect sound 8
+expect vol 100
+shot adder.png
+tap GLO
 wait 100
-expect sound 7
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 14000
+expect sound 9
+expect vol 100
+shot night.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 9
 # SOUND at REC PICKS (the first, before DRONE): each new shell another sound
+turn K3 -1
+turn K3 -1
 turn K3 -1
 turn K3 -1
 turn K3 -1
