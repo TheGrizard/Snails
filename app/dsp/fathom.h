@@ -9,7 +9,7 @@
  *             twice more, off the bottom and off the top; and after some seconds, maybe, something answers, further away
  *   STRAIN    the same bodies, leaned on: they stick and they slip, eight to thirty times a second, and creak. Their notes stay where they are
  *   IT        something very large, that purrs: two low notes swelling at the pulse. It passes, from one side to the other
- *   WATER     hardly any: a low rush, far under the rest, and now and then a string of bubbles
+ *   WATER     hardly any: a low rush, far under the rest, and seldom a few large bubbles
  *
  * With SUNKEN on the screen the blows come from the tower that the light comes from, and it is where it is seen (snail_place). */
 #ifdef TYPES
@@ -53,7 +53,7 @@ static void fbody(uint32_t i, uint32_t kind, float hz, float secs, float side, f
         b->x[k] = b->y[k] = 0.0f;
         b->c[k] = g * fm_cosf(w);
         b->s[k] = g * fm_sinf(w);
-        b->k[k] = f > 3600.0f ? 0.0f : (0.35f + 0.65f * unit()) * fm_expf(-(n - 1.0f) * (kind == 3u ? 0.05f : kind == 1u ? 0.07f : 0.09f)) * (k & 1u ? 0.75f : 1.0f);
+        b->k[k] = f > 3600.0f ? 0.0f : (0.35f + 0.65f * unit()) * fm_expf(-(n - 1.0f) * (kind == 3u ? 0.30f : kind == 1u ? 0.17f : 0.09f)) * (k & 1u ? 0.75f : 1.0f);
     }
 }
 /* a low note of the shell's, between these two */
@@ -90,25 +90,25 @@ static uint32_t fquiet(void)                                 /* the body that ha
 }
 static void fstrike(int answer)
 {
-    uint32_t i = fquiet(), kind = answer ? (die(3) ? 0u : 2u) : die(10), seen = places_used && place_to[0].dist >= 0.0f;
+    uint32_t i = fquiet(), kind = answer ? (die(3) ? 0u : 2u) : die(20), seen = places_used && place_to[0].dist >= 0.0f;
     float side = seen ? place_to[0].side : span(-0.95f, 0.95f), dist = seen ? place_to[0].dist : span(4.0f, 11.0f), a;
     if (answer) {                                            /* (from the other way, and further) */
         side = -side * span(0.4f, 1.0f);
         dist += 6.0f;
     }
-    if (kind < 5u) {                                         /* a hull */
+    if (kind < 11u) {                                        /* a hull */
         float hz = fnote(84.0f, 168.0f);
-        fbody(i, answer ? kind & 2u : 0u, hz, span(7.0f, 12.0f), side, dist);
+        fbody(i, answer ? kind : 0u, hz, span(7.0f, 12.0f), side, dist);
         a = span(0.7f, 1.0f);
         fpush(i, a, 0.012f);
         tell(1u, hz, a, 4.0f);
-    } else if (kind < 7u) {                                  /* a pipe */
-        float hz = fnote(150.0f, 300.0f);
+    } else if (kind < 15u) {                                  /* a pipe */
+        float hz = fnote(116.0f, 232.0f);
         fbody(i, 1u, hz, span(5.0f, 8.0f), side, dist);
         a = span(0.45f, 0.75f);
         fpush(i, a, 0.008f);
         tell(1u, hz, a, 3.0f);
-    } else if (kind < 9u) {                                  /* a hatch: it shuts, and it bounces */
+    } else if (kind < 19u) {                                  /* a hatch: it shuts, and it bounces */
         float hz = fnote(120.0f, 240.0f);
         fbody(i, 2u, hz, span(4.0f, 7.0f), side, dist);
         a = span(0.6f, 0.9f);
@@ -118,15 +118,15 @@ static void fstrike(int answer)
         Q.chain_b = i;
         Q.chain_t = span(0.24f, 0.42f);
         Q.chain_dt = 0.55f;
-    } else if (!Q.chain) {                                   /* a chain, running out */
-        float hz = fnote(420.0f, 760.0f);
-        fbody(i, 3u, hz, 0.9f, side, dist);
+    } else if (!Q.chain) {                                   /* a chain, running out: one blow in twenty, low, soft and in no hurry (it was one in ten, twice as high and twice as long: "too loud and busy") */
+        float hz = fnote(200.0f, 370.0f);
+        fbody(i, 3u, hz, 1.3f, side, dist + 4.0f);
         a = 0.5f;
-        fpush(i, 0.20f, 0.003f);
+        fpush(i, 0.09f, 0.007f);
         tell(1u, hz, 0.3f, 0.5f);
-        Q.chain = 9u + die(16);
+        Q.chain = 4u + die(5);
         Q.chain_b = i;
-        Q.chain_t = Q.chain_dt = span(0.20f, 0.32f);
+        Q.chain_t = Q.chain_dt = span(0.34f, 0.50f);
     } else
         return;
     clangs++;
@@ -150,7 +150,7 @@ static void fathom_born(void)
     Q.strike_t = span(6.0f, 9.0f);
     Q.answer_t = -1.0f;
     Q.lean_t = span(20.0f, 34.0f);
-    Q.bub_t = span(9.0f, 18.0f);
+    Q.bub_t = span(24.0f, 50.0f);
     Q.it_t = span(26.0f, 44.0f);
     Q.it_dist = 12.0f;
     Q.cut = 0.1f;
@@ -257,8 +257,8 @@ static void fathom(void)
         fbody_t *b = &Q.b[Q.chain_b];
         Q.chain--;
         if (b->kind == 3u) {                                 /* link after link, faster, and then it runs out of chain */
-            fpush(Q.chain_b, (0.10f + 0.16f * unit()) * (Q.chain ? 1.0f : 1.8f), 0.003f);
-            Q.chain_dt = fm_maxf(0.075f, Q.chain_dt * 0.93f);
+            fpush(Q.chain_b, (0.04f + 0.06f * unit()) * (Q.chain ? 1.0f : 1.6f), 0.007f);
+            Q.chain_dt = fm_maxf(0.17f, Q.chain_dt * 0.92f);
             Q.chain_t = Q.chain_dt * span(0.75f, 1.3f);
         } else {
             fpush(Q.chain_b, 0.28f * (float)(Q.chain + 1u), 0.010f);
@@ -425,16 +425,16 @@ static void fathom(void)
     Q.bub_t -= dt;
     if (Q.bub_t <= 0.0f) {
         if (!Q.bubs) {
-            Q.bubs = 5u + die(16);
+            Q.bubs = 2u + die(3);
             Q.bub_side = span(-0.8f, 0.8f);
         }
         for (i = 0; i < FBUB; i++)
             if (Q.bub[i].a < 1e-5f) {
                 fbub_t *b = &Q.bub[i];
-                float hz = span(330.0f, 1150.0f);            /* (a bubble rings at three over its radius, and rises a little as it goes up) */
+                float hz = span(190.0f, 420.0f);             /* (a bubble rings at three over its radius. Big ones, that stay where they are: they were small, climbed as they went, and came 28 a minute: "krell type noises", the owner) */
                 b->ph = 0u;
                 b->inc = hz * TURN;
-                b->a = span(0.010f, 0.026f) * faded(7u, 1.0f);
+                b->a = span(0.004f, 0.009f) * faded(7u, 1.0f);
                 b->d = fm_expf(-1.0f / (span(0.018f, 0.045f) * SN_SR));
                 b->l = 0.5f - 0.4f * Q.bub_side;
                 b->r = 0.5f + 0.4f * Q.bub_side;
@@ -442,7 +442,7 @@ static void fathom(void)
                 break;
             }
         Q.bubs--;
-        Q.bub_t = Q.bubs ? span(0.05f, 0.24f) : span(14.0f, 45.0f);
+        Q.bub_t = Q.bubs ? span(0.16f, 0.55f) : span(38.0f, 95.0f);
     }
     for (n = 0; n < FBUB; n++) {
         fbub_t *b = &Q.bub[n];
@@ -451,17 +451,16 @@ static void fathom(void)
             continue;
         }
         for (i = 0; i < N; i++) {
-            float v, w = (float)b->wait * (1.0f / 60.0f);
-            b->wait += b->wait < 60;
+            float v, w = (float)b->wait * (1.0f / 160.0f);
+            b->wait += b->wait < 160;
             v = isin(b->ph) * b->a * w * w * 2.0f;
             b->ph += (uint32_t)b->inc;
             b->a *= b->d;
             send_l[i] += v * b->l * 1.6f;
             send_r[i] += v * b->r * 1.6f;
-            near_l[i] += v * b->l;
-            near_r[i] += v * b->r;
+            near_l[i] += v * b->l * 0.5f;
+            near_r[i] += v * b->r * 0.5f;
         }
-        b->inc *= 1.012f;
     }
     x = 0.030f * (0.8f + 0.4f * wander(&Q.tide)) * faded(7u, 1.0f);
     cut = 0.035f;

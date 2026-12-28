@@ -69,9 +69,11 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.9 on his FM-1: WOOD "only 7 frames", MAZE "16frames", "still a bit of shakiness and jumping" (25 to 30 had been reckoned: x86 instruction counts say little about this chip; never
   promise a frame rate, ask for HOME's DRAWING numbers). Asked for: MAZE "smoother edges" and "a bit more contrast". So (v0.10): wood.h and maze_band rebuilt; every edge in the MAZE soft; GAIN, BLACK;
   its floor and strip lights had been drawn at a quarter of their distance since v0.7 and slid past at the wrong speed: put right.
-- Asked for next (28 December, v0.10 not yet published): "I read a house at the bottom of a lake by Josh Malerman ... an underwater visual for like a sunken city with some underwater deep sea drones and
+- Asked for next (28 December, v0.10): "I read a house at the bottom of a lake by Josh Malerman ... an underwater visual for like a sunken city with some underwater deep sea drones and
   distant noises and clangs". So FATHOM (fathom.h), the seventh SOUND, and SUNKEN (sunken.h), its picture (always together at REC PICKS). Ours, nothing of the book's. Metal, never whales or voices: nothing
-  slides, nothing moans. The clangs are far off and have no edge. The one idea: a clang is a ring of light, and the windows come on behind it. Not heard by him yet.
+  slides, nothing moans. The clangs are far off and have no edge. The one idea: a clang is a ring of light, and the windows come on behind it.
+- v0.10 published. FATHOM heard: "the high krell type noises are a bit too loud and busy maybe softer quieter and sparser". They were small bubbles (28 a minute, each climbing nearly an octave) and the chain. So (v1.0, his number:
+  "let's move to version 1.0 next"): three bubbles a minute, large, low, quiet, that don't climb; one blow in twenty a chain, an octave lower, shorter, softer; less ring at the top of the pipe. Keep FATHOM's top quiet and empty.
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.

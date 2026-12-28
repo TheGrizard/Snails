@@ -122,7 +122,7 @@ in the firmware), and hiss that swells with it; they flutter for a second as the
 **Fathom** (GLO, SOUND; fathom.h). All at 11 kHz: water has no top. Six voices on the shell's low waves, 20 to 42 s each, a tenth of a beat a second apart in the two ears, through two poles at about 200 Hz
 that wander and sink with the depth; two sines at three times the root, one an ear, a pulse apart. Three bodies, each twelve modes (six places, as plates, free bars, shells and links have them,
 each twice, a hair apart, so it wavers), decaying over 4 to 12 s, the high ones first. A blow is a scrape under a bump that takes 6 ms to rise: 20 to 50 ms before it is loud. Heard at the further ear up to
-0.66 ms later and duller, duller with distance, and again after 74 and 131 ms. One every 9 to 24 s, an answer after about half. Strain: 26 to 75 slips, 6 to 30 a second, on a body that keeps its notes: nothing
+0.66 ms later and duller, duller with distance, and again after 74 and 131 ms. One every 9 to 24 s, an answer after about half; one in twenty is a chain, four to eight soft links. Seldom, two to four large bubbles, 190 to 420 Hz, that hold their pitch. Strain: 26 to 75 slips, 6 to 30 a second, on a body that keeps its notes: nothing
 slides. What goes by: the root, a fifth and an octave and a half over it, swelling at the pulse. The rush of water is some 40 dB down. It is the lightest of the sounds.
 
 **SPEED, DRIFT** (GLO). SPEED: every wander, wait and chapter by 1/4 to 4, pulse and breath by 1/2 to 2. DRIFT: fourteen slow wanders with
