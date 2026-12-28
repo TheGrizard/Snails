@@ -61,6 +61,11 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - Then (28 December, still v0.8): "Sand isn't quite right now I want it to still be full screen sand being blown but just for the shapes appearing to be morphing more": sand()
   again from scratch, a surface; the sound's waves stay in the ridges. RAIN: "I don't think I want the trees reflected ... more psychedelic with neon colours in the water",
   "like neon paint dripping in and mixing and spreading": marbling (rain_stir). No yellow in it; bright paint flickers: count flashes after any change.
+- v0.8 on his FM-1: WOOD "looks beautiful on the device but it's very jerky when going round a corner" (a bug: the view turned all at once at each step's end), CPU 31;
+  MAZE 35 "and only 13 frames". So (v0.9): bands drawn while the last is sent, half the work in MAZE and RAIN (docs/MACHINE.md, Speed; the second core is there if ever needed:
+  base/docs/SECOND-CORE.md). LIMINAL: "nice soft chords in the background which is great", but "very fast high notes ... a bit too much"; "the electric lights aren't quite right", with a
+  recording of a real one, then "very soft and subtle": buzz_new, measured from it. "When I press stop in the sequencer the visuals keep moving": they stop. "A soft glow on the menu
+  buttons which do something". "For sound can I get rec picks too": SOUND_PICKS, first on the knob, stored as 255.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 
@@ -76,7 +81,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
-- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes' and Liminal's CPU, the frame rate since v0.5 (MAZE above all), MIDI with real gear, how the low end sits on its speaker.
+- Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes' and Liminal's CPU, the frame rate since v0.9 (WOOD and MAZE above all; reckoned 25 to 30), MIDI with real gear, how the low end sits on its speaker.
 
 ## Map
 

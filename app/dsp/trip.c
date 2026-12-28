@@ -190,6 +190,11 @@ void shell_grow(shell_t *s, uint32_t seed)
 }
 
 /* What REC rolls for FX with a shell: its seed decides. Often no tape, now and then no reverb, never neither */
+uint32_t shell_sound(uint32_t seed)
+{
+    uint32_t h = (seed ^ 0x51A115u) * 2654435769u;
+    return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % NSOUND;
+}
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
 {
     dice_t d;

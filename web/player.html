@@ -40,7 +40,7 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
   <form id="set">
     <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="0">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="3">Maze</option><option value="4">Rain</option><option value="5">Wood</option></select></label>
-    <label class="two">Sound<select id="sound"><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option></select></label>
+    <label class="two">Sound<select id="sound"><option value="-1">Rec picks</option><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option></select></label>
     <label class="two">Speed<input id="speed" type="range" min="0" max="100" step="5" value="50"></label>
     <label class="two">Drift<input id="drift" type="range" min="0" max="100" step="5" value="0"></label>
     <label>Space<input id="space" type="range" min="0" max="100" value="0"></label>
@@ -94,25 +94,27 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while (x.world(want) === seen && (seen !== 0 || Math.random() < .5)); seen = x.world(want); fresh = true; set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); do want = seed(); while ((worldOf(want) === seen && (seen !== 0 || Math.random() < .5)) || (+$('sound').value < 0 && soundOf(want) === soundOf(x.seed() >>> 0))); seen = worldOf(want); fresh = true; last = soundOf(want); set(true); feed(); };
 
 /* the pages of the FM-1: GLO (picture, sound) and FX. Remembered in this browser */
 const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain', 'speed', 'drift'];
 const keep = () => { try { localStorage.setItem('snails7', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
 try { (JSON.parse(localStorage.getItem('snails7')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
-const apply = () => { x.pick(+$('picture').value < 0 && +$('sound').value === 5 ? 3 : +$('picture').value); x.sound(+$('sound').value); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); x.speed(+$('speed').value); x.drift(+$('drift').value); };
-const rollFx = s => { const v = x.roll(s, +$('sound').value) >>> 0; IDS.slice(2, 6).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(); };      /* REC rolls the effects too */
-let last = $('sound').value, waiting = null;
+const soundOf = s => +$('sound').value < 0 ? x.own(s) : +$('sound').value;                 /* at Rec picks, each track has a sound of its own */
+const worldOf = s => soundOf(s) === 5 ? 3 : x.world(s);                                    /* (Liminal is always in the maze, left to Rec) */
+const apply = (s = want || x.seed() >>> 0) => { x.pick(+$('picture').value < 0 && soundOf(s) === 5 ? 3 : +$('picture').value); x.sound(soundOf(s)); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); x.speed(+$('speed').value); x.drift(+$('drift').value); };
+const rollFx = s => { const v = x.roll(s, soundOf(s)) >>> 0; IDS.slice(2, 6).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(s); };      /* REC rolls the effects too */
+let last = null, waiting = null;
 $('set').onsubmit = e => e.preventDefault();
 $('set').oninput = e => {
   keep();
   if (!x) return;
   if (e.target.id === 'sound') {                               /* Babel has effects of its own, fully wet; the others' wait */
-    const n = e.target.value, ids = IDS.slice(2, 6);
-    if ((n === '3') !== (last === '3')) {
+    const n = soundOf(x.seed() >>> 0), ids = IDS.slice(2, 6);
+    if ((n === 3) !== (last === 3)) {
       const now = ids.map(i => $(i).value);
-      if (n === '3' || !waiting) rollFx(x.seed() >>> 0); else ids.forEach((i, k) => { $(i).value = waiting[k]; });
-      waiting = n === '3' ? now : null;
+      if (n === 3 || !waiting) rollFx(x.seed() >>> 0); else ids.forEach((i, k) => { $(i).value = waiting[k]; });
+      waiting = n === 3 ? now : null;
       keep();
     }
     last = n;
@@ -134,7 +136,7 @@ function draw(t) {
     else if (!on && ctx) $('now').textContent = 'Asleep';
   }
 }
-WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = x.world(s); apply(); x.start(s); } requestAnimationFrame(draw); },
+WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = worldOf(s); last = soundOf(s); apply(s); x.start(s); } requestAnimationFrame(draw); },
   () => { $('now').textContent = 'This browser can’t run the sound engine. Try Safari or Chrome, up to date.'; });
 }
 </script>

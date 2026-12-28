@@ -220,11 +220,20 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
     return mix32(ui.seeds) | 1u;
 }
 
-static void chosen(void)                 /* GLO's and FX's settings, to the picture and the sound */
+/* SOUND at REC PICKS: each shell has one of its own (the owner's: "for sound can I get rec picks too") */
+#define SOUND_PICKS 255u                 /* (a number no sound will ever have: it is what is stored) */
+static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : "REC PICKS"; }
+static uint32_t sound_of(uint32_t seed) { return set.sound < NSOUND ? set.sound : shell_sound(seed); }
+static uint32_t world_of(uint32_t seed) { return sound_of(seed) == SOUND_LIMINAL ? (uint32_t)W_MAZE : look_world(seed); }      /* (left to REC, LIMINAL is always in the maze: its music has a place there) */
+static void ways(uint32_t seed)          /* the picture and the sound that shell is to have */
+{
+    look_pick(!set.picture && sound_of(seed) == SOUND_LIMINAL ? W_MAZE : WORLD[set.picture]);
+    snail_sound((int)sound_of(seed));
+}
+static void chosen(uint32_t seed)        /* GLO's and FX's settings, to the picture and the sound */
 {
     uint32_t i;
-    look_pick(!set.picture && set.sound == SOUND_LIMINAL ? W_MAZE : WORLD[set.picture]);      /* (left to REC, LIMINAL is always in the maze: its music has a place there) */
-    snail_sound(set.sound);
+    ways(seed);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
     snail_speed(set.speed);
@@ -246,7 +255,7 @@ void app_init(void)
         set.usb_lvl = 80u;
         set.version = 2u;
     }
-    if (set.version < 3u || set.picture >= NPICTURE || set.sound >= NSOUND) {   /* new, or from before GLO and FX: the rest kept */
+    if (set.version < 3u || set.picture >= NPICTURE || (set.sound >= NSOUND && set.sound != SOUND_PICKS)) {   /* new, or from before GLO and FX: the rest kept */
         set.picture = 0u;
         set.sound = SOUND_DRONE;
         for (i = 0; i < NFX; i++)
@@ -273,12 +282,13 @@ void app_init(void)
     for (i = 0; i < NFX; i++)
         set.fx[i] = set.fx[i] > 100u ? 100u : set.fx[i];
     usb_set();
-    chosen();
     ui.seeds = set.seed;
     for (i = 0; i < 16u && id; i++)
         ui.seeds = ui.seeds * 31u + id[i];
     ui.saved = set.seed != 0u;
-    snail_init(set.seed ? set.seed : fresh_seed());
+    i = set.seed ? set.seed : fresh_seed();
+    chosen(i);
+    snail_init(i);
     snail_play(1);                       /* switched on, it wakes by itself, from silence */
 }
 
@@ -313,7 +323,7 @@ void app_say(const char *a, const char *b)   /* the platform's own messages too 
 static void roll_fx(uint32_t seed)
 {
     uint32_t i;
-    shell_fx(seed, set.sound, set.fx);
+    shell_fx(seed, sound_of(seed), set.fx);
     for (i = 0; i < NFX; i++)
         snail_fx(i, set.fx[i]);
 }
@@ -322,8 +332,8 @@ static void grow(void)
     uint32_t i = 0;
     do
         ui.want_seed = fresh_seed();
-    while (look_world(ui.want_seed) == look_world(snail_seed()) && (look_world(ui.want_seed) != W_LIDS || i++ < 1u));
-    /* (never the same picture twice running, but the lids, his favourite, may now and then) */
+    while (i++ < 40u && ((world_of(ui.want_seed) == world_of(snail_seed()) && (world_of(ui.want_seed) != W_LIDS || i < 3u)) || (set.sound == SOUND_PICKS && sound_of(ui.want_seed) == (uint32_t)snail_sounds())));
+    /* (never the same picture twice running, but the lids, his favourite, may now and then; nor the same sound, if REC picks it) */
     ui.want = 1;
 }
 static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
@@ -364,32 +374,37 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
     p = p < 0 ? 0 : p > NPICTURE - 1 ? NPICTURE - 1 : p;
     if (k1 && p != (int32_t)set.picture) {
         set.picture = (uint8_t)p;
-        chosen();
+        chosen(ui.want ? ui.want_seed : snail_seed());
         ui.saved = 0;
         say = PICTURE[p];
     }
-    p = (int32_t)set.sound + k3;
-    if (k3 && p >= 0 && p < (int32_t)NSOUND) {
-        if (p == SOUND_BABEL || set.sound == SOUND_BABEL) {      /* BABEL comes with effects of its own, fully wet; the others' wait */
+    p = (set.sound == SOUND_PICKS ? 0 : (int32_t)set.sound + 1) + k3;         /* (REC PICKS is the first, as PICTURE's) */
+    if (k3 && p >= 0 && p <= (int32_t)NSOUND) {
+        const uint32_t seed = ui.want ? ui.want_seed : snail_seed(), was = sound_of(seed);
+        uint32_t is;
+        p = p ? p - 1 : (int32_t)SOUND_PICKS;
+        set.sound = (uint8_t)p;
+        is = sound_of(seed);
+        if (is != was && (is == SOUND_BABEL || was == SOUND_BABEL)) {      /* BABEL comes with effects of its own, fully wet; the others' wait */
             uint32_t i;
             uint8_t f[NFX];
             for (i = 0; i < NFX; i++) {
                 f[i] = ui.fx_was[i];
                 ui.fx_was[i] = set.fx[i];
             }
-            if (p == SOUND_BABEL || !ui.fx_kept)
-                shell_fx(snail_seed(), (uint32_t)p, f);
-            ui.fx_kept = p == SOUND_BABEL;
+            if (is == SOUND_BABEL || !ui.fx_kept)
+                shell_fx(seed, is, f);
+            ui.fx_kept = is == SOUND_BABEL;
             for (i = 0; i < NFX; i++)
                 set.fx[i] = f[i];
         }
-        set.sound = (uint8_t)p;
-        chosen();
+        chosen(seed);
         ui.saved = 0;
         if (!ui.want)
-            ui.want_seed = snail_seed();
-        ui.want = ui.want == 1u ? 1u : 2u;
-        say = SOUND[p];
+            ui.want_seed = seed;
+        if (is != was || ui.want)
+            ui.want = ui.want == 1u ? 1u : 2u;
+        say = sound_word((uint32_t)p);
     }
     p = (int32_t)set.speed + k2 * 5;
     p = p < 0 ? 0 : p > 100 ? 100 : p;
@@ -536,7 +551,7 @@ static void input(void)
         int fresh = ui.want == 1u;
         if (fresh)
             roll_fx(ui.want_seed);
-        snail_sound(set.sound);
+        ways(ui.want_seed);
         snail_new(ui.want_seed);
         ui.peak = 0;
         ui.want = 0;
@@ -575,7 +590,7 @@ static void lights(const view_t *v)
         if (k - 13 <= r && 13 - k <= r)
             keys |= 1u << k;
     plat_dim_ns(500u + (uint32_t)(int32_t)(2300.0f * tide));
-    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB || ui.page == PG_MIDI ? 1u << B_ARP : ui.page == PG_GLO ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), 0u, 1u << B_REC | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
+    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB || ui.page == PG_MIDI ? 1u << B_ARP : ui.page == PG_GLO ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), 0u, 1u << B_REC | 1u << B_ARP | 1u << B_GLO | 1u << B_FX | (snail_playing() ? LED_PLAY_GREEN : 1u << B_PLAY), keys, 1);
 }
 
 /* -------------------------------------------------------------- the screen --- */
@@ -589,10 +604,10 @@ static uint32_t blend(uint32_t a, uint32_t b, uint32_t t)      /* two of the scr
     p = (p + (((q - p) * t) >> 5)) & 0x07E0F81Fu;
     return swap16((p | p >> 16) & 0xFFFFu);
 }
-static void draw_words(uint32_t top)         /* over the band just drawn, at row top of it, as faint as they need be */
+static void draw_words(uint16_t *px)         /* over the last band, just drawn, as faint as they need be */
 {
     uint32_t age = plat_ms() - ui.msg_t, i, a;
-    uint16_t *px = cv_px + top * 240u;
+    const uint32_t top = 0;
     int32_t x;
     if (!ui.msg[0] || age >= ui.msg_ms)
         return;
@@ -624,16 +639,16 @@ static void number(char *n, uint32_t v)      /* 0..9999 */
             n[k++] = (char)('0' + v / d % 10u);
     n[k] = 0;
 }
-static void draw_page(uint32_t y0)           /* over the band from row y0: the picture dimmed under it, never gone */
+static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y0: the picture dimmed under it, never gone */
 {
     int32_t top = PAGE_Y - (int32_t)y0;
     uint32_t i, a = (uint32_t)(int32_t)(ui.page_a * 27.0f);
     uint16_t val = (uint16_t)look_text(ui.page_a), lab = swap16(blend(0u, swap16(val), 21u)), dim = (uint16_t)look_text(0.25f * ui.page_a);
     char n[8];
-    if (top >= 60)
+    if (top >= 30)
         return;
-    for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 60u; i++)
-        cv_px[i] = (uint16_t)blend(cv_px[i], 0u, a);
+    for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 30u; i++)
+        px[i] = (uint16_t)blend(px[i], 0u, a);
     if (ui.shown == PG_USB) {
         cv_text(6, top + 4, &FONT_B, "USB AUDIO", val);
         cv_text(6, top + 27, &FONT_XS, set.usb_full & 2u ? "CLEAN: NO REVERB, NO ECHO" : "MIX: EVERYTHING", lab);
@@ -649,12 +664,13 @@ static void draw_page(uint32_t y0)           /* over the band from row y0: the p
             cv_rect(198, top + 90, (int32_t)(set.usb_lvl * 34u / 100u), 3, val);
         }
     } else if (ui.shown == PG_GLO) {
+        const uint32_t now_ = (uint32_t)snail_sounds();
         cv_text(6, top + 4, &FONT_B, "GLOBAL", val);
-        cv_text(6, top + 27, &FONT_XS, set.sound == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : set.sound == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : set.sound == SOUND_BABEL ? "VOICES, FAR OFF" : set.sound == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : set.sound == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : "ONE LONG DRONE", lab);
+        cv_text(6, top + 27, &FONT_XS, now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : "ONE LONG DRONE", lab);
         cv_text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         cv_text(126, top + 50, &FONT_XS, "SOUND", lab);
-        page_text(126, top + 64, 54, SOUND[set.sound], val);
+        page_text(126, top + 64, 54, sound_word(set.sound), val);
         for (i = 0; i < 2u; i++) {
             int32_t x = 68 + (int32_t)i * 116, is = i ? set.drift : set.speed;
             number(n, (uint32_t)is);
@@ -717,18 +733,18 @@ static void draw(const view_t *v, float dt)
     uint32_t b;
     look_frame(v, dt);
     ui.page_a += ((ui.page ? 1.0f : 0.0f) - ui.page_a) * fm_minf(1.0f, dt * 7.0f);
-    for (b = 0; b < 4u; b++) {
-        lcd_sync();                          /* (cv_begin without its fill: every pixel is drawn) */
+    for (b = 0; b < 8u; b++) {               /* thirty rows at a time, in one half of the canvas while the other is still being sent: half a frame was only waiting for that */
+        uint16_t *px = cv_px + (b & 1u) * 30u * 240u;
         cv_w = 240u;
         cv_h = 60u;
-        cv_oy = cv_y0 = 0;
-        cv_y1 = 60;
-        look_band(cv_px, b * 60u, 60u);
+        cv_oy = cv_y0 = (int32_t)(b & 1u) * 30;
+        cv_y1 = cv_y0 + 30;
+        look_band(px, b * 30u, 30u);
         if (ui.page_a > 0.03f)
-            draw_page(b * 60u);
-        else if (b == 3u)
-            draw_words(27u);
-        cv_blit(0, b * 60u);
+            draw_page(b * 30u, px);
+        else if (b == 7u)
+            draw_words(px);
+        lcd_blit(0, b * 30u, 240, 30, px);   /* (it waits for the one before first: so the half drawn next is free) */
     }
 }
 
@@ -784,9 +800,15 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     } else if (!strcmp(what, "page")) *got = (int)ui.page;
     else if (!strcmp(what, "picture")) *got = set.picture;
     else if (!strcmp(what, "sound")) *got = snail_sounds();
+    else if (!strcmp(what, "picks")) *got = set.sound == SOUND_PICKS;
+    else if (!strcmp(what, "another")) {         /* another sound than when it was last asked */
+        static int heard = -1;
+        *got = snail_sounds() != heard && (uint32_t)snail_sounds() == sound_of(snail_seed());
+        heard = snail_sounds();
+    }
     else if (!strcmp(what, "rolled")) {      /* 1: the effects are what this shell's seed rolls */
         uint8_t f[NFX];
-        shell_fx(snail_seed(), set.sound, f);
+        shell_fx(snail_seed(), sound_of(snail_seed()), f);
         *got = !memcmp(f, set.fx, NFX);
     } else if (!strcmp(what, "frames")) *got = (int)(1.0f / ui.dt + 0.5f);
     else if (!strcmp(what, "speed")) *got = set.speed;

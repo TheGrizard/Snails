@@ -45,7 +45,7 @@ typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors; struct { i
 typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBOX][7]; int16_t rgb[3], from, to; } odd_t;      /* a thing of boxes: x0 y0 x1 y1, 1/128 of a block; from, to, 1/100 up from the eye; what it is made of */
 typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 static LK_POOL union {
-    struct { uint8_t blown[128 * 128]; int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; } sand;
+    struct { uint8_t blown[128 * 128]; int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; int32_t at[4]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
     struct {
         uint8_t smoke[64 * 64], map[MZ * MZ], round[MZ * MZ][3], pale[MZ * MZ], panel[(MZ / 2) * (MZ / 2)], sill[MZ * MZ];                 /* round: the light that comes round the corners */
@@ -58,14 +58,14 @@ static LK_POOL union {
         uint16_t flat[376];
         uint8_t bright[LOOK_W];
     } maze;
-    struct { uint8_t dye[DG][DG * 3], keep[DROWS][DG * 3]; int16_t g[2][RG + 1][2]; uint16_t line[LOOK_W];
+    struct { uint8_t dye[DG][DG * 3], keep[DROWS][DG * 3]; int16_t row[2][(RG + 1) * 3]; uint16_t line[LOOK_W];
         struct { float x, y, r, a, f, t, wet, load; uint8_t left, hue; } drop[NDROP]; } rain;              /* falling (t < 0), or ringing the water. In cells */
-    struct { uint8_t n[128 * 128], thin[60 * 60], dark[LOOK_W]; int32_t l[62]; int16_t w[62]; float kap[52]; uint32_t id[52]; trunk_t t[NTRUNK]; } wood;
+    struct { uint8_t n[128 * 128], thin[60 * 60], dark[LOOK_W]; int32_t l[62]; int16_t w[62]; float kap[52]; uint32_t id[52]; trunk_t t[NTRUNK]; float px[52], pz[52], ph[52], far_[LOOK_W / 8 + 2], hor, moon, mx, tan_; int32_t turn, many, top, end; } wood;
 } M;
 static struct {
     uint16_t lut[256];
     uint32_t seed, world, rng, row, inks;
-    float lit, rest, tide, idle, t, dry;
+    float lit, rest, tide, fresh, t, dry;
     struct { float x, y, h, turn, sat, w, v, gone; } s[NSNAIL];       /* a creature: where, heading, its turning, tired of trails */
     struct { float turn, loud, a[4], ph[4]; } lp[NLOOP];        /* the sand's bodies */
     struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil, stray, half; float d[NFEAT][2], late[NFEAT], own[NFEAT][3]; int on; } face[2];
@@ -79,8 +79,7 @@ static struct {
     float blur, gone, wdx, wdy;
     int32_t plan[NPLAN], gx, gy;
     int16_t trod[NTROD][2];
-    float lag;
-    uint32_t burst, there, thrift;
+    uint32_t burst, there;
     int16_t core[NPLACE][3], whiten;
     float windy, blow[3], out;                                  /* the sand's: which way, how far it has blown, how far the lines have gone */
     float gap, step, shower;                                    /* the rain: until the next, and how far the water is behind */
@@ -359,7 +358,7 @@ static void sand(const view_t *v, float dt)
 {
     float *amp = part_amp, cx[NLOOP], cy[NLOOP], big[NLOOP], cw = cosine(K.windy), sw = sine(K.windy), gust;
     uint32_t n = snail_partials(part_hz, amp, 96), i, e;
-    int32_t x, y, o1x, o1y, o2x, o2y, rip;
+    int32_t x, y, o1x, o1y, o2x, o2y;
     snail_wave(M.sand.in[0], M.sand.in[1]);
     for (e = 0; e < 2u; e++) {                       /* the wave of each ear, from where it rises through nothing: so it stands */
         float a = 0.0f, all = 0.0f;
@@ -422,8 +421,16 @@ static void sand(const view_t *v, float dt)
     o1y = (int32_t)(K.blow[0] * sw + 8192.0f) & 127;
     o2x = (int32_t)(K.blow[1] * cw + 8192.0f + 37.0f) & 127;
     o2y = (int32_t)(K.blow[1] * sw + 8192.0f + 71.0f) & 127;
-    rip = (int32_t)(K.blow[2] * 40.0f);
-    for (y = 0; y < W; y++) {
+    M.sand.at[0] = o1x;
+    M.sand.at[1] = o1y;
+    M.sand.at[2] = o2x;
+    M.sand.at[3] = o2y;
+}
+static void sand_band(int32_t top, int32_t rows)
+{
+    float cw = cosine(K.windy), sw = sine(K.windy);
+    int32_t x, y, o1x = M.sand.at[0], o1y = M.sand.at[1], o2x = M.sand.at[2], o2y = M.sand.at[3], rip = (int32_t)(K.blow[2] * 40.0f);
+    for (y = top; y < top + rows; y++) {
         const int16_t *z0 = M.sand.z[y >> 2], *z1 = M.sand.z[(y >> 2) + 1];
         const int8_t *l0 = M.sand.lean[y >> 2], *l1 = M.sand.lean[(y >> 2) + 1];
         const uint8_t *b1 = M.sand.blown + ((y - o1y) & 127) * 128, *b2 = M.sand.blown + ((y - o2y) & 127) * 128;
@@ -966,8 +973,6 @@ static void maze_born(void)
     }
     M.maze.flat[375] = 0u;
     K.along = 0.0f;
-    K.lag = 0.03f;
-    K.thrift = 0u;
     K.blur = 1.0f;
     K.head = K.tilt = 0.25f * (float)K.din;
     K.mx = (float)K.bx + 0.5f - 0.5f * (float)DX[K.din];
@@ -1365,9 +1370,6 @@ static void maze(const view_t *v, float dt)
     s = fm_sinf(K.tilt * 6.2831853f);
     wide = 0.76f * (1.0f + 0.75f * fm_maxf(K.drag, 0.0f) + 0.5f * fm_minf(K.drag, 0.0f));       /* RUNES' knots: the corridors stretch away */
     foc = WF * 0.5f / wide;
-    ease(&K.lag, dt, 0.05f);                         /* under a dozen frames a second for a while: it is drawn more coarsely, until the next shell */
-    if (K.lag > 0.085f)
-        K.thrift = 1u;
     /* the whole screen filled with a colour, now and then, when the music comes to something: up in a third of a second or more and slowly
      * down, and never another for eight seconds */
     K.calm += dt;
@@ -1736,7 +1738,7 @@ static void odd_draw(uint16_t *px, int32_t x, int32_t y0, int32_t rows, const od
             c3[0] = c3[0] >> 15 > 31 ? 31 : c3[0] >> 15;
             c3[1] = c3[1] >> 14 > 63 ? 63 : c3[1] >> 14;
             c3[2] = c3[2] >> 15 > 31 ? 31 : c3[2] >> 15;
-            px[y * W + x] = (uint16_t)swap((uint32_t)(c3[0] << 11 | c3[1] << 5 | c3[2]));
+            px[y * W + x] = (uint16_t)((uint32_t)(c3[0] << 11 | c3[1] << 5 | c3[2]));
         }
     }
 }
@@ -1767,7 +1769,7 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
         row[i] = (int32_t)((d > 30.0f ? 30.0f : d) * 4096.0f);
         bright[i] = (uint8_t)(int32_t)(215.0f * K.lit * fm_expf(-0.15f * (d > 30.0f ? 30.0f : d)) * fm_clampf(0.36f + 0.26f * d, 0.0f, 1.0f));      /* (a strip light, so far off; right overhead, less) */
     }
-    for (x = 0; x < W; x += K.thrift ? 2 : 1) {
+    for (x = 0; x < W; x += 2) {                     /* (every other column) */
         const col_t *o = &M.maze.col[x];
         int32_t gx = x >> 3, fx = x & 7, half = o->half, line = half - 1 - (half >> 6), board = half - (half >> 3);        /* (a skirting board) */
         float cam = ((float)x + 0.5f - WF * 0.5f) / K.foc;
@@ -1820,9 +1822,9 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                     cr = cr > 31 ? 31 : cr;
                     cg = cg > 63 ? 63 : cg;
                     cb = cb > 31 ? 31 : cb;
-                    *p = (uint16_t)swap((uint32_t)(cr << 11 | cg << 5 | cb));
+                    *p = (uint16_t)((uint32_t)(cr << 11 | cg << 5 | cb));
                     l[0] += dl[0]; l[1] += dl[1]; l[2] += dl[2]; l[3] += dl[3];
-                    a[0] += da[0]; a[1] += da[1]; a[2] += da[2]; a[3] += da[3];
+                    a[0] += da[0]; a[1] += da[1]; a[2] += da[2];
                 }
             } else {
                 g = (const int16_t (*)[3])M.maze.ground[gy];
@@ -1859,9 +1861,9 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                     cr = cr > 31 ? 31 : cr;
                     cg = cg > 63 ? 63 : cg;
                     cb = cb > 31 ? 31 : cb;
-                    *p = (uint16_t)swap((uint32_t)(cr << 11 | cg << 5 | cb));
+                    *p = (uint16_t)((uint32_t)(cr << 11 | cg << 5 | cb));
                     l[0] += dl[0]; l[1] += dl[1]; l[2] += dl[2]; l[3] += dl[3];
-                    a[0] += da[0]; a[1] += da[1]; a[2] += da[2]; a[3] += da[3];
+                    a[0] += da[0]; a[1] += da[1]; a[2] += da[2];
                 }
             }
             i += m;
@@ -1879,15 +1881,33 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                 c3[0] = c3[0] >> 15 > 31 ? 31 : c3[0] >> 15;
                 c3[1] = c3[1] >> 14 > 63 ? 63 : c3[1] >> 14;
                 c3[2] = c3[2] >> 15 > 31 ? 31 : c3[2] >> 15;
-                px[(hor - 1 - up_ - (int32_t)y0) * W + x] = (uint16_t)swap((uint32_t)(c3[0] << 11 | c3[1] << 5 | c3[2]));
+                px[(hor - 1 - up_ - (int32_t)y0) * W + x] = (uint16_t)((uint32_t)(c3[0] << 11 | c3[1] << 5 | c3[2]));
             }
         }
         for (n = 0; n < (int32_t)NODD; n++)
             if (x >= M.maze.odd[n].from && x < M.maze.odd[n].to)
                 odd_draw(px, x, (int32_t)y0, r, &M.maze.odd[n], cam, flat);
-        if (K.thrift)                                /* (too much for the machine: every other column, twice) */
-            for (i = 0, p = px + x; i < r; i++, p += W)
-                p[1] = p[0];
+    }
+    for (i = 0; i < r; i++) {                        /* and what is between two columns is between them: the edges come out smooth, for half the work */
+        uint32_t a, c;
+        uint16_t *p = px + i * W;
+        for (x = 0, a = p[0]; x < W; x += 2, a = c) {
+            c = x < W - 2 ? p[x + 2] : a;
+            p[x] = (uint16_t)swap(a);
+            p[x + 1] = (uint16_t)swap((a & c) + (((a ^ c) & 0xF7DEu) >> 1));
+        }
+    }
+    for (x = 1; x < W - 1; x += 2) {                 /* but where a wall ends on a slant each column has its own end of it: or there would be teeth */
+        int32_t h0 = M.maze.col[x - 1].half, h1 = M.maze.col[x + 1].half, h = M.maze.col[x].half, lo = h0 < h1 ? h0 : h1, hi = h0 < h1 ? h1 : h0, up_;
+        if (hi - lo < 2 || hi - lo > 40)
+            continue;
+        for (up_ = lo - 2 < 0 ? 0 : lo - 2; up_ < hi + 1 && up_ < hor; up_++) {
+            int32_t ya = hor - 1 - up_ - (int32_t)y0, yb = hor + up_ - (int32_t)y0, from = (up_ < h) == (h0 > h1) ? -1 : 1;
+            if (ya >= 0 && ya < r)
+                px[ya * W + x] = px[ya * W + x + from];
+            if (yb >= 0 && yb < r)
+                px[yb * W + x] = px[yb * W + x + from];
+        }
     }
     /* what shines, and who stands there */
     for (i = 0; i < r; i++) {
@@ -1915,7 +1935,7 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
                                 continue;
                             if (M.maze.smoke[jy * 64u + jx] < POOL)
                                 continue;
-                            st = st * 3 >> 2;
+                            st = st >> 1;
                         }
                         for (n = 0; n < 3; n++)
                             v[n] += (K.core[id - 1u][n] * st >> 4) + (ov & 16u || st < 9 ? 0 : (st - 8) * K.whiten >> 7);
@@ -2155,74 +2175,68 @@ static void rain(const view_t *v, float dt)
             }
         }
 }
-/* It is drawn as the screen takes it: the paint, seen through a surface that leans this way and that, and the light on that surface */
+/* It is drawn as the screen takes it: the paint, seen through a surface that leans this way and that, and the light on that surface. One row of it,
+ * a colour to each cell of the water */
+static void rain_row(int16_t *o, int32_t cy, int32_t bright, const uint8_t *own)
+{
+    const h16 *h = WATER(K.flip) + clamp_(cy, 1, RG - 2) * RG;
+    int32_t x, wy = clamp_(cy, 0, RG - 1) * 2 * (DG - 1) * 256 / W;
+    for (x = 0; x < RG; x++, o += 3) {
+        int32_t q_ = x < 1 ? 1 : x > RG - 2 ? RG - 2 : x, gx = (h[q_ + 1] - h[q_ - 1]) >> 1, gy = (h[q_ + RG] - h[q_ - RG]) >> 1, u, w, lit, c0, c1, c2, up_, shine, bare, k, f00, f01, f10, f11;
+        const uint8_t *p, *q;
+        u = clamp_(x * (2 * (DG - 1) * 256 / W) + clamp_(gx * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);                /* where in the paint it looks */
+        w = clamp_(wy + clamp_(gy * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);
+        p = M.rain.dye[w >> 8] + (u >> 8) * 3;
+        q = p + DG * 3;
+        u = (u & 255) >> 2;
+        w = (w & 255) >> 2;
+        f11 = u * w;
+        f01 = u * 64 - f11;
+        f10 = w * 64 - f11;
+        f00 = 4096 - f01 - f10 - f11;
+        c0 = (p[0] * f00 + p[3] * f01 + q[0] * f10 + q[3] * f11) >> 12;
+        c1 = (p[1] * f00 + p[4] * f01 + q[1] * f10 + q[4] * f11) >> 12;
+        c2 = (p[2] * f00 + p[5] * f01 + q[2] * f10 + q[5] * f11) >> 12;
+        lit = gx * 5 + gy * 7;
+        lit = lit * 150 / ((lit < 0 ? -lit : lit) + 3600);         /* the flank towards the light, and away */
+        up_ = c1 * 2 + c0;                                         /* (the brighter the paint, the less a ring shows in it: or it would flicker) */
+        up_ = (240 + lit * (320 - (up_ > 420 ? 210 : up_ >> 1)) / 256) * bright >> 8;
+        k = (c0 + c1 + c2) * 43 >> 7;                              /* mixed paint goes grey: this one doesn't */
+        bare = 255 - (c0 > c1 ? (c0 > c2 ? c0 : c2) : (c1 > c2 ? c1 : c2));
+        shine = lit > 0 ? (lit * lit >> 8) : 0;
+        gx = lit > 0 ? lit * bare >> 8 : 0;                        /* bare water takes the light in the shell's own colour */
+        o[0] = (int16_t)clamp_(((c0 + ((c0 - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[0] >> 8) + 5) * bright >> 8), 0, 250);
+        o[1] = (int16_t)clamp_(((c1 + ((c1 - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[1] >> 8) + 6) * bright >> 8), 0, 250);
+        o[2] = (int16_t)clamp_(((c2 + ((c2 - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[2] >> 8) + (bare >> 5) + 9) * bright >> 8), 0, 250);
+    }
+    o[0] = o[-3];
+    o[1] = o[-2];
+    o[2] = o[-1];
+}
 static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
-    const h16 *h = WATER(K.flip);
-    int16_t (*g)[RG + 1][2] = M.rain.g;
-    int32_t x, y, k, have = -9, bright = (int32_t)(K.lit * 218.0f);
+    int32_t x, y, have = -9, bright = (int32_t)(K.lit * 200.0f);
     const uint8_t *own = PAINT[hue_of(1u)];
     uint32_t i;
     for (y = (int32_t)y0; y < (int32_t)(y0 + rows); y++) {
-        int32_t cy = (y - 1) >> 1, fy = y & 1 ? 1 : 3;          /* (quarters of a cell) */
-        if (cy != have) {
-            for (k = 0; k < 2; k++) {
-                int32_t j = clamp_(cy + k, 1, RG - 2);
-                const h16 *p = h + j * RG;
-                for (x = 0; x < RG; x++) {
-                    int32_t q = clamp_(x, 1, RG - 2);
-                    g[k][x][0] = (int16_t)clamp_((p[q + 1] - p[q - 1]) >> 1, -8000, 8000);
-                    g[k][x][1] = (int16_t)clamp_((p[q + RG] - p[q - RG]) >> 1, -8000, 8000);
-                }
-                g[k][RG][0] = g[k][RG - 1][0];
-                g[k][RG][1] = g[k][RG - 1][1];
-            }
+        int32_t cy = y >> 1;
+        const int16_t *up_, *dn;
+        if (cy != have) {                                       /* (the rows either side: one of them is there from before) */
+            if (cy != have + 1)
+                rain_row(M.rain.row[cy & 1], cy, bright, own);
+            rain_row(M.rain.row[(cy + 1) & 1], cy + 1, bright, own);
             have = cy;
         }
-        {
-            int32_t was[3] = {0, 0, 0}, wy = y * (DG - 1) * 256 / W, half;
-            for (x = 0; x < W; x += 2) {             /* (every other dot; the one between is between) */
-                int32_t cx = x >> 1, gx, gy, u, w, lit, c[3], up_, shine, bare, f00, f01, f10, f11;
-                const uint8_t *p, *q;
-                gx = (g[0][cx][0] * (4 - fy) + g[1][cx][0] * fy) >> 2;
-                gy = (g[0][cx][1] * (4 - fy) + g[1][cx][1] * fy) >> 2;
-                u = clamp_(x * ((DG - 1) * 256 / W) + clamp_(gx * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);                /* where in the paint it looks */
-                w = clamp_(wy + clamp_(gy * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);
-                p = M.rain.dye[w >> 8] + (u >> 8) * 3;
-                q = p + DG * 3;
-                u = (u & 255) >> 2;
-                w = (w & 255) >> 2;
-                f11 = u * w;
-                f01 = u * 64 - f11;
-                f10 = w * 64 - f11;
-                f00 = 4096 - f01 - f10 - f11;
-                c[0] = (p[0] * f00 + p[3] * f01 + q[0] * f10 + q[3] * f11) >> 12;
-                c[1] = (p[1] * f00 + p[4] * f01 + q[1] * f10 + q[4] * f11) >> 12;
-                c[2] = (p[2] * f00 + p[5] * f01 + q[2] * f10 + q[5] * f11) >> 12;
-                lit = gx * 5 + gy * 7;
-                lit = lit * 150 / ((lit < 0 ? -lit : lit) + 3600);         /* the flank towards the light, and away */
-                up_ = c[1] * 2 + c[0];                                     /* (the brighter the paint, the less a ring shows in it: or it would flicker) */
-                up_ = (240 + lit * (320 - (up_ > 420 ? 210 : up_ >> 1)) / 256) * bright >> 8;
-                k = (c[0] + c[1] + c[2]) * 43 >> 7;                        /* mixed paint goes grey: this one doesn't */
-                bare = 255 - (c[0] > c[1] ? (c[0] > c[2] ? c[0] : c[2]) : (c[1] > c[2] ? c[1] : c[2]));
-                shine = lit > 0 ? (lit * lit >> 8) : 0;
-                gx = lit > 0 ? lit * bare >> 8 : 0;                        /* bare water takes the light in the shell's own colour */
-                c[0] = clamp_(((c[0] + ((c[0] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[0] >> 8) + 5) * bright >> 8), 0, 250);
-                c[1] = clamp_(((c[1] + ((c[1] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[1] >> 8) + 6) * bright >> 8), 0, 250);
-                c[2] = clamp_(((c[2] + ((c[2] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[2] >> 8) + (bare >> 5) + 9) * bright >> 8), 0, 250);
-                i = ((uint32_t)x * 374761393u + (uint32_t)y * 668265263u);        /* (a grain, always the same: the screen has few shades this dark) */
-                i = (i ^ (i >> 13)) * 1274126177u;
-                u = (int32_t)(i >> 30) + 1;
-                M.rain.line[x] = (uint16_t)((uint32_t)((c[0] + u) >> 3) << 11 | (uint32_t)((c[1] + (u >> 1)) >> 2) << 5 | (uint32_t)((c[2] + u) >> 3));
-                if (x) {
-                    half = (int32_t)(i >> 25 & 3u) + 1;
-                    M.rain.line[x - 1] = (uint16_t)((uint32_t)(((c[0] + was[0]) >> 1) + half) >> 3 << 11 | (uint32_t)(((c[1] + was[1]) >> 1) + (half >> 1)) >> 2 << 5 | (uint32_t)(((c[2] + was[2]) >> 1) + half) >> 3);
-                }
-                was[0] = c[0];
-                was[1] = c[1];
-                was[2] = c[2];
-            }
-            M.rain.line[W - 1] = M.rain.line[W - 2];
+        up_ = M.rain.row[cy & 1];
+        dn = y & 1 ? M.rain.row[(cy + 1) & 1] : up_;
+        for (x = 0; x < W; x += 2, up_ += 3, dn += 3) {
+            int32_t e0 = up_[0] + dn[0], e1 = up_[1] + dn[1], e2 = up_[2] + dn[2], u;
+            i = ((uint32_t)x * 374761393u + (uint32_t)y * 668265263u);        /* (a grain, always the same: the screen has few shades this dark) */
+            i = (i ^ (i >> 13)) * 1274126177u;
+            u = ((int32_t)(i >> 30) + 1) * 2;
+            M.rain.line[x] = (uint16_t)((uint32_t)((e0 + u) >> 4) << 11 | (uint32_t)((e1 + (u >> 1)) >> 3) << 5 | (uint32_t)((e2 + u) >> 4));
+            u = ((int32_t)(i >> 25 & 3u) + 1) * 4;
+            M.rain.line[x + 1] = (uint16_t)((uint32_t)((e0 + up_[3] + dn[3] + u) >> 5) << 11 | (uint32_t)((e1 + up_[4] + dn[4] + (u >> 1)) >> 4) << 5 | (uint32_t)((e2 + up_[5] + dn[5] + u) >> 5));
         }
         for (i = 0; i < NDROP; i++)                             /* the drops themselves, falling away from the eye: wide and faint, then small and bright */
             if (M.rain.drop[i].left && M.rain.drop[i].t < 0.0f) {
@@ -2253,6 +2267,7 @@ void look_pick(int world) { K.pick = world; }
 
 static void born(uint32_t seed)
 {
+    K.fresh = 3.0f;
     uint32_t i;
     K.seed = seed;
     K.world = K.pick >= 0 ? (uint32_t)K.pick : look_world(seed);
@@ -2284,7 +2299,7 @@ void look_init(void) { K.seed = 0; K.rng = 1u; }   /* (the pick is set by then, 
 
 void look_frame(const view_t *v, float dt)
 {
-    float still = 1.0f - v->vol, slow;
+    float still = 1.0f - v->vol, slow, go;
     uint32_t want = K.pick >= 0 ? (uint32_t)K.pick : look_world(v->shell->seed), change;
     dt = fm_minf(dt, 0.12f);
     ease(&K.rest, snail_playing() ? 0.0f : 1.0f, dt * 2.2f);
@@ -2293,14 +2308,19 @@ void look_frame(const view_t *v, float dt)
     change = K.seed == v->shell->seed && want != K.world;      /* another picture chosen: this one goes dark first */
     if (change && K.lit < 0.02f)
         born(K.seed);
-    K.idle += dt * (5.0f / 60.0f);
-    K.idle -= fm_floorf(K.idle);
-    ease(&K.tide, v->tide * v->vol + still * (0.5f - 0.5f * cosine(K.idle)), dt * 5.0f);
-    /* light: with the sound; asleep, a third of it, breathing by itself */
-    ease(&K.lit, change ? 0.0f : (v->vol * (0.86f + 0.14f * K.tide) + 0.32f * still * K.rest * (0.6f + 0.4f * K.tide)) * (1.0f - 0.12f * v->depth), dt * (change ? 5.0f : 1.8f));
-    slow = dt * (0.35f + 0.65f * v->vol);
+    /* stopped, by PLAY or by a sequencer's stop, the picture stops too, within a second (the owner's: it used to creep on); a new one is given
+     * three seconds first, so that there is something to see */
+    go = fm_minf(1.0f, fm_minf(0.35f + 0.65f * v->vol, 1.05f * (1.0f - K.rest)));
+    K.fresh = fm_maxf(0.0f, K.fresh - dt);
+    go = K.fresh > 0.0f ? fm_maxf(go, 0.6f) : go < 0.06f ? 0.0f : go;
+    ease(&K.tide, v->tide * v->vol, dt * 5.0f * go);
+    /* light: with the sound; asleep, a third of it */
+    ease(&K.lit, change ? 0.0f : (v->vol * (0.86f + 0.14f * K.tide) + 0.26f * still * K.rest) * (1.0f - 0.12f * v->depth), dt * (change ? 5.0f : 1.8f));
+    slow = dt * go;
     K.t += slow;
-    if (K.world == W_TRAILS) trails(v, slow);
+    if (go <= 0.0f)
+        {}
+    else if (K.world == W_TRAILS) trails(v, slow);
     else if (K.world == W_SAND) sand(v, slow);
     else if (K.world == W_MAZE) maze(v, slow);
     else if (K.world == W_RAIN) rain(v, slow);
@@ -2320,6 +2340,10 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
         rain_band(px, y0, rows);
         return;
     }
+    if (K.world == W_WOOD)                           /* (cut a band at a time, while the last one is on its way to the screen) */
+        wood_band((int32_t)y0, (int32_t)rows);
+    if (K.world == W_SAND)
+        sand_band((int32_t)y0, (int32_t)rows);
     while (p < e)
         *px++ = K.lut[*p++];
 }

@@ -14,7 +14,8 @@ Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. Y
   shuts its page, as HOME does; left alone, a page shuts itself after twenty seconds.
 - **HOME**, held or tapped, shows how the FM-1 is doing (below).
 
-Nothing else does anything. The keys' lights spread and draw back with the breath.
+Nothing else does anything. The keys' lights spread and draw back with the breath, and the buttons that do
+something glow: REC, PLAY, ARP, GLO, FX.
 
 ## Listening
 
@@ -47,7 +48,7 @@ Each new shell brings a different kind of picture from the last. None is a loop;
   the side the music is on; you can't steer. Where it bends, now and then, a shadow that was a trunk isn't one for a moment, and goes round ahead
   of you. SPEED can slow the walk, but hardly hurries it.
 
-When you stop, it dims and nearly stops too.
+When you stop, with PLAY or from a sequencer, it dims and stands still.
 
 **In the maze, use headphones.** Six pieces of neon hang in it, and each hums from where it is: far off it is faint and mostly echo, and round a
 corner fainter still; then it comes nearer, goes past one ear and is left behind you. This goes on under whatever SOUND you have chosen, and
@@ -59,7 +60,7 @@ only with MAZE on the screen.
 
 - **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN or WOOD.
 - **K2, SPEED**: how fast everything changes, and the pulse with it. 50 is the shell as it was grown; 0 is nearly still, 100 is restless.
-- **K3, SOUND**: DRONE, INVERSE, EDEN, BABEL, RUNES or LIMINAL. The shell you are on dissolves into its other self.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES or LIMINAL. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 

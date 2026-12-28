@@ -89,11 +89,22 @@ static inline float spaced(float per, float least, float *t, uint32_t *shift)
     return f;
 }
 /* a stroke, thick to thin; dark (0) or light, in dots */
+static inline uint8_t between_(uint32_t a, uint32_t b)             /* the dot between two: half way, if they are in one ink */
+{
+    if (!((a ^ b) & 128u) || !a || !b) {
+        uint32_t in = (a | b) & 128u, v = ((a & 127u) + (b & 127u)) >> 1;
+        return (uint8_t)(v ? in | v : (a | b) == 128u ? 128u : 0u);
+    }
+    return (uint8_t)a;
+}
 static void stroke(float x0, float y0, float x1, float y1, float sag, float w0, float w1, uint32_t v)
 {
     float dx = x1 - x0, dy = y1 - y0, ax = fm_fabsf(dx), ay = fm_fabsf(dy) + 2.0f * fm_fabsf(sag), len = ax > ay ? ax : ay, t, by;
     int32_t n = (int32_t)len + 1, i;
     if (len > 500.0f || (x0 < 0.0f && x1 < 0.0f) || (x0 > WF && x1 > WF))
+        return;
+    by = fm_fabsf(sag) + fm_maxf(w0, w1) + 2.0f;
+    if (fm_minf(y0, y1) - by > (float)M.wood.end || fm_maxf(y0, y1) + by < (float)M.wood.top)          /* (not in this band) */
         return;
     by = 1.0f / (float)n;
     for (i = 0, t = 0.0f; i <= n; i++, t += by) {
@@ -103,11 +114,11 @@ static void stroke(float x0, float y0, float x1, float y1, float sag, float w0, 
         if (ax > ay) {                               /* (a nib held square to the way it goes) */
             cy -= k >> 1;
             if ((uint32_t)cx < LOOK_W)
-                for (e = cy < 0 ? 0 : cy, g = cy + k > W ? W : cy + k; e < g; e++)
+                for (e = cy < M.wood.top ? M.wood.top : cy, g = cy + k > M.wood.end ? M.wood.end : cy + k; e < g; e++)
                     fb[e * W + cx] = (uint8_t)v;
         } else {
             cx -= k >> 1;
-            if ((uint32_t)cy < LOOK_W)
+            if (cy >= M.wood.top && cy < M.wood.end)
                 for (e = cx < 0 ? 0 : cx, g = cx + k > W ? W : cx + k; e < g; e++)
                     fb[cy * W + e] = (uint8_t)v;
         }
@@ -118,10 +129,12 @@ static void trunk(const trunk_t *t, float foc, float hor, float side, int shows)
 {
     float iz = 1.0f / t->z, per = foc * iz, base = hor + EYE * per, top = hor - (t->tall - EYE) * per, tt, f, haze = fm_clampf((t->z - 5.0f) * 0.075f, 0.0f, 1.0f), lit = side < 0.0f ? -1.0f : 1.0f, strong, close;
     uint32_t shift, i, solid = 128u + (uint32_t)(int32_t)(haze * 40.0f);
-    int32_t y, y1 = (int32_t)base, y0 = (int32_t)top, x;
+    int32_t y, y1 = (int32_t)base, y0 = (int32_t)top, x, from_ = 0, to = 0;
     solid = haze < 0.03f ? 0u : solid;
-    y0 = y0 < 0 ? 0 : y0;
-    y1 = y1 > W - 1 ? W - 1 : y1;
+    y0 = y0 < M.wood.top ? M.wood.top : y0;
+    y1 = y1 > M.wood.end - 1 ? M.wood.end - 1 : y1;
+    if (y1 < M.wood.top)
+        return;
     f = spaced(per, 5.5f, &tt, &shift);
     close = smooth_(fm_clampf((t->z - 1.25f) * 0.55f, 0.0f, 1.0f));        /* (right beside us it closes up, black: white cuts going by that fast would flicker) */
     strong = (0.80f + 0.20f * fm_fabsf(side)) * close;
@@ -130,7 +143,7 @@ static void trunk(const trunk_t *t, float foc, float hor, float side, int shows)
         for (i = 0; i < 5u; i++) {
             float h = t->tall * (0.34f + 0.12f * (float)i + 0.08f * part_of(t->id, 20u + i)), way = (i & 1u) ? 1.0f : -1.0f, len = (0.55f + 1.1f * part_of(t->id, 30u + i)) * (1.25f - h / t->tall), w = t->r * 0.42f * (1.15f - h / t->tall);
             float bx = 120.0f + (t->x + t->lean * h) * per, by = hor - (h - EYE) * per, ex = bx + way * len * per, ey = by - len * per * (0.25f + 0.9f * part_of(t->id, 40u + i));
-            if (by < -90.0f)
+            if (by < -90.0f || fm_maxf(by, ey) + 0.3f * len * per + 3.0f < (float)M.wood.top || fm_minf(by, ey) - (0.75f * len + w) * per - 3.0f > (float)M.wood.end)
                 continue;
             stroke(bx, by, ex, ey, 0.12f * len * per, w * per, 0.35f * w * per + 0.3f, solid);
             stroke(bx + 0.55f * (ex - bx), by + 0.55f * (ey - by) + 0.11f * len * per, bx + 0.8f * (ex - bx) - way * 0.1f * len * per, ey - 0.5f * len * per, 0.05f * len * per, 0.45f * w * per, 0.3f, solid);
@@ -139,6 +152,12 @@ static void trunk(const trunk_t *t, float foc, float hor, float side, int shows)
                 stroke(bx + 0.15f * (ex - bx), by + 0.15f * (ey - by) + (0.06f * len - 0.55f * w) * per, bx + 0.85f * (ex - bx), by + 0.85f * (ey - by) + (0.06f * len - 0.25f * w) * per, 0.05f * len * per, 0.16f * w * per, 0.2f, 84u);
         }
     for (y = y0; y <= y1; y++) {
+        if ((y & 1) && to > from_ && t->z > 4.5f) {              /* (not near: every other row is the one above it again) */
+            for (x = from_; x < to; x++)
+                fb[y * W + x] = fb[(y - 1) * W + x];
+            to = from_;
+            continue;
+        }
         float h = EYE + (hor - (float)y) * t->z / foc, up = h / t->tall, wob = (float)(rough((int32_t)(h * 26.0f), (int32_t)(t->id & 127u)) - 128) * (1.0f / 128.0f);
         float flare = h < 0.9f ? (0.9f - h) * (0.9f - h) * 1.25f : 0.0f, hw = t->r * (1.05f - 0.85f * up) * (1.0f + flare) + t->r * 0.10f * wob, cx = 120.0f + (t->x + t->lean * h + t->r * 0.55f * (float)(rough((int32_t)(h * 9.0f) + 40, (int32_t)(t->id >> 8 & 127u)) - 128) * (1.0f / 128.0f)) * per, ihw, u, du, bow = fm_clampf((h - EYE) * t->r * iz * 0.9f, -0.45f, 0.45f);
         int32_t xa, xb;
@@ -153,6 +172,8 @@ static void trunk(const trunk_t *t, float foc, float hor, float side, int shows)
         ihw = lit / hw;
         xa = xa < 0 ? 0 : xa;
         xb = xb > W ? W : xb;
+        from_ = xa;
+        to = xb;
         u = ((float)xa + 0.5f - cx) * ihw;
         du = ihw;
         p = fb + y * W + xa;
@@ -198,20 +219,27 @@ static void wood(const view_t *v, float dt)
 {
     mark_t q;
     trunk_t *t = M.wood.t;
-    float px[WP], pz[WP], ph[WP], h, x, z, c, s, foc = 132.0f, hor = 116.0f + 3.0f * K.tide, moon, mx, my = 44.0f, tan_, go, pace;
+    float px[WP], pz[WP], ph[WP], h, x, z, c, s, foc = 132.0f, hor = 116.0f + 3.0f * K.tide, moon, mx, tan_, go, pace;
     int32_t i, k, y, n = 0;
     uint32_t j;
     while (snail_mark(&q))
         K.pan += ((float)q.x * (1.0f / 126.0f) - K.pan) * 0.4f;
     pace = v->pace > 1.0f ? 1.0f + 0.12f * (v->pace - 1.0f) : v->pace;            /* (SPEED can slow us down; it hardly hurries us: what goes by would flicker) */
     go = dt * pace * (0.29f + 0.12f * K.tide);
-    K.w_s += fm_minf(go, 0.4f);
-    while (K.w_s >= WSTEP) {
-        K.w_s -= WSTEP;
-        K.w_face -= M.wood.kap[K.w_at % WP] * WSTEP;             /* (which way we look, from the way the path goes here) */
-        K.w_bear += M.wood.kap[K.w_at % WP] * WSTEP;
-        wood_on(K.w_at + WP);
-        K.w_at++;
+    for (x = fm_minf(go, 0.4f); x > 0.0f;) {         /* as we go the path turns under us, evenly: where we look stays, and follows after (it once turned all at a step's end: the view jumped) */
+        z = fm_minf(x, WSTEP - K.w_s);
+        h = M.wood.kap[K.w_at % WP] * z;
+        K.w_face -= h;                               /* (which way we look, from the way the path goes here) */
+        K.w_bear += h;
+        K.w_s += z;
+        x -= z;
+        if (K.w_s >= WSTEP - 1e-5f) {
+            K.w_s = 0.0f;
+            wood_on(K.w_at + WP);
+            K.w_at++;
+        }
+        if (z < 1e-6f)
+            break;
     }
     /* the path from here, as it lies before us: the way it goes at our feet is up; then turned to where we look */
     h = -M.wood.kap[K.w_at % WP] * K.w_s;
@@ -274,6 +302,19 @@ static void wood(const view_t *v, float dt)
             t[k] = t[k - 1];
         t[k] = one_;
     }
+    /* a trunk that stands wholly behind a nearer one isn't there to be seen */
+    for (i = 0, k = 0; i < n; i++) {
+        float a = 120.0f + (t[i].x + t[i].lean * EYE) * foc / t[i].z, b = 120.0f + (t[i].x + t[i].lean * (EYE + hor * t[i].z / foc)) * foc / t[i].z, w = 1.3f * t[i].r * foc / t[i].z;
+        int32_t q_, seen = 1;
+        for (q_ = i + 1; q_ < n && seen; q_++) {
+            float d = foc / t[q_].z, w2 = 0.80f * t[q_].r * d, e = EYE + hor / d, f = 120.0f + (t[q_].x + t[q_].lean * EYE) * d, g = 120.0f + (t[q_].x + t[q_].lean * e) * d;
+            float w3 = t[q_].r * d * (1.05f - 0.85f * fm_minf(1.0f, e / t[q_].tall)) * 0.8f;
+            seen = !(a - w > f - w2 && a + w < f + w2 && b - w > g - w3 && b + w < g + w3);
+        }
+        if (seen)
+            t[k++] = t[i];
+    }
+    n = k;
     /* somebody */
     for (j = 0; j < WG * WG; j++)
         M.wood.thin[j] = 0u;
@@ -335,18 +376,40 @@ static void wood(const view_t *v, float dt)
             }
         }
     }
+    M.wood.turn = (int32_t)((K.w_bear + K.w_face) * foc);
+    for (i = 0; i <= W / 8 + 1; i++)                 /* the far trees: how much of a ragged edge */
+        M.wood.far_[i] = 13.0f - hor + 13.0f * softly((float)(i * 8 + M.wood.turn) * 0.105f, 3.5f) + 11.0f * softly((float)(i * 8 + M.wood.turn) * 0.62f, 40.5f);
+    for (i = 0; i < WP; i++) {
+        M.wood.px[i] = px[i];
+        M.wood.pz[i] = pz[i];
+        M.wood.ph[i] = ph[i];
+    }
+    M.wood.hor = hor;
+    M.wood.moon = moon;
+    M.wood.mx = mx;
+    M.wood.tan_ = tan_;
+    M.wood.many = n;
+}
+/* so many rows of it, from this one. (A band at a time, while the one before is sent to the screen: that is a third of a frame that was only waited for) */
+static void wood_band(int32_t top, int32_t rows)
+{
+    const trunk_t *t = M.wood.t;
+    const float *px = M.wood.px, *pz = M.wood.pz, *ph = M.wood.ph, foc = 132.0f, hor = M.wood.hor, moon = M.wood.moon, mx = M.wood.mx, my = 44.0f, tan_ = M.wood.tan_;
+    float h, x, z, c, s;
+    int32_t i, k, y, n = M.wood.many;
+    uint32_t j;
+    M.wood.top = top;
+    M.wood.end = top + rows;
     /* the sky: the grain of the block, that parts round the moon. It turns as we turn */
     {
-        float bend_[W / 8 + 2], far_[W / 8 + 2];                /* the grain's own wandering; and the far trees' ragged edge */
-        int32_t turn = (int32_t)((K.w_bear + K.w_face) * foc), low = (int32_t)hor + 7;
-        for (y = 0; y < low; y++) {
+        float bend_[W / 8 + 2];                      /* the grain's own wandering */
+        int32_t turn = M.wood.turn, low = (int32_t)hor + 7;
+        for (y = top; y < low && y < top + rows; y++) {
             float dy = (float)y - my, dy2 = dy * dy, dim = 0.10f + 0.34f * fm_clampf((float)y / hor, 0.0f, 1.0f);
             uint8_t *p = fb + y * W;
             const uint8_t *th = M.wood.thin + (y >> 2) * WG;
-            for (i = 0; i <= W / 8 + 1; i++) {
+            for (i = 0; i <= W / 8 + 1; i++)
                 bend_[i] = softly((float)(i * 8 + turn) * 0.085f, (float)y * 0.16f) * 1.15f;
-                far_[i] = (float)y - hor + 13.0f + 13.0f * softly((float)(i * 8 + turn) * 0.105f, 3.5f) + 11.0f * softly((float)(i * 8 + turn) * 0.62f, 40.5f);
-            }
             for (i = 0; i <= W / 4; i++) {           /* (worked out every four dots, and straight between) */
                 float dx = (float)(i * 4) - mx, r2 = dx * dx + dy2, q_;
                 if (r2 < 190.0f)
@@ -357,15 +420,15 @@ static void wood(const view_t *v, float dt)
             }
             for (i = 0; i < W; i += 4) {
                 int32_t l = M.wood.l[i >> 2], dl = (M.wood.l[(i >> 2) + 1] - l) >> 2, w = M.wood.w[i >> 2], e = i + 4, id, b, x_ = i;
-                float f0 = far_[i >> 3], f1 = far_[(i >> 3) + 1];
+                float f0 = M.wood.far_[i >> 3] + (float)y, f1 = M.wood.far_[(i >> 3) + 1] + (float)y;
                 if ((i & 4 ? 0.5f * (f0 + f1) : f0) > 0.0f) {
-                    for (; x_ < e; x_++) {
+                    for (; x_ < e; x_ += 2) {                                  /* (every other dot, here and in the sky and on the ground) */
                         b = rough((x_ + turn) * 5, y >> 4) - 168;
                         p[x_] = (uint8_t)(168 - clamp_(b, 0, 40));
                     }
                     continue;
                 }
-                for (; x_ < e; x_++, l += dl) {
+                for (; x_ < e; x_ += 2, l += 2 * dl) {
                     id = l >> 16;
                     b = rough(((x_ + turn) >> 1) + id * 37, id * 11);              /* (a cut goes so far, and stops) */
                     b = clamp_((b - 62) * 6, 0, 256);
@@ -373,6 +436,8 @@ static void wood(const view_t *v, float dt)
                     p[x_] = (uint8_t)(b > 8 ? 128 + b : 0);
                 }
             }
+            for (i = 1; i < W; i += 2)
+                p[i] = i < W - 1 ? between_(p[i - 1], p[i + 1]) : p[i - 1];
             if (dy2 < 15.5f * 15.5f)                 /* the moon: cut right away, all but a ridge or two the gouge left */
                 for (i = clamp_((int32_t)mx - 16, 0, W); i < clamp_((int32_t)mx + 17, 0, W); i++) {
                     float r2 = ((float)i - mx) * ((float)i - mx) + dy2;
@@ -381,8 +446,7 @@ static void wood(const view_t *v, float dt)
                 }
         }
         /* the ground: each row of it is one distance off */
-        k = 1;
-        for (y = low; y < W; y++) {
+        for (y = low > top ? low : top; y < top + rows; y++) {
             float away = foc * EYE / ((float)y + 0.5f - hor), f, tt, g, gt, sway, a, across, dadx, dsdx, along, haze = fm_clampf((away - 4.0f) * 0.085f, 0.0f, 1.0f);
             uint8_t *p = fb + y * W;
             const uint8_t *th = M.wood.thin + (y >> 2) * WG;
@@ -425,6 +489,10 @@ static void wood(const view_t *v, float dt)
                 wide[1] = q16(0.80f) - (rough((int32_t)(along * 14.0f), 70) - 128) * 105;
                 for (i = 0; i < W; i++, A += dA, X += dX, P += dP, F += dF) {
                     int32_t edge = (A < 0 ? -A : A) - wide[A > 0];
+                    if (edge >= 0 && (i & 1)) {      /* (the wood's floor, every other dot: the rest is between, below) */
+                        p[i] = 1u;
+                        continue;
+                    }
                     lit = (255 - M.wood.dark[i]) * (255 - th[i >> 2]) >> 8;
                     if (edge < 0) {                  /* the path: long cuts, that go where it goes */
                         id = near_id(P);
@@ -457,6 +525,9 @@ static void wood(const view_t *v, float dt)
                     }
                     p[i] = (uint8_t)(b > 8 ? b : th[i >> 2] > 110 ? 0 : bare);
                 }
+                for (i = 1; i < W; i += 2)
+                    if (p[i] == 1u)
+                        p[i] = i < W - 1 && p[i + 1] > 127u ? between_(p[i - 1] > 127u ? p[i - 1] : 128u, p[i + 1]) : p[i - 1] > 127u ? p[i - 1] : (uint8_t)bare;
             }
         }
     }
@@ -476,6 +547,8 @@ static void wood(const view_t *v, float dt)
                 if (z < 1.15f || part_of(id, 53u) < 0.3f)
                     continue;
                 per = foc / z;
+                if (hor + EYE * per < (float)top || hor + 0.55f * per > (float)(top + rows))
+                    continue;
                 tall = (0.10f + 0.20f * part_of(id, 54u)) * per;
                 for (m = 0; m < 5u; m++) {
                     float ink_ = 34.0f * fm_clampf((z - 1.3f) * 0.7f, 0.0f, 1.0f), at = ((float)m - 2.0f) * 0.045f * per, over_ = ((float)m - 2.0f + 1.5f * (part_of(id, 60u + m) - 0.5f)) * 0.30f * tall;

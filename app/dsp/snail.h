@@ -100,6 +100,7 @@ void shell_grow(shell_t *s, uint32_t seed);       /* seed -> shell (trip.c) */
 #define NLETTER 20u                     /* the shell's alphabet: eight vowels', twelve consonants' */
 #define NJ 13                           /* a letter is one stroke of so many joints */
 void shell_letters(uint32_t seed, float kap[][NJ], float *ang);   /* seed -> how each letter bends at each joint, which way it starts; in turns */
+uint32_t shell_sound(uint32_t seed);              /* the way of sounding that is a shell's own (SOUND at REC PICKS) */
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx);        /* seed -> the NFX effects REC rolls with it, for that sound (trip.c) */
 
 extern float sn_sin[SN_TAB + 1u];

@@ -199,6 +199,38 @@ wait 100
 turn K3 1
 wait 100
 expect sound 5
+# SOUND at REC PICKS (the first, before DRONE): each new shell another sound
+turn K3 -1
+turn K3 -1
+turn K3 -1
+turn K3 -1
+turn K3 -1
+turn K3 -1
+turn K3 -1
+wait 300
+expect picks 1
+shot picks.png
+tap GLO
+wait 100
+tap REC
+wait 9000
+expect another 1
+expect rolled 1
+expect playing 1
+tap REC
+wait 9000
+expect another 1
+expect rolled 1
+tap REC
+wait 9000
+expect another 1
+tap GLO
+wait 100
+expect picks 1
+turn K3 1
+wait 9000
+expect picks 0
+expect sound 0
 turn K4 -40
 expect drift 0
 wait 300
