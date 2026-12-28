@@ -30,17 +30,17 @@ Each new shell brings a different kind of picture from the last. None is a loop;
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Trails**: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.
-- **Sand**: six shapes drawn in sand, and the line of each is the wave of what you are hearing, live. The left ear's are on the left, in one
-  colour, the right ear's on the right: the low sounds in the big ones, the high in the small. Ripples of it run inwards.
+- **Sand**: a whole screen of it, in a low light, with the wind blowing. It heaps up round something that never keeps its shape: ridges open,
+  swell with what is sounding, run together, part, and blow away. Their edges carry the wave of what you are hearing, live.
 - **Maze**: a building with nobody in it. Smooth walls, damp carpet, a tiled ceiling, strip lights that are on here and dead there; a new one with
   each shell, and no way out. You can't steer; the music does. Neon has got in from somewhere: on a wall, it is a map, the way you have just walked,
   and a dot where you were. There are things that shouldn't be there. Now and then, as you come round a corner, something dark is just leaving by the
   next, the one you are about to take, and its shadow goes after it; you may never notice. At big moments the whole screen fills with a colour, and
   fades. If it makes you queasy or uneasy, pick another picture.
 
-- **Rain**: dark water, seen from above, with a pale sky and bare branches lying in it. Each note is a drop, falling in where the note is: the low
-  ones heavy, with wide rings, the high ones small. The rings spread, run through one another, and add up where they meet; the reflection
-  breaks, and comes back as they die away. Different branches with each shell.
+- **Rain**: neon paint, dripping into dark water. Each note is a drop, falling in where the note is: the low ones heavy, with wide rings, the high
+  ones small. A drop spreads, and pushes what was there aside, thinner and thinner, round it; a slow current pulls it all into folds until it
+  is mixed. Now and then one is clear water, and opens a dark hole. Each shell has five colours of its own.
 
 - **Wood**: a winding path through a wood at night, walked, and cut in lino. Everything is black until it is cut: rings round the trunks on the side the
   moon is, long strokes down the path, and in the sky the grain of the block, that parts round the moon as it would round a knot. The path leans to

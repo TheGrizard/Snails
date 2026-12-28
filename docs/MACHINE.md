@@ -27,11 +27,10 @@ beats, prime lengths, each holding one pitch for minutes.
 stretch of the drone's pitch; a trail is as wide as its voice was loud, round, wet and lit low from one side, and they follow one another's
 trails until they tire of it. *Lids*: murk made of grain, and in it a shape of 22 soft hills and hollows under one low light. They lean towards
 the places a face's would have and mostly don't reach them; each part comes into focus, and goes out of it, in its own time. An eye tires of it,
-and its ghost stays. *Sand*: six closed lines, three for each ear. What that ear hears (512 samples at 5.5 kHz) is parted in three, held still
-where it rises through nothing, and wrapped round them; 8,600 grains creep to the lines, are thrown off when the sound jumps, and settle. Copies of
-each line run inwards.
-
-*Maze*: 16 x 16 rooms grown as one root, opened in 34 places, with seven halls knocked through, and no edge to it; seen by casting a ray for each
+and its ghost stays. *Sand*: a surface, lit low. Six bodies drift about, each as big as something that sounds is loud, two of them hollows; the sum of their pulls,
+on a grid of 61 x 61, is cut into ridges of equal depth that move outward, so lines are born, join and leave. A ridge has a long rise and a short steep fall.
+The wave of each ear (512 samples at 5.5 kHz, held still where it rises through nothing) bends the ridges round three of them. Over it the wind's small
+ripples, a fixed grain, and two sheets of blown grains going at different speeds. *Maze*: 16 x 16 rooms grown as one root, opened in 34 places, with seven halls knocked through, and no edge to it; seen by casting a ray for each
 of the 240 columns. In full colour, a band at a time. Light: six lamps; what each can see is worked out by casting back to it, for every column of
 wall at five heights, for the floor and for the smoke every eight dots; the smoke along 31 lines of sight, ten places on each, thick where two
 drifting noises agree. What comes round corners is let through from room to room, less with each, and where two colours meet the stronger has it.
@@ -48,9 +47,12 @@ other column is drawn twice until the next shell. REC deals lids (most often), r
 
 *Rain*: the wave equation on a grid of 120 x 120, thirty steps a second (SPEED moves it by a quarter either way), rings at about 36 dots a second, slow
 enough to stay well under three flashes a second anywhere; it lets them out at the edges. A drop pushes the water down and up for three seconds, at 0.9
-to 1.75 rings a second by how low its note is (snail_mark), at most one in 0.55 s but for EDEN's and RUNES' big moments. A heavy one throws up a small one. The water is never
-drawn: each dot is a place in a sky of 128 x 128 (cloud, and three boughs that fork), moved by the slope there, and the slope's own light: the first ink on
-the flank towards it, the second on the one away. Two buffers of the height live where the other pictures keep their dots.
+to 1.75 rings a second by how low its note is (snail_mark), at most one in 0.55 s but for EDEN's and RUNES' big moments. A heavy one throws up a small one. The water's
+height, now and just before, lives where the other pictures keep their dots.
+The paint is a picture of 116 x 116 in full colour, seen through the slope of the water. A drop spreads over some three seconds by the rule of marbling: to
+make room for an area a at its middle, what was at a distance r goes to the square root of r^2 + a / pi, so nothing is painted over and shapes keep their area. Four long
+waves of a stream function stir it, about twelve times a second, each dot fetched from where it came from (in place, eight rows kept aside). Yellow is left out, and green
+and cyan held back, and the brighter the paint the less a ring shows in it: at full strength rings flickered there, up to 5.5 a second; now 2.5 at most in what was tried.
 
 *Wood* (wood.h): the path is 52 steps of half a unit, each with its own bend, settled 26 units ahead (the side the last notes were on has a say); up to 72
 trunks beside it, nearest drawn last. There is no shading, only cuts, and each belongs to a place: so many to a unit that they are 5.5 to 11 dots

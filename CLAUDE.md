@@ -14,7 +14,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.2 heard: "a great first version", but the breathing wind "way too loud": "barely perceptible in the background" (v0.3: about
   29 dB under the rest, A-weighted, from 8; it never leads a shell). Keep it there.
 - v0.2's glowing spiral: "a bit 'ai' generated", "fairly predictable / unimaginative". So (v0.3): no spirals, tunnels, mandalas,
-  symmetry, glow or iridescence; worlds that behave (look.c), two flat inks on a dark ground (MAZE is in full colour, as he asked); REC never
+  symmetry, glow or iridescence; worlds that behave (look.c), two flat inks on a dark ground (MAZE and RAIN are in full colour, as he asked); REC never
   deals the same world twice running. New pictures: something odd with its own behaviour, not a pattern in new colours.
 - v0.3 heard and seen: LIDS his favourite, "not bothered about fur" (so REC never deals it; GLO can). Asked for (v0.4): snails with round
   tips; "more definable morphable shapes in lids" (14 drawn outlines: refused, below); PICTURE
@@ -55,9 +55,12 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v0.7 published. LIMINAL heard: "isn't cheesy it's just a bit loud and droney", "sounds like a synth line". So (v0.8) its electric piano and held reed are gone:
   an out-of-tune upright piano and a plucked bass, struck and dying away; about 5 dB down; the lights and the maze's neon nearly gone in it. Hold nothing in LIMINAL.
 - Asked for next (v0.8): "a raindrop visualiser ... droplets landing on water from above and the ripples expanding and merging into each other". RAIN (look.c): real water
-  (the wave equation), each note a drop, a night sky and bare branches reflected in it.
+  (the wave equation), each note a drop. (It first reflected a night sky and bare branches: refused, below.)
 - And (v0.8): "one like maze but like a woodcarving lino carving walk through a winding forest path with the same shadow figure morphing in and out of the
   shadows round the corner". WOOD (wood.h): cuts that belong to things, never a filter; the figure is where the cuts are thinner.
+- Then (28 December, still v0.8): "Sand isn't quite right now I want it to still be full screen sand being blown but just for the shapes appearing to be morphing more": sand()
+  again from scratch, a surface; the sound's waves stay in the ridges. RAIN: "I don't think I want the trees reflected ... more psychedelic with neon colours in the water",
+  "like neon paint dripping in and mixing and spreading": marbling (rain_stir). No yellow in it; bright paint flickers: count flashes after any change.
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
 - Visuals that help the state. Binaural sound (asked for during v0.1): true binaural beats and sounds round the head.
 

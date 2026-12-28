@@ -5,7 +5,7 @@ endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop
 
 *Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
 world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; shapes
-drawn in sand by the sound's own waves; rain on dark water, a drop to a note; a path through a wood,
+heaped by the wind, in a screen full of sand; neon paint dripping into dark water, a drop to a note; a path through a wood,
 cut in lino; or an empty building with no way out, neon where
 there should be none, and somebody just ahead of you in it.
 

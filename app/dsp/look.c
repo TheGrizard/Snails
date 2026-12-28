@@ -3,12 +3,12 @@
  * nobody (its maker included) knows what it will do next.
  *   TRAILS  snails, each a voice of the drone, writing it down as they go: the width of a trail is how loud that voice
  *           was as it passed. They follow one another's trails, as snails do. The old ones dry
- *   SAND    six shapes drawn in sand, and the line of each is the wave of what is sounding: the left ear's, the right's, low, middle, high
+ *   SAND    a screen full of it, blown, heaped round something that never keeps its shape
  *   LIDS    what is there with the eyes shut: a murk of grain, and faces that nearly come out of it and blur apart
  *   MAZE    corridors and halls, from inside, for ever, in the dark; smoke, and neon somewhere in it that is heard where it stands
- *   RAIN    water, from above, in the dark, and what it reflects; each note is a drop
+ *   RAIN    water, from above, in the dark, and neon paint falling into it; each note is a drop
  *   WOOD    a path through a wood at night, walked, and cut in lino (wood.h)
- * All but the maze in flat inks on the dark, the maze in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
+ * All but the maze and the rain in flat inks on the dark, those two in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
 #include "look.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
@@ -22,9 +22,7 @@
 static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         /* 0 the ground; 1..127 the first ink, 129..255 the second */
 /* the worlds' own memory: one lives at a time */
 #define NSNAIL 7
-#define NGRAINS 8600
-#define NLOOP 6u                                    /* the sand's shapes, and how many places round each */
-#define LP 160u
+#define NLOOP 6u                                    /* the bodies the sand lies round */
 #define LG 88                                       /* the lids' */
 #define NFEAT 22                                    /* what a face is made of */
 #define MZ 32                                       /* so many blocks round; what goes out at one side comes in at the other */
@@ -38,14 +36,16 @@ typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors; struct { i
 #define DOOR 0.21f                                  /* the top of a doorway, above the eye (the ceiling: 0.5) */
 #define NODD 3u                                     /* things that have no business to be there, at once */
 #define NBOX 9u
-#define SKY 128                                     /* the rain's: what is reflected, so many dots across */
+#define DG 116                                      /* the rain's paint: so many dots across, */
+#define DROWS 8                                     /* and so many rows of it kept aside while it is stirred */
+#define SG 60                                       /* the sand: its lie, every four dots */
 #define RG 120                                      /* the water: so many cells across, two dots each. Its height, now and just before, lies in fb */
 #define NDROP 12u
 #define NTRUNK 72                                   /* the wood's: so many trees at once */
 typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBOX][7]; int16_t rgb[3], from, to; } odd_t;      /* a thing of boxes: x0 y0 x1 y1, 1/128 of a block; from, to, 1/100 up from the eye; what it is made of */
 typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 static LK_POOL union {
-    struct { uint16_t x[NGRAINS]; int16_t y[NGRAINS], wave[NLOOP][LP + 1u], at[NLOOP][LP + 1u][2]; int8_t in[2][512]; float band[512]; } sand;
+    struct { uint8_t blown[128 * 128]; int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
     struct {
         uint8_t smoke[64 * 64], map[MZ * MZ], round[MZ * MZ][3], pale[MZ * MZ], panel[(MZ / 2) * (MZ / 2)], sill[MZ * MZ];                 /* round: the light that comes round the corners */
@@ -58,8 +58,8 @@ static LK_POOL union {
         uint16_t flat[376];
         uint8_t bright[LOOK_W];
     } maze;
-    struct { uint8_t sky[SKY * SKY], mist[64 * 64]; int16_t g[2][RG + 1][2], line[LOOK_W]; struct { float x, y, way, thick, len; } q[24];
-        struct { float x, y, r, a, f, t; uint32_t left; } drop[NDROP]; } rain;              /* falling (t < 0), or ringing the water. In cells */
+    struct { uint8_t dye[DG][DG * 3], keep[DROWS][DG * 3]; int16_t g[2][RG + 1][2]; uint16_t line[LOOK_W];
+        struct { float x, y, r, a, f, t, wet, load; uint8_t left, hue; } drop[NDROP]; } rain;              /* falling (t < 0), or ringing the water. In cells */
     struct { uint8_t n[128 * 128], thin[60 * 60], dark[LOOK_W]; int32_t l[62]; int16_t w[62]; float kap[52]; uint32_t id[52]; trunk_t t[NTRUNK]; } wood;
 } M;
 static struct {
@@ -67,7 +67,7 @@ static struct {
     uint32_t seed, world, rng, row, inks;
     float lit, rest, tide, idle, t, dry;
     struct { float x, y, h, turn, sat, w, v, gone; } s[NSNAIL];       /* a creature: where, heading, its turning, tired of trails */
-    struct { float turn, loud, a[4], ph[4]; } lp[NLOOP];        /* the sand's shapes */
+    struct { float turn, loud, a[4], ph[4]; } lp[NLOOP];        /* the sand's bodies */
     struct { float t, rise, hold, melt, gap, z, x, y, turn, tip, lean, wide, jaw, brow, mouth, seed, veil, stray, half; float d[NFEAT][2], late[NFEAT], own[NFEAT][3]; int on; } face[2];
     uint32_t lrow;                                              /* the lids' next row */
     struct { uint8_t under[23 * 23]; int32_t x, y, w, h; } cap[NSNAIL];        /* a snail's round front, and what it lies on */
@@ -82,8 +82,10 @@ static struct {
     float lag;
     uint32_t burst, there, thrift;
     int16_t core[NPLACE][3], whiten;
+    float windy, blow[3], out;                                  /* the sand's: which way, how far it has blown, how far the lines have gone */
     float gap, step, shower;                                    /* the rain: until the next, and how far the water is behind */
-    uint32_t flip;
+    uint32_t flip, hues, hue_was;
+    float curl[4], stir;
     float w_s, w_kap, w_to, w_turn, w_look, w_face, w_bear, w_moon, w_who, w_whos, w_whoside, w_whoz;      /* the wood */
     uint32_t w_at, w_left;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
@@ -318,175 +320,140 @@ static void trails(const view_t *v, float dt)
 }
 
 /* ------------------------------------------------------------------- SAND --- */
-/* Six shapes, and what holds each together is a sound: three for what the left ear hears (on the left), three for the right, the low of it
- * in the largest, the high in the smallest. The line of each is that sound's own wave, held still as an oscilloscope would, and drawn in sand:
- * some thousands of grains that creep along it, are shaken off it when it jumps, and settle again */
+/* The whole screen is sand, with a low light across it and a wind over it. What the wind heaps up are the outlines of something that never keeps
+ * its shape: a few soft bodies that drift, swell with what is sounding, run together and part; the ridges are the lines of equal depth round them,
+ * always moving outward, so that a line is born, joins its neighbour's, and leaves. Round each runs the wave of the sound itself, the left ear's
+ * round half of them, the right's round the others. Over the ridges go the wind's own small ripples; and over everything, grains, blown. (The owner's: "full screen sand
+ * being blown but ... the shapes appearing to be morphing more"; before that, "waveforms in the shapes") */
 static void sand_born(void)
 {
-    uint32_t i;
-    for (i = 0; i < NGRAINS; i++) {
-        M.sand.x[i] = (uint16_t)(rnd() >> 16);
-        M.sand.y[i] = (int16_t)(int32_t)(both() * 9000.0f);
+    uint32_t i, k;
+    int32_t dx, dy;
+    K.windy = unit() * 0.12f + (rnd() >> 31 ? 0.02f : 0.40f);              /* (mostly across) */
+    dx = (int32_t)(cosine(K.windy) * 256.0f);
+    dy = (int32_t)(sine(K.windy) * 256.0f);
+    for (i = 0; i < 128u * 128u; i++)
+        M.sand.blown[i] = 0u;
+    for (i = 0; i < 1500u; i++) {                    /* grains in the air, each with a little tail: a sheet of them, that joins up with itself */
+        uint32_t x = rnd() >> 17, y = rnd() >> 17, len = 2u + (rnd() >> 9) % 7u, v = 60u + (rnd() >> 9) % 190u;
+        for (k = 0; k < len; k++) {
+            uint8_t *o = M.sand.blown + ((((y * 256u - k * (uint32_t)dy) >> 8) & 127u) * 128u + (((x * 256u - k * (uint32_t)dx) >> 8) & 127u));
+            uint32_t t = v * (len - k) / len;
+            *o = (uint8_t)(t > *o ? t : *o);
+        }
     }
     for (i = 0; i < NLOOP; i++) {
-        uint32_t k;
         K.lp[i].turn = unit();
         K.lp[i].loud = 0.0f;
         for (k = 0; k < 4u; k++) {
-            K.lp[i].a[k] = 0.0f;
+            K.lp[i].a[k] = 0.3f;
             K.lp[i].ph[k] = unit();
         }
-        for (k = 0; k <= LP; k++)
-            M.sand.wave[i][k] = 0;
     }
-}
-static void sand_light(void);
-static float part(uint32_t e, uint32_t which)        /* an ear's sound parted in three: under a hundred and fifty or so, under six hundred, the rest. -> how loud */
-{
-    float a = 0.0f, a2 = 0.0f, b = 0.0f, b2 = 0.0f, all = 0.0f, y;
-    uint32_t i;
-    for (i = 0; i < 512u; i++) {
-        float x = (float)M.sand.in[e][i];
-        a += (x - a) * 0.16f;
-        a2 += (a - a2) * 0.16f;
-        b += (x - b) * 0.55f;
-        b2 += (b - b2) * 0.55f;
-        M.sand.band[i] = y = which == 0u ? a2 : which == 1u ? b2 - a2 : x - b2;
-        if (i > 60u)
-            all += y * y;
-    }
-    return fm_sqrtf(all * (1.0f / 451.0f));
+    for (i = 0; i <= SG; i++)
+        M.sand.wave[0][i] = M.sand.wave[1][i] = 0.0f;
+    K.blow[0] = K.blow[1] = K.blow[2] = 0.0f;
+    K.out = 0.0f;
 }
 static void sand(const view_t *v, float dt)
 {
-    static const float AT[NLOOP][3] = {{78.0f, 82.0f, 58.0f}, {58.0f, 184.0f, 36.0f}, {124.0f, 150.0f, 19.0f}, {166.0f, 158.0f, 58.0f}, {184.0f, 52.0f, 36.0f}, {114.0f, 214.0f, 18.0f}},
-                       TURNS[3] = {1.0f, 0.42f, 0.18f};
-    float *amp = part_amp;
-    uint32_t n = snail_partials(part_hz, amp, 96), i, j, e;
-    float jump[NLOOP];
-    int32_t ripple[6];
+    float *amp = part_amp, cx[NLOOP], cy[NLOOP], big[NLOOP], cw = cosine(K.windy), sw = sine(K.windy), gust;
+    uint32_t n = snail_partials(part_hz, amp, 96), i, e;
+    int32_t x, y, o1x, o1y, o2x, o2y, rip;
     snail_wave(M.sand.in[0], M.sand.in[1]);
-    for (e = 0; e < 2u; e++) {
-        float rms[3], all;
-        for (j = 0; j < 3u; j++)
-            rms[j] = part(e, j);
-        all = fm_sqrtf(rms[0] * rms[0] + rms[1] * rms[1] + rms[2] * rms[2]) + 0.6f;
-        for (j = 0; j < 3u; j++) {
-            uint32_t l = e * 3u + j, at = 70u, len = (uint32_t)(int32_t)(320.0f * TURNS[j]);
-            const float *w = M.sand.band;
-            float r = rms[j], size = (0.35f + 0.65f * fm_minf(1.0f, 1.5f * r / all)) * AT[l][2] * 0.17f * v->vol / (r + 0.5f), was = K.lp[l].loud;
-            (void)part(e, j);
-            for (i = 70u; i < 180u; i++)                     /* (it starts where it rises through nothing: so it stands) */
-                if (w[i - 1u] < 0.0f && w[i] >= 0.0f) {
-                    at = i;
-                    break;
-                }
-            ease(&K.lp[l].loud, fm_minf(1.0f, r * (1.0f / 24.0f)), dt * 4.0f);
-            jump[l] = fm_maxf(0.0f, K.lp[l].loud - was) / fm_maxf(dt, 0.01f);
-            for (i = 0; i <= LP; i++) {
-                float t = (float)i * (1.0f / (float)LP), s = t * (float)len, join = fm_minf(1.0f, fm_minf(t, 1.0f - t) * 9.0f), x, to;
-                uint32_t q = at + (uint32_t)(int32_t)s;
-                x = w[q] + (w[q + 1u] - w[q]) * (s - (float)(int32_t)s);
-                to = fm_clampf(x * size, -0.36f * AT[l][2], 0.36f * AT[l][2]) * smooth_(join) * 64.0f;
-                M.sand.wave[l][i] = (int16_t)(int32_t)((float)M.sand.wave[l][i] + (to - (float)M.sand.wave[l][i]) * fm_minf(dt * 3.4f, 1.0f));
-            }
+    for (e = 0; e < 2u; e++) {                       /* the wave of each ear, from where it rises through nothing: so it stands */
+        float a = 0.0f, all = 0.0f;
+        uint32_t at = 60u;
+        for (i = 0; i < 512u; i++) {
+            a += ((float)M.sand.in[e][i] - a) * 0.22f;
+            M.sand.band[i] = a;
+            all += a * a;
         }
+        all = 0.10f * v->vol / (fm_sqrtf(all * (1.0f / 512.0f)) + 1.0f);
+        for (i = 60u; i < 200u; i++)
+            if (M.sand.band[i - 1u] < 0.0f && M.sand.band[i] >= 0.0f) {
+                at = i;
+                break;
+            }
+        for (i = 0; i <= SG; i++)
+            M.sand.wave[e][i] += (fm_clampf(M.sand.band[at + i * 4u] * all, -0.30f, 0.30f) - M.sand.wave[e][i]) * fm_minf(1.0f, dt * 1.3f);
     }
-    /* what shape each is: pushed out of round by the notes sounding now, a few lobes to each, slowly */
+    /* the bodies: each goes its own slow way about, and is as big as something that sounds is loud */
     for (i = 0; i < NLOOP; i++) {
-        uint32_t k;
-        K.lp[i].turn += dt * 0.0035f * (i & 1u ? 1.0f : -1.0f) * (1.0f + 0.3f * (float)i);
-        for (k = 0; k < 4u; k++) {
-            float to = n ? 0.055f + 0.17f * fm_sqrtf(fm_minf(1.0f, amp[(i * 7u + k * 3u) % n] * 2.0f)) : 0.05f;
-            ease(&K.lp[i].a[k], to, dt * 0.35f);
-            K.lp[i].ph[k] += dt * 0.011f * (k & 1u ? 1.0f : -1.0f) * (1.0f + 0.4f * (float)k);
-        }
-        for (j = 0; j <= LP; j++) {
-            float t = (float)(j % LP) * (1.0f / (float)LP), r = 1.0f, c = cosine(t + K.lp[i].turn), s = sine(t + K.lp[i].turn);
-            for (k = 0; k < 4u; k++)
-                r += K.lp[i].a[k] * sine(t * (float)(k + 2u) + K.lp[i].ph[k]) / (1.0f + 0.35f * (float)k);
-            r = r * AT[i][2] * (0.94f + 0.10f * K.tide) + (float)M.sand.wave[i][j] * (1.0f / 64.0f);
-            M.sand.at[i][j][0] = (int16_t)(int32_t)((AT[i][0] + 7.0f * sine(K.t * 0.013f + (float)i * 0.31f) + c * r) * 64.0f);
-            M.sand.at[i][j][1] = (int16_t)(int32_t)((AT[i][1] + 7.0f * cosine(K.t * 0.011f + (float)i * 0.23f) + s * r) * 64.0f);
-        }
+        float to = n ? 0.45f + 1.0f * fm_sqrtf(fm_minf(1.0f, amp[(i * 5u) % n] * 2.0f)) : 0.5f;
+        ease(&K.lp[i].loud, to, dt * 0.5f);
+        K.lp[i].ph[0] += dt * (0.013f + 0.0030f * (float)i);
+        K.lp[i].ph[1] -= dt * (0.010f + 0.0037f * (float)i);
+        K.lp[i].ph[2] += dt * (0.021f + 0.0020f * (float)i);
+        cx[i] = 0.5f + 0.40f * sine(K.lp[i].ph[0]) + 0.10f * sine(K.lp[i].ph[2] * 1.7f);
+        cy[i] = 0.5f + 0.40f * cosine(K.lp[i].ph[1]) + 0.10f * cosine(K.lp[i].ph[2]);
+        big[i] = (0.010f + 0.017f * K.lp[i].loud * (0.75f + 0.25f * sine(K.lp[i].ph[2]))) * (i % 3u == 2u ? -0.7f : 1.0f);        /* (one in three is a hollow) */
     }
-    /* and in from the edge, ripples of the same wave, always moving in: born at the line, gone by the middle */
-    for (j = 0; j < 6u; j++) {
-        float t = (float)j * (1.0f / 6.0f) + K.t * 0.014f;
-        t -= fm_floorf(t);
-        ripple[j] = (int32_t)(256.0f * (1.0f - 0.90f * t));
-    }
-    wipe();
-    for (i = 0; i < NGRAINS; i++) {
-        /* a grain: whose it is, how far round, how far off the line */
-        static const uint8_t WHOSE[16] = {0, 3, 1, 4, 0, 3, 2, 5, 0, 3, 1, 4, 0, 3, 0, 3};
-        uint32_t l = WHOSE[i & 15u], r = rnd(), x = (uint32_t)M.sand.x[i] + (((r & 255u) - 128u) & 0xFFFFu), s, f;
-        int32_t off = M.sand.y[i], dx, dy, gx, gy;
-        uint32_t ring;
-        const int16_t (*p)[2];
-        x &= 0xFFFFu;
-        M.sand.x[i] = (uint16_t)x;
-        off -= off * 5 >> 7;                         /* it creeps back to the line */
-        off += ((int32_t)(r >> 8 & 1023u) - 512) >> (i % 5u ? 1 : 0) << (i % 5u ? 0 : 1);      /* (one in seven never quite lies still) */
-        if (jump[l] > 0.25f && (r >> 17 & 1023u) < (uint32_t)(int32_t)(fm_minf(jump[l], 3.0f) * 26.0f))
-            off += ((int32_t)(r >> 5 & 4095u) - 2048) * 2;               /* thrown */
-        off = clamp_(off, -30000, 30000);
-        M.sand.y[i] = (int16_t)off;
-        ring = i / 16u % 11u;
-        ring = ring < 4u ? 6u : ring - 4u > 5u ? 5u : ring - 4u;                /* (four in eleven on the line itself) */
-        s = x * LP >> 16;
-        f = (x * LP & 0xFFFFu) >> 10;
-        p = (const int16_t (*)[2])M.sand.at[l];
-        dx = p[s + 1u][0] - p[s][0];
-        dy = p[s + 1u][1] - p[s][1];
-        gx = p[s][0] + (dx * (int32_t)f >> 6);
-        gy = p[s][1] + (dy * (int32_t)f >> 6);
-        {   /* off to the side of it: straight out from the shape's middle is near enough */
-            int32_t cx = gx - (int32_t)(AT[l][0] * 64.0f), cy = gy - (int32_t)(AT[l][1] * 64.0f), big = (cx < 0 ? -cx : cx) > (cy < 0 ? -cy : cy) ? (cx < 0 ? -cx : cx) : (cy < 0 ? -cy : cy);
-            big = big < 64 ? 64 : big;
-            if (ring < 6u) {
-                gx -= cx - (cx * ripple[ring] >> 8);
-                gy -= cy - (cy * ripple[ring] >> 8);
+    K.out += dt * (0.035f + 0.035f * K.tide);        /* the lines move out */
+    for (y = 0; y <= SG; y++) {
+        float fy = (float)y * (1.0f / (float)SG);
+        for (x = 0; x <= SG; x++) {
+            float fx = (float)x * (1.0f / (float)SG), z = 0.0f, wx = fx + 0.050f * sine(fy * 1.3f + K.t * 0.017f), wy = fy + 0.050f * sine(fx * 1.1f - K.t * 0.013f);
+            for (i = 0; i < NLOOP; i++) {
+                float ax = wx - cx[i], ay = wy - cy[i], d2 = ax * ax + ay * ay, q = big[i] / (d2 + 0.016f), aa = fm_fabsf(ax), bb = fm_fabsf(ay), way;
+                way = aa > bb ? 0.5f * bb / (aa + 0.001f) : 1.0f - 0.5f * aa / (bb + 0.001f);          /* (how far round, 0..1 in a quarter, and back: so it joins up) */
+                way = (ax < 0.0f ? 2.0f - way : way) * 0.5f;
+                way = (ay < 0.0f ? 2.0f - way : way) * 0.5f * (float)(SG - 1);
+                z += q * (1.0f + M.sand.wave[i & 1u][(int32_t)way] + (M.sand.wave[i & 1u][(int32_t)way + 1] - M.sand.wave[i & 1u][(int32_t)way]) * (way - (float)(int32_t)way));
             }
-            gx = (gx + cx * (off >> 5) / big) >> 6;
-            gy = (gy + cy * (off >> 5) / big) >> 6;
-        }
-        if (gx < 0 || gy < 0 || gx >= W || gy >= W)
-            continue;
-        {                                            /* where they lie thick it is lighter: a heap, not a line */
-            uint8_t *o = fb + gy * W + gx;
-            uint32_t t = *o & 127u, in = l >= 3u ? 128u : 0u;
-            t = t ? t + 15u : 24u + (i & 15u);
-            *o = (uint8_t)((t > 127u ? 127u : t) | in);
-            if (o + W + 1 < fb + W * W) {            /* and the dust round it: a grain is a little more than a dot */
-                o[1] = (uint8_t)((o[1] & 127u) < 100u ? o[1] + 9u : o[1]);
-                o[W] = (uint8_t)((o[W] & 127u) < 100u ? o[W] + 7u : o[W]);
-                o[W + 1] = (uint8_t)((o[W + 1] & 127u) < 100u ? o[W + 1] + 5u : o[W + 1]);
-            }
+            z = 2.6f * z / (1.0f + 0.14f * fm_fabsf(z));
+            M.sand.z[y][x] = (int16_t)(int32_t)((z - K.out) * 256.0f);     /* (in ridges: 256 to one; it may go round) */
         }
     }
-    sand_light();
-}
-
-/* the heaps in a low light: a grain with none beyond it is lit, one behind a heap is in its shade; and heaps throw shade on the plate */
-static void sand_light(void)
-{
-    static uint8_t above[W];
-    uint32_t x, y;
-    for (x = 0; x < W; x++)
-        above[x] = 0u;
+    for (y = 0; y <= SG; y++)                        /* which way it leans to the light, there: -127 .. 127 */
+        for (x = 0; x <= SG; x++) {
+            int32_t x0 = x ? x - 1 : 0, x1 = x < SG ? x + 1 : SG, y0 = y ? y - 1 : 0, y1 = y < SG ? y + 1 : SG;
+            float gx = (float)(int16_t)(M.sand.z[y][x1] - M.sand.z[y][x0]), gy = (float)(int16_t)(M.sand.z[y1][x] - M.sand.z[y0][x]), l = fm_sqrtf(gx * gx + gy * gy);
+            M.sand.lean[y][x] = (int8_t)(int32_t)(-127.0f * (gx * LX + gy * LY) / (l + 26.0f));
+        }
+    gust = v->vol * (0.55f + 0.45f * K.tide + 0.25f * sine(K.t * 0.031f)) * dt;
+    K.blow[0] += gust * 95.0f;
+    K.blow[1] += gust * 52.0f;
+    K.blow[2] += gust * 1.6f;                        /* (and the ripples creep) */
+    for (i = 0; i < 3u; i++)
+        if (K.blow[i] > 4096.0f)
+            K.blow[i] -= 4096.0f;
+    o1x = (int32_t)(K.blow[0] * cw + 8192.0f) & 127;
+    o1y = (int32_t)(K.blow[0] * sw + 8192.0f) & 127;
+    o2x = (int32_t)(K.blow[1] * cw + 8192.0f + 37.0f) & 127;
+    o2y = (int32_t)(K.blow[1] * sw + 8192.0f + 71.0f) & 127;
+    rip = (int32_t)(K.blow[2] * 40.0f);
     for (y = 0; y < W; y++) {
-        uint8_t *p = fb + y * W, corner = 0u, left = 0u;
-        for (x = 0; x < W; x++) {
-            uint32_t c = p[x], t = c & 127u, b = (uint32_t)((above[x] & 127u) + (corner & 127u) + (left & 127u));
-            corner = above[x];
-            above[x] = (uint8_t)c;
-            left = (uint8_t)c;
-            if (t) {
-                int32_t v = (int32_t)t + 26 + ((int32_t)t >> 1) - (int32_t)(b * 5u >> 4);
-                p[x] = (uint8_t)((uint32_t)clamp_(v, 14, 127) | (c & 128u));
-            } else if (b > 90u)
-                p[x] = 5u;
+        const int16_t *z0 = M.sand.z[y >> 2], *z1 = M.sand.z[(y >> 2) + 1];
+        const int8_t *l0 = M.sand.lean[y >> 2], *l1 = M.sand.lean[(y >> 2) + 1];
+        const uint8_t *b1 = M.sand.blown + ((y - o1y) & 127) * 128, *b2 = M.sand.blown + ((y - o2y) & 127) * 128;
+        uint8_t *p = fb + y * W;
+        int32_t f = y & 3, rx = (int32_t)(cw * 42.0f), ry = y * (int32_t)(sw * 42.0f) - rip;
+        for (x = 0; x < W; x += 4) {
+            int32_t k = x >> 2, a = z0[k] * 4 + (int16_t)(z1[k] - z0[k]) * f, b, l = l0[k] * 4 + (l1[k] - l0[k]) * f, m = l0[k + 1] * 4 + (l1[k + 1] - l0[k + 1]) * f, q;
+            b = z0[k + 1] * 4 + (int16_t)(z1[k + 1] - z0[k + 1]) * f;
+            b = (int16_t)((b - a) >> 2);                          /* (quarter steps, across) */
+            m = (m - l) >> 2;
+            for (q = 0; q < 4; q++, a += b, l += m) {
+                int32_t at = (a >> 2) & 255, tone, slope, w;
+                uint32_t h = (uint32_t)(x + q) * 374761393u + (uint32_t)y * 668265263u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                /* a ridge: a long rise, a crest, a short steep fall */
+                slope = at < 176 ? 30 + (at * at >> 9) : at < 192 ? 92 - (at - 176) * 13 : at < 236 ? -112 : -112 + (at - 236) * 7;
+                tone = 45 + (slope * l >> 9);
+                /* the ripples, less on the steep side */
+                w = (((x + q) * rx + ry + (a >> 1)) >> 3) & 63;
+                w = w < 44 ? w * 3 - 66 : 66 - (w - 44) * 6;
+                tone += w * (at < 180 ? 9 : 3) >> 6;
+                tone += (int32_t)(h & 31u) - 16 + ((h >> 5 & 63u) == 0u ? 24 : 0);
+                w = (b1[(x + q - o1x) & 127] * (at > 120 && at < 200 ? 3 : 2) >> 3) + (b2[(x + q - o2x) & 127] >> 3);
+                tone += w;
+                if (tone >= 34)
+                    *p++ = (uint8_t)(tone > 127 ? 127 : tone);
+                else
+                    *p++ = (uint8_t)(128 + (tone < 0 ? 0 : tone));
+            }
         }
     }
 }
@@ -1961,72 +1928,54 @@ static void maze_band(uint16_t *px, uint32_t y0, uint32_t rows)
 }
 
 /* ------------------------------------------------------------------- RAIN --- */
-/* Water, seen from above, at night. It is only ever drawn as what it does to a reflection: left alone it is flat, and something nearly
- * shows in it, a pale sky through branches; a drop goes in, and that is broken up, and comes back as the rings die away. The water is
- * water (the wave equation, on a grid): rings go through one another, add where they meet, and leave at the edges.
- * Each note is a drop, where the note fell: a low one is heavy, and its rings are wide; a high one small. Now and then one falls by itself */
+/* Water, seen from above, in the dark, and paint falling into it. Each note is a drop, where the note fell: a low one is heavy, and its rings
+ * are wide; a high one small. The water is water (the wave equation, on a grid): rings go through one another, add where they meet, and leave at the
+ * edges. The paint does what paint does on water: a drop spreads, and what was there makes room, so nothing is painted over, only pushed out, thinner
+ * and thinner, round the new one (it is how paper is marbled); and a slow current draws it all into tongues and folds until it is mixed. One in
+ * five or so is clear water. (The owner's: "neon colours in the water", "like neon paint dripping in and mixing and spreading") */
 typedef int16_t __attribute__((may_alias)) h16;
 #define WATER(k) ((h16 *)(void *)fb + (k) * RG * RG)
-static float bend(float x, float y)                  /* the noise, without its corners */
-{
-    float ix = fm_floorf(x), iy = fm_floorf(y);
-    return noise(M.rain.mist, ix + smooth_(x - ix), iy + smooth_(y - iy));
-}
-static void bough(float x, float y, float way, float thick, float len)        /* a branch, and what grows out of it */
-{
-    uint32_t n = 0;
-    M.rain.q[n].x = x; M.rain.q[n].y = y; M.rain.q[n].way = way; M.rain.q[n].thick = thick; M.rain.q[n++].len = len;
-    while (n) {
-        float bent = both() * 0.0022f, l, fork;
-        n--;
-        x = M.rain.q[n].x; y = M.rain.q[n].y; way = M.rain.q[n].way; thick = M.rain.q[n].thick; len = M.rain.q[n].len;
-        fork = len * span_(0.10f, 0.22f);
-        for (l = 0.0f; l < len; l += 0.6f) {
-            float rad = thick * (1.0f - 0.72f * l / len);
-            int32_t cx, cy, k = (int32_t)rad + 2;
-            bent += both() * 0.0011f - bent * 0.05f;
-            way += bent;
-            x += 0.6f * cosine(way);
-            y += 0.6f * sine(way);
-            for (cy = (int32_t)y - k; cy <= (int32_t)y + k; cy++)
-                for (cx = (int32_t)x - k; cx <= (int32_t)x + k; cx++)
-                    if (cx >= 0 && cy >= 0 && cx < SKY && cy < SKY) {
-                        float dx = (float)cx - x, dy = (float)cy - y, in = fm_clampf(rad + 0.5f - fm_sqrtf(dx * dx + dy * dy), 0.0f, 1.0f);
-                        uint8_t *o = M.rain.sky + cy * SKY + cx;
-                        *o = (uint8_t)(int32_t)((float)*o * (1.0f - 0.80f * in * fm_minf(1.0f, 0.35f + rad)));
-                    }
-            if (l > fork && n < 24u && rad > 0.36f) {
-                fork = l + len * span_(0.09f, 0.22f);
-                M.rain.q[n].x = x;
-                M.rain.q[n].y = y;
-                M.rain.q[n].way = way + (rnd() >> 31 ? 1.0f : -1.0f) * span_(0.07f, 0.15f);
-                M.rain.q[n].thick = rad * span_(0.45f, 0.72f);
-                M.rain.q[n++].len = (len - l) * span_(0.55f, 0.95f);
-            }
-        }
-    }
-}
+static const uint8_t PAINT[8][3] = {{255, 12, 120}, {0, 164, 206}, {58, 176, 14}, {136, 26, 255}, {238, 78, 0}, {255, 58, 44}, {20, 66, 255}, {236, 26, 206}};      /* (no yellow, and green and cyan are held back: at full strength they are so much the brightest that a ring going through them flickers) */
+static const uint8_t CLEAR[3] = {0, 0, 0};
+static uint32_t hue_of(uint32_t c) { return (K.hues + c % 5u * (1u + (K.hues >> 3 & 1u) * 2u)) & 7u; }      /* the shell's five */
 static void rain_born(void)
 {
-    float a = 64.0f * unit(), b = 64.0f * unit(), side = unit();
-    int32_t x, y;
     uint32_t i;
-    for (i = 0; i < 4096u; i++)
-        M.rain.mist[i] = (uint8_t)(rnd() >> 20);
-    for (y = 0; y < SKY; y++)
-        for (x = 0; x < SKY; x++) {
-            float sky = 0.62f * bend(a + (float)x * 0.020f, b + (float)y * 0.020f) + 0.26f * bend(b + (float)x * 0.047f, a + (float)y * 0.055f) + 0.12f * bend(a + 9.0f + (float)x * 0.12f, b + (float)y * 0.13f);
-            M.rain.sky[y * SKY + x] = (uint8_t)(int32_t)(26.0f + 229.0f * smooth_(fm_clampf((sky - 0.30f) * 2.4f, 0.0f, 1.0f)));
-        }
-    for (i = 0; i < 3u; i++) {                       /* in over the edge, from one side mostly */
-        float at = side + both() * 0.16f;
-        bough(64.0f - 76.0f * cosine(at), 64.0f - 76.0f * sine(at), at + both() * 0.07f, span_(1.9f, 3.6f), span_(75.0f, 135.0f));
-    }
+    float at[18][3];
+    uint32_t hue[18], k, c;
+    int32_t x, y;
     for (i = 0; i < NDROP; i++)
         M.rain.drop[i].left = 0u;
+    for (i = 0; i < 4u; i++)
+        K.curl[i] = unit();
+    K.hues = rnd() >> 8;
     K.gap = 0.8f;
-    K.step = K.shower = 0.0f;
+    K.step = K.shower = K.stir = 0.0f;
     K.flip = 0u;
+    for (i = 0; i < 18u; i++) {                      /* it has been going on a while: eighteen drops, one after another */
+        at[i][0] = (float)DG * unit();
+        at[i][1] = (float)DG * unit();
+        at[i][2] = span_(5.0f, 19.0f);
+        at[i][2] *= at[i][2];
+        hue[i] = i % 3u == 2u ? 8u : hue_of(rnd() >> 9);
+    }
+    for (y = 0; y < DG; y++)
+        for (x = 0; x < DG; x++) {
+            float px = (float)x, py = (float)y;
+            const uint8_t *q = 0;
+            for (k = 18u; k-- && !q;) {              /* (back through them: where was this dot before the last fell?) */
+                float dx = px - at[k][0], dy = py - at[k][1], r2 = dx * dx + dy * dy;
+                if (r2 < at[k][2])
+                    q = hue[k] > 7u ? CLEAR : PAINT[hue[k]];
+                else {
+                    r2 = fm_sqrtf(1.0f - at[k][2] / r2);
+                    px = at[k][0] + dx * r2;
+                    py = at[k][1] + dy * r2;
+                }
+            }
+            for (c = 0; c < 3u; c++)
+                M.rain.dye[y][x * 3 + (int32_t)c] = q ? q[c] : 0u;
+        }
 }
 /* One falls. big 0..1; x, y in cells */
 static void drop_new(float x, float y, float big)
@@ -2040,6 +1989,14 @@ static void drop_new(float x, float y, float big)
             M.rain.drop[i].a = 0.35f + 0.65f * big;
             M.rain.drop[i].f = 1.75f - 0.85f * big;       /* (rings a second: how far apart they are) */
             M.rain.drop[i].t = -0.34f;
+            {                                        /* its colour: one of the shell's five, not the last one's; or clear */
+                uint32_t c;
+                do c = (rnd() >> 9) % 5u; while (c == K.hue_was);
+                K.hue_was = c;
+                M.rain.drop[i].hue = (uint8_t)(unit() < 0.14f ? 8u : hue_of(c));
+                M.rain.drop[i].wet = 0.0f;
+                M.rain.drop[i].load = (170.0f + 900.0f * big) * span_(0.7f, 1.2f);
+            }
             M.rain.drop[i].left = big > 0.35f && unit() < 0.7f ? 2u : 1u;       /* (a heavy one throws up another, small) */
             return;
         }
@@ -2080,6 +2037,80 @@ static void rain_step(void)                          /* the water, a thirtieth o
             }
     }
 }
+/* The paint, a tenth of a second or so on: every dot of it is taken from where the current, and the drops that are spreading, have brought it from.
+ * In place: the rows still to be read are kept aside */
+static void rain_stir(float dt)
+{
+    int32_t x, y, k, c;
+    uint32_t i, m = 0;
+    struct { float x, y, more, r2; const uint8_t *ink; } in[NDROP];
+    float amp = dt * 4.6f, vx[18], vy[18];
+    for (i = 0; i < NDROP; i++)                      /* who is spreading, and by how much */
+        if ((M.rain.drop[i].t >= 0.0f || M.rain.drop[i].wet > 0.0f) && M.rain.drop[i].wet < 0.985f && M.rain.drop[i].left) {
+            float was = M.rain.drop[i].wet;
+            M.rain.drop[i].wet += (1.0f - was) * fm_minf(1.0f, dt * 0.95f);
+            in[m].x = M.rain.drop[i].x * ((float)DG / (float)RG);
+            in[m].y = M.rain.drop[i].y * ((float)DG / (float)RG);
+            in[m].more = (M.rain.drop[i].wet - was) * M.rain.drop[i].load * (1.0f / 3.1416f);
+            in[m].r2 = in[m].more;
+            in[m++].ink = M.rain.drop[i].hue > 7u ? CLEAR : PAINT[M.rain.drop[i].hue];
+        }
+    for (y = 0; y < DROWS; y++)                      /* (rows above the first are the first) */
+        for (x = 0; x < DG * 3; x++)
+            M.rain.keep[y][x] = M.rain.dye[y < DROWS / 2 ? 0 : y - DROWS / 2 < DG ? y - DROWS / 2 : DG - 1][x];
+    for (y = 0; y < DG; y++) {
+        float fy = (float)y * (1.0f / (float)DG);
+        /* keep holds rows y - DROWS/2 .. y + DROWS/2 - 1, round and round */
+        for (k = 0; k < 17; k++) {                   /* the current: four long waves of it, each its own way (across each, so it neither gathers nor thins) */
+            static const float RUN[4][3] = {{0.83f, 0.42f, 1.0f}, {-0.55f, 1.02f, 0.9f}, {1.35f, -1.22f, 0.55f}, {0.62f, 1.95f, 0.50f}};
+            float fx = (float)k * (1.0f / 14.5f);
+            vx[k] = vy[k] = 0.0f;
+            for (i = 0; i < 4u; i++) {
+                float q = amp * RUN[i][2] * sine(fx * RUN[i][0] + fy * RUN[i][1] + K.curl[i]);
+                vx[k] += q * RUN[i][1];
+                vy[k] -= q * RUN[i][0];
+            }
+        }
+        for (x = 0; x < DG; x++) {
+            float f = (float)(x & 7) * 0.125f, sx = (float)x - vx[x >> 3] - (vx[(x >> 3) + 1] - vx[x >> 3]) * f, sy = (float)y - vy[x >> 3] - (vy[(x >> 3) + 1] - vy[x >> 3]) * f;
+            uint8_t *o = M.rain.dye[y] + x * 3;
+            const uint8_t *ink_ = 0;
+            int32_t ix, iy, a, b;
+            for (i = 0; i < m; i++) {
+                float dx = sx - in[i].x, dy = sy - in[i].y, r2 = dx * dx + dy * dy, q;
+                if (r2 < in[i].r2) {
+                    ink_ = in[i].ink;
+                    break;
+                }
+                if (r2 > in[i].more * 900.0f)
+                    continue;
+                q = fm_sqrtf(1.0f - in[i].more / r2);
+                sx = in[i].x + dx * q;
+                sy = in[i].y + dy * q;
+            }
+            if (ink_) {
+                for (c = 0; c < 3; c++)
+                    o[c] = ink_[c];
+                continue;
+            }
+            sx = fm_clampf(sx, 0.0f, (float)DG - 1.01f);
+            sy = fm_clampf(sy, fm_maxf(0.0f, (float)(y - DROWS / 2)), fm_minf((float)DG - 1.01f, (float)(y + DROWS / 2 - 1) - 0.01f));
+            ix = (int32_t)sx;
+            iy = (int32_t)sy;
+            a = (int32_t)((sx - (float)ix) * 256.0f);
+            b = (int32_t)((sy - (float)iy) * 256.0f);
+            {
+                const uint8_t *p = M.rain.keep[(iy + DROWS / 2) % DROWS] + ix * 3, *q = M.rain.keep[(iy + 1 + DROWS / 2) % DROWS] + ix * 3;
+                int32_t dither = (int32_t)(rnd() >> 16);
+                for (c = 0; c < 3; c++, p++, q++)
+                    o[c] = (uint8_t)(((p[0] * (256 - a) + p[3] * a) * (256 - b) + (q[0] * (256 - a) + q[3] * a) * b + dither) >> 16);
+            }
+        }
+        k = y + DROWS / 2;                           /* the next one down is read, before it is written over */
+        for (x = 0; x < DG * 3; x++)
+            M.rain.keep[(k + DROWS / 2) % DROWS][x] = M.rain.dye[k < DG ? k : DG - 1][x];
+    }
+}
 static void rain(const view_t *v, float dt)
 {
     mark_t m;
@@ -2100,6 +2131,15 @@ static void rain(const view_t *v, float dt)
         K.shower = 5.0f;
     K.burst = v->burst;
     K.shower = fm_maxf(0.0f, K.shower - dt);
+    K.curl[0] += dt * 0.007f;
+    K.curl[1] -= dt * 0.009f;
+    K.curl[2] += dt * 0.013f;
+    K.curl[3] += dt * 0.011f;
+    K.stir += dt * pace;
+    if (K.stir > 0.075f) {
+        rain_stir(fm_minf(K.stir, 0.2f) * (0.6f + 0.6f * K.tide + 0.2f * v->vol));
+        K.stir = 0.0f;
+    }
     K.step = fm_minf(K.step + dt * pace * 30.0f, 4.0f);
     for (n = 0; K.step >= 1.0f; K.step -= 1.0f, n++)
         rain_step();
@@ -2115,14 +2155,14 @@ static void rain(const view_t *v, float dt)
             }
         }
 }
-/* It is drawn from its slope, as the screen takes it: which way it leans is what it reflects, and whether that flank has the light */
+/* It is drawn as the screen takes it: the paint, seen through a surface that leans this way and that, and the light on that surface */
 static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
     const h16 *h = WATER(K.flip);
-    int16_t (*g)[RG + 1][2] = M.rain.g, *line = M.rain.line;
-    int32_t x, y, k, have = -9;
+    int16_t (*g)[RG + 1][2] = M.rain.g;
+    int32_t x, y, k, have = -9, bright = (int32_t)(K.lit * 218.0f);
+    const uint8_t *own = PAINT[hue_of(1u)];
     uint32_t i;
-    int32_t driftx = (int32_t)(sine(K.t * 0.011f) * 5.0f * 256.0f), drifty = (int32_t)(cosine(K.t * 0.008f) * 4.0f * 256.0f);
     for (y = (int32_t)y0; y < (int32_t)(y0 + rows); y++) {
         int32_t cy = (y - 1) >> 1, fy = y & 1 ? 1 : 3;          /* (quarters of a cell) */
         if (cy != have) {
@@ -2139,41 +2179,66 @@ static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
             }
             have = cy;
         }
-        for (x = 0; x < W; x++) {
-            int32_t cx = x ? (x - 1) >> 1 : 0, fx = x & 1 ? 1 : 3, gx, gy, u, w, t, lit, s;
-            const uint8_t *p;
-            gx = ((g[0][cx][0] * (4 - fx) + g[0][cx + 1][0] * fx) * (4 - fy) + (g[1][cx][0] * (4 - fx) + g[1][cx + 1][0] * fx) * fy) >> 4;
-            gy = ((g[0][cx][1] * (4 - fx) + g[0][cx + 1][1] * fx) * (4 - fy) + (g[1][cx][1] * (4 - fx) + g[1][cx + 1][1] * fx) * fy) >> 4;
-            u = 10 * 256 + x * 115 + driftx + gx * 5;           /* where in the sky it looks */
-            w = 10 * 256 + y * 115 + drifty + gy * 5;
-            u = clamp_(u, 0, (SKY - 2) * 256);
-            w = clamp_(w, 0, (SKY - 2) * 256);
-            p = M.rain.sky + (w >> 8) * SKY + (u >> 8);
-            u &= 255;
-            w &= 255;
-            t = ((p[0] * (256 - u) + p[1] * u) * (256 - w) + (p[SKY] * (256 - u) + p[SKY + 1] * u) * w) >> 16;
-            lit = gx * 5 + gy * 7;                              /* the flank towards the light, and away from it: a far ring shows, a near one isn't too much */
-            lit = lit * 150 / ((lit < 0 ? -lit : lit) + 3600);
-            s = (t * 43 >> 8) + (lit * (150 + t) >> 9);
-            i = ((uint32_t)x * 374761393u + (uint32_t)y * 668265263u);        /* (a grain, always the same: the screen has few shades this dark) */
-            i = (i ^ (i >> 13)) * 1274126177u;
-            line[x] = (int16_t)(s + (int32_t)(i >> 30) - 1);
+        {
+            int32_t was[3] = {0, 0, 0}, wy = y * (DG - 1) * 256 / W, half;
+            for (x = 0; x < W; x += 2) {             /* (every other dot; the one between is between) */
+                int32_t cx = x >> 1, gx, gy, u, w, lit, c[3], up_, shine, bare, f00, f01, f10, f11;
+                const uint8_t *p, *q;
+                gx = (g[0][cx][0] * (4 - fy) + g[1][cx][0] * fy) >> 2;
+                gy = (g[0][cx][1] * (4 - fy) + g[1][cx][1] * fy) >> 2;
+                u = clamp_(x * ((DG - 1) * 256 / W) + clamp_(gx * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);                /* where in the paint it looks */
+                w = clamp_(wy + clamp_(gy * 7 >> 2, -560, 560), 0, (DG - 1) * 256 - 1);
+                p = M.rain.dye[w >> 8] + (u >> 8) * 3;
+                q = p + DG * 3;
+                u = (u & 255) >> 2;
+                w = (w & 255) >> 2;
+                f11 = u * w;
+                f01 = u * 64 - f11;
+                f10 = w * 64 - f11;
+                f00 = 4096 - f01 - f10 - f11;
+                c[0] = (p[0] * f00 + p[3] * f01 + q[0] * f10 + q[3] * f11) >> 12;
+                c[1] = (p[1] * f00 + p[4] * f01 + q[1] * f10 + q[4] * f11) >> 12;
+                c[2] = (p[2] * f00 + p[5] * f01 + q[2] * f10 + q[5] * f11) >> 12;
+                lit = gx * 5 + gy * 7;
+                lit = lit * 150 / ((lit < 0 ? -lit : lit) + 3600);         /* the flank towards the light, and away */
+                up_ = c[1] * 2 + c[0];                                     /* (the brighter the paint, the less a ring shows in it: or it would flicker) */
+                up_ = (240 + lit * (320 - (up_ > 420 ? 210 : up_ >> 1)) / 256) * bright >> 8;
+                k = (c[0] + c[1] + c[2]) * 43 >> 7;                        /* mixed paint goes grey: this one doesn't */
+                bare = 255 - (c[0] > c[1] ? (c[0] > c[2] ? c[0] : c[2]) : (c[1] > c[2] ? c[1] : c[2]));
+                shine = lit > 0 ? (lit * lit >> 8) : 0;
+                gx = lit > 0 ? lit * bare >> 8 : 0;                        /* bare water takes the light in the shell's own colour */
+                c[0] = clamp_(((c[0] + ((c[0] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[0] >> 8) + 5) * bright >> 8), 0, 250);
+                c[1] = clamp_(((c[1] + ((c[1] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[1] >> 8) + 6) * bright >> 8), 0, 250);
+                c[2] = clamp_(((c[2] + ((c[2] - k) >> 1)) * up_ >> 8) + ((shine + (gx * own[2] >> 8) + (bare >> 5) + 9) * bright >> 8), 0, 250);
+                i = ((uint32_t)x * 374761393u + (uint32_t)y * 668265263u);        /* (a grain, always the same: the screen has few shades this dark) */
+                i = (i ^ (i >> 13)) * 1274126177u;
+                u = (int32_t)(i >> 30) + 1;
+                M.rain.line[x] = (uint16_t)((uint32_t)((c[0] + u) >> 3) << 11 | (uint32_t)((c[1] + (u >> 1)) >> 2) << 5 | (uint32_t)((c[2] + u) >> 3));
+                if (x) {
+                    half = (int32_t)(i >> 25 & 3u) + 1;
+                    M.rain.line[x - 1] = (uint16_t)((uint32_t)(((c[0] + was[0]) >> 1) + half) >> 3 << 11 | (uint32_t)(((c[1] + was[1]) >> 1) + (half >> 1)) >> 2 << 5 | (uint32_t)(((c[2] + was[2]) >> 1) + half) >> 3);
+                }
+                was[0] = c[0];
+                was[1] = c[1];
+                was[2] = c[2];
+            }
+            M.rain.line[W - 1] = M.rain.line[W - 2];
         }
         for (i = 0; i < NDROP; i++)                             /* the drops themselves, falling away from the eye: wide and faint, then small and bright */
             if (M.rain.drop[i].left && M.rain.drop[i].t < 0.0f) {
                 float near_ = M.rain.drop[i].t * (-1.0f / 0.34f), rad = 1.6f + (3.0f + 3.0f * M.rain.drop[i].a) * near_, dy = (float)y - 2.0f * M.rain.drop[i].y, c = rad * rad - dy * dy;
                 if (c > 0.0f) {
-                    int32_t half = (int32_t)fm_sqrtf(c), mid = (int32_t)(2.0f * M.rain.drop[i].x), on = 26 + (int32_t)(64.0f * (1.0f - near_));
+                    int32_t half = (int32_t)fm_sqrtf(c), mid = (int32_t)(2.0f * M.rain.drop[i].x), on = 80 + (int32_t)(130.0f * (1.0f - near_));
+                    const uint8_t *n = PAINT[M.rain.drop[i].hue & 7u];
+                    int32_t clear = M.rain.drop[i].hue > 7u;
                     for (x = clamp_(mid - half, 0, W - 1); x <= clamp_(mid + half, 0, W - 1); x++) {
-                        int32_t s = on + (int32_t)(-0.30f * (float)on / rad * ((float)(x - mid) + dy) * 1.2f);       /* (round: lit from where the light is) */
-                        line[x] = (int16_t)(s > line[x] ? s : line[x]);
+                        int32_t t = on - (int32_t)(0.36f * (float)on / rad * ((float)(x - mid) + dy)), a = clamp_(((clear ? 120 : n[0]) + 24) * t >> 8, 0, 255), b = clamp_(((clear ? 150 : n[1]) + 24) * t >> 8, 0, 255), e = clamp_(((clear ? 170 : n[2]) + 24) * t >> 8, 0, 255);
+                        M.rain.line[x] = (uint16_t)((uint32_t)(a * bright >> 11) << 11 | (uint32_t)(b * bright >> 10) << 5 | (uint32_t)(e * bright >> 11));
                     }
                 }
             }
-        for (x = 0; x < W; x++) {
-            int32_t s = line[x];
-            *px++ = s >= 0 ? K.lut[s > 127 ? 127 : s] : K.lut[128 + (s < -110 ? 110 : -s)];
-        }
+        for (x = 0; x < W; x++)
+            *px++ = (uint16_t)swap(M.rain.line[x]);
     }
 }
 
