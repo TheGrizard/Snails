@@ -63,7 +63,7 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, HOUSE or TUBE. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION or TUBE. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
@@ -139,9 +139,9 @@ screens, which comes up a little as one room becomes the next. Now and again the
 it comes round a note of it may have moved or gone, until there is hardly any left; the time after that it is whole again. Somebody walks about upstairs, in socks. Now and then something is put
 down, a long way off.
 
-### MAZE and HOUSE
+### MAZE and MANSION
 
-They are one place. MAZE is an empty office, HOUSE an old panelled hall with candles, suits of armour and stuffed animals. In both there are stretches where every turning is to the right, and each time round the rooms have become the
+They are one place. MAZE is an empty office, MANSION an old panelled hall with candles, suits of armour and stuffed animals. In both there are stretches where every turning is to the right, and each time round the rooms have become the
 other's. A picture on a wall is of the last place you were in. Things you have passed come back, not quite as they were.
 
 ### TUBE

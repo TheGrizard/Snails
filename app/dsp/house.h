@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The maze's other self (part of look.c): an old house. (The owner's: "it could be like a Tudor house with wood panelling etc and stuffed animals suits of armor and antique furniture"; "how
- * about a house that changes from Tudor to" the empty office it was.) Two pictures, MAZE and HOUSE, and one place: every block of it is
+ * about a house that changes from Tudor to" the empty office it was.) Two pictures, MAZE and MANSION, and one place: every block of it is
  * the one or the other. Mostly all of it is what was chosen. But where the way goes round and round, the rooms it comes back to are, through a doorway, what they weren't */
 #define OLD(x, y) (M.maze.old[(uint32_t)(y) & (MZ - 1u)] >> ((uint32_t)(x) & (MZ - 1u)) & 1u)
 static void era_set(int32_t x, int32_t y, uint32_t old)

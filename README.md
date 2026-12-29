@@ -35,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, HOUSE, TUBE, or FILM: all of them), SPEED (FREE, or 30 to 150 BPM), SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, or DREAM: one after another) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are, and SHADOW, how much is following you |
+| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, or FILM: all of them), SPEED (FREE, or 30 to 150 BPM), SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, or DREAM: one after another) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are, and SHADOW, how much is following you |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -79,7 +79,7 @@ last is hanging on a wall. Some last a minute and some are only a glimpse.
 **DREAM**, the last on SOUND, never stays what it is. Every minute or so the sound sinks into its own echo, and out of the echo comes another: other notes, another rhythm, usually another sound
 altogether. Nothing is stored and nothing loops. FILM and DREAM together are the way to get lost.
 
-**HOUSE** is a panelled hall that doesn't end: oak, candles, armour, stuffed animals, a clock. It and MAZE are one place. Sometimes every turning is to the right, and the rooms you come back to are not the ones you left.
+**MANSION** is a panelled hall that doesn't end: oak, candles, armour, stuffed animals, a clock. It and MAZE are one place. Sometimes every turning is to the right, and the rooms you come back to are not the ones you left.
 
 **TUBE** is an underground station in wax crayon. Trains come, people get off, people get on. Look at the posters again when the train has gone.
 

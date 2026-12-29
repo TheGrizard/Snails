@@ -100,7 +100,7 @@ the next is born behind it, unseen, and is given as long as it needs; then the s
 same still hangs on the maze's walls. WATCH's rooms are kept while the film is elsewhere, and changed. The story: how near (0 to 1, up over some 20 minutes, kept in the settings), a base that each REC raises, and a soft dark laid over the
 picture for 13 to 24 s now and then. At 1 the picture goes dark and the app grows the first shell again.
 
-*House* (house.h). The maze, whose blocks have a bit each: old, or not. A column of old wall is a list of up to 24 runs of wood, plaster and moulding, by how far along the wall it is; every other column is multiplied by them, and what is between is
+*Mansion* (house.h). The maze, whose blocks have a bit each: old, or not. A column of old wall is a list of up to 24 runs of wood, plaster and moulding, by how far along the wall it is; every other column is multiplied by them, and what is between is
 between. Arches are the doorway's height by how far from its middle. Candles are 14 points on a ring. While we turn, the wood's contrast goes: it passes too fast. 6.6 million a frame and 1.5.
 
 *Rush* (rush.h). 64 rows of 128: each row what sounds, by pitch, let in slowly and written at the far end. A dot's distance from the line gives, by table, how far down it is and how wide it is there. 4.9 million a frame.
