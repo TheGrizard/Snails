@@ -163,7 +163,10 @@ static OWN_FN void film(const view_t *v, float dt)
             F.cy = doors ? 70.0f : 58.0f;
         } else if (F.by == BY_WINDOW && K.world == W_LIFT) {                 /* out, on to whatever floor it is */
             F.cy = 137.0f;
-        } else if (F.by == BY_WINDOW && K.world != W_RUSH)
+        } else if (F.by == BY_WINDOW && K.world == W_RUSH) {                 /* (out of the middle of it) */
+            F.cx = (float)M.rush.cx;
+            F.cy = (float)M.rush.cy;
+        } else if (F.by == BY_WINDOW)
             find_window();
     }
     if (F.phase == F_MELT) {                         /* the picture goes a little out of focus: it is only the still now */

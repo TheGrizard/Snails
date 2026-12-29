@@ -107,6 +107,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
   then it is a lift in a building again. Not heard or seen by him yet.
 - READ THE TESTS' WHOLE REPORT (grep FAIL /tmp/t.log): the first trial build of test 2 failed on something run_tests.sh had said in its first line.
 - "Let's remove rec picks ... if auto is playing and you can press rec to move to the next scene": gone (stored 0 and 255 are AUTO). What it did, a sound with the picture that belongs to it, AUTO does (dream -> look_want). Where notes above say "at REC PICKS", read AUTO.
+- v2.0-test2 published (29 December, 21:00). Then: "I think rush could be more of a spiral in keeping with the snail theme": RUSH is the inside of a shell now (his wish: the ban on spirals was for a generic one). What flashes there is lights going by at the screen's edge: they are thin and dim out there; count after any change.
 - Settings version 7 is out (in v2.0-test1): PICTURE's and SOUND's stored numbers are fixed; the knob's order is apart from them (knob_of, picture_at): new pictures are added at the end of PICTURE.
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).

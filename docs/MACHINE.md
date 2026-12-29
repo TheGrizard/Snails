@@ -109,7 +109,7 @@ picture for 13 to 24 s now and then. At 1 the picture goes dark and the app grow
 *Mansion* (house.h). The maze, whose blocks have a bit each: old, or not. A column of old wall is a list of up to 24 runs of wood, plaster and moulding, by how far along the wall it is; every other column is multiplied by them, and what is between is
 between. Arches are the doorway's height by how far from its middle. Candles are 14 points on a ring. While we turn, the wood's contrast goes: it passes too fast. 6.6 million a frame and 1.5.
 
-*Rush* (rush.h). 64 rows of 128: each row what sounds, by pitch, let in slowly and written at the far end. A dot's distance from the line gives, by table, how far down it is and how wide it is there. 4.9 million a frame.
+*Rush* (rush.h). The inside of a shell: 128 rows of 64, sixteen to a turn, each row what sounds, by pitch across the tube, let in slowly and written at the small end. For a quarter of the screen it is kept how far round and how many whorls out each second dot is; the two together, less the way we have come, say which whorl and how far across it. 2.5 million a frame.
 
 *Void* (void.h). A bent passage seen from inside: how far the walls are goes only by the column, how far the floor and what is overhead only by the row (a stair: the first tread that covers it), so 480 distances a frame, and each dot takes
 the nearer. The torch is two bells, across times down. 3 million a frame. *Hollow* (hollow.h) leads it: which of the four rooms, and each step.
