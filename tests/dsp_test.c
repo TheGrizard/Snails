@@ -483,7 +483,7 @@ int main(void)
         }
         if (seed == SOUND_NIGHT) {                            /* the tune loses its notes, and has them all again; rooms and knocks come at their own pace */
             uint32_t least = 12, back = 0, t0 = one.night.turns, k0 = clangs, longest = 0, since = 0;
-            for (i = 0; i < 172 * 900; i++) {
+            for (i = 0; i < 172 * 1500; i++) {
                 uint32_t many = 0;
                 note_t q;
                 snail_render(lr, 256, 1.0e6f);
@@ -494,8 +494,8 @@ int main(void)
                 since = one.night.turns != t0 + 0 && inhale ? 0 : since + 1;
                 if (since > longest) longest = since;
             }
-            printf("NIGHT SHIFT: a room every %.1f s, something put down every %.0f s; the tune down to %u notes, %s\n", 900.0 / (one.night.turns - t0), 900.0 / (clangs - k0), least, back ? "and back" : "and never back");
-            CHECK(one.night.turns - t0 > 35 && one.night.turns - t0 < 75 && clangs - k0 > 20 && clangs - k0 < 80 && least <= 3 && back, "NIGHT SHIFT's pace: %u rooms, %u knocks", one.night.turns - t0, clangs - k0);
+            printf("NIGHT SHIFT: a room every %.1f s, something put down every %.0f s; the tune down to %u notes, %s\n", 1500.0 / (one.night.turns - t0), 1500.0 / (clangs - k0), least, back ? "and back" : "and never back");
+            CHECK(one.night.turns - t0 > 95 && one.night.turns - t0 < 135 && clangs - k0 > 35 && clangs - k0 < 130 && least <= 3 && back, "NIGHT SHIFT's pace: %u rooms, %u knocks", one.night.turns - t0, clangs - k0);
         }
         if (seed == SOUND_FATHOM) {                           /* what is struck is where the tower is, and duller and quieter far off; and it is struck often enough */
             double t[2][3] = {{0}};

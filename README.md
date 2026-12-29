@@ -73,11 +73,12 @@ third, and two the same cancel. So shapes go to pieces, fill the screen with lac
 **ADDER** is those tiles, played: a tile's colour says who plays, its height says which note, the largest ones say the chord, and it lights up as it sounds. Warm,
 bright and in no hurry. Its notes are made as the picture is, out of two waves that cancel until one of them slips.
 
-**WATCH** is six rooms with a camera in the corner of each, dissolving one into the next. Nothing in them ever moves. But when a room comes round again something may have: a
-chair, a door, a light. It is never said, nor whether you were right. It begins gently. It doesn't stay that way: not for anybody who is easily frightened, or for children.
+**WATCH** is six places in one building, a camera in each, dissolving one into the next: the front hall, the stairs, the kitchen, the meeting room, the office, and a room of small chairs. Nothing in them ever
+moves. But when one comes round again something may have: a chair, a door, a light. It is never said, nor whether you were right. It begins gently. It doesn't stay that way: not for anybody who is easily
+frightened, or for children.
 
-**NIGHT SHIFT** is the sound of sitting there: the mains, a worn little tune on another floor that loses a note each time round, and now and then something being put down a long way off.
-The next room you know isn't quite as it was.
+**NIGHT SHIFT** is the sound of sitting there: dark drones and static, somebody upstairs in socks, and now and again a piano or a worn little waltz a long way down a corridor. When something is put down, far off,
+the next room you know isn't quite as it was.
 
 **MAZE** is the picture you can hear: empty rooms, doorways, carpet, strip lights, some of them dead, and things that have no business to be there. Neon
 hums from where it hangs, past one ear and then behind you, and on a wall it is a map of the way you have just walked. With LIMINAL on, the tune

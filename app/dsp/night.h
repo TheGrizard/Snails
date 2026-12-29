@@ -1,24 +1,31 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* NIGHT SHIFT (part of snail.c): what is heard in the room where the cameras are looked at (watch.h). (The owner's: "eerie bleak horror", "it needs to be scary", "footsteps
- * something quite gentle please".)
+ * something quite gentle please"; and of the first, which was mostly a tune: "I want dark drones and static", "I do like the liminal music you have though maybe it can come in
+ * now and again".)
  *
- *   MAINS    the hum of the place, hardly there: a low note and its octaves, one ear's a pulse above the other's
- *   TUNE     something that plays by itself on another floor: twelve steps of a slow waltz, on steel tines, off a worn tape, through a ceiling. It goes round. It is the
- *            same game as the pictures: when it comes round again a note of it may be somewhere else, or gone. When hardly any are left it stops; and after a while it
- *            begins again, all of it, as if nothing had been the matter
- *   DREAD    as one room becomes another, two or three low notes too near to each other come up under it, and go
+ *   DRONE    under everything: eight low notes of a minor chord, one a hair off another, each coming and going at its own pace, driven a little too hard; the lowest a pulse apart
+ *            in the two ears. Over it three thin ones that are only noise, let through where a note would be
+ *   STATIC   the screens': always there, softly, never even; it comes up as one room becomes the next, crackles, and settles
+ *   MAINS    the hum of the place, hardly there
+ *   DREAD    as one room becomes another, three low notes too near to each other come up under it, and go
+ *   MUSIC    now and again, a long way down a corridor: LIMINAL's old piano, itself (liminal.h, run from here), or something else that plays by itself: twelve steps of a slow
+ *            waltz, on steel tines, off a worn tape. That is the same game as the pictures: each time round a note of it may be somewhere else, or gone. When hardly any
+ *            are left it stops; the time after that it is all there, as if nothing had been the matter
  *   KNOCK    something is put down, somewhere else in the building; soft, and a long way off. (On the screen, the next room that has been seen before isn't quite as it was)
  *   STEPS    somebody walks about upstairs, in socks. They stop. Now and then there is one more
- *   NOTHING  and now and then all of it stops, but for the mains, for longer than is comfortable
+ *   NOTHING  and now and then all of it stops, but for the mains and a little of the static, for longer than is comfortable
  *
  * Nobody speaks, nothing slides, and nothing is ever sudden */
 #ifdef TYPES
 #define NTINE 6u
 #define NTHUD 5u
 #define NDREAD 3u
+#define NLOW 8u
+#define NTHIN 3u
 typedef struct { uint32_t ph[3], inc[3]; float a[3], now[3], tau, t, l, r; } tine_t;
 typedef struct { uint32_t ph[3], inc[3]; float a, now, t, tau, l, r, send, wait; } thud_t;
 typedef struct {
+    liminal_t under;                                         /* (LIMINAL's own, where it looks for it: one.liminal) */
     tine_t v[NTINE];
     thud_t k[NTHUD];
     struct { uint32_t ph[2], inc[2]; float g, a; } d[NDREAD];
@@ -26,7 +33,11 @@ typedef struct {
     uint8_t late[12];
     uint32_t hum[8], turns, breaths, step, count, round, rest, left, walk, wander_seed;
     float key, dread_t, knock_t, walk_t, walk_dt, walk_side, still_t, still, wow1, wow2, open, lp[4], hp[2], drop, drop_t, humg, dreadg;
-    walk_t sway, door;
+    struct { uint32_t ph[2]; float g; } low[NLOW];
+    struct { float a[2], b[2], g; } thin[NTHIN];
+    float turn_t, visit_t, visit, full, fuzz, surge, sl[2], sh[2], sm, flut, flut_to, flut_t, crack[2], crackle_t, hush_;
+    uint32_t plays, plays_next, noise, hz100;                /* 0 no music, 1 LIMINAL's, 2 the waltz */
+    walk_t sway, door, slow[4];
 } night_t;
 #else
 #define Q one.night
@@ -106,6 +117,15 @@ static void night_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);
+    liminal_born();
+    one.liminal.want = one.liminal.playing = 0.0f;           /* (its music alone; not its lights, its telephone or its people) */
+    one.liminal.hum_to[0] = one.liminal.hum_to[1] = 0.0f;
+    one.liminal.hum_t = one.liminal.ring_t = one.liminal.walk_t = one.liminal.thud_t = one.liminal.quiet = 1e9f;
+    Q.noise = rnd() | 1u;
+    for (i = 0; i < 4u; i++)
+        wander_init(&Q.slow[i], 17.0f + 7.0f * (float)i);
+    Q.visit_t = span(48.0f, 66.0f);
+    Q.plays_next = 1u;
     while (S()->root * fm_exp2f(Q.key) > 58.0f)
         Q.key -= 1.0f / 12.0f;
     night_tune();
@@ -121,6 +141,7 @@ static void night_born(void)
     Q.drop_t = 9.0f;
     Q.rest = 3u;
     Q.dread_t = 99.0f;
+    Q.flut = 1.0f;
 }
 /* when the tune has been round: something about it is different */
 static void night_round(void)
@@ -130,7 +151,7 @@ static void night_round(void)
     for (i = 0; i < 12u; i++)
         many += Q.tune[i] != 127;
     if (many <= 3u) {                                        /* there is hardly any of it left */
-        Q.rest = 24u + die(16);
+        Q.rest = 9u;
         for (i = 0; i < 12u; i++) {
             Q.tune[i] = Q.first[i];
             Q.late[i] = 0u;
@@ -140,13 +161,13 @@ static void night_round(void)
             night_tune();
         return;
     }
-    if (Q.round < 2u || unit() < 0.22f)
+    if (Q.round < 2u)
         return;
     for (n = 0; n < 9u; n++) {
         i = die(12);
         if (Q.tune[i] == 127)
             continue;
-        if (unit() < 0.42f)
+        if (unit() < 0.66f)
             Q.tune[i] = 127;                                 /* gone */
         else if (unit() < 0.5f) {                            /* somewhere else: next door, in time, or a step off, in tune */
             const uint32_t j = (i + 1u) % 12u;
@@ -166,26 +187,70 @@ static void night(void)
     const float dt = DT * E.rate, root = S()->root * fm_exp2f(Q.key);
     float tl[N], tr[N], x, cut, wow, still_to;
     uint32_t i, n, j;
+    /* ---- music, now and again: LIMINAL's, or the waltz; by turns */
+    Q.visit_t -= dt;
+    if (Q.visit_t <= 0.0f) {
+        if (Q.plays) {
+            Q.plays_next = 3u - Q.plays;
+            Q.plays = 0u;
+            Q.visit_t = span(55.0f, 100.0f);
+        } else {
+            Q.plays = Q.plays_next;
+            Q.visit_t = Q.plays == 1u ? span(32.0f, 50.0f) : 1e9f;               /* (the waltz stops when it has been round a few times) */
+            Q.left = Q.step = 0u;
+            Q.rest = 1u;
+        }
+        one.liminal.want = Q.plays == 1u ? 1.0f : 0.0f;
+        if (Q.plays == 1u) {
+            one.liminal.side = span(-0.9f, 0.9f);
+            one.liminal.open = 0.12f;
+        }
+    }
+    Q.visit += ((Q.plays == 1u ? 1.0f : 0.0f) - Q.visit) * (DT / 3.5f);
+    if (Q.plays == 1u || Q.visit > 0.004f) {
+        const float g0 = Q.full, g1 = Q.visit * 0.95f * Q.still;
+        one.liminal.quiet = 1e9f;
+        one.liminal.door = fm_minf(one.liminal.door, 0.62f); /* (never as near as it is at home) */
+        liminal();
+        for (i = 0; i < N; i++) {
+            const float g = g0 + (g1 - g0) * ((float)i * (1.0f / FN));
+            send_l[i] *= g;
+            send_r[i] *= g;
+        }
+        for (i = 0; i < N2; i++) {
+            const float g = g0 + (g1 - g0) * ((float)i * (0.5f / FN));
+            air_l[i] *= g;
+            air_r[i] *= g;
+        }
+        Q.full = g1;
+    } else {
+        Q.full = 0.0f;
+        for (i = 0; i < N; i++)
+            send_l[i] = send_r[i] = 0.0f;
+        for (i = 0; i < N2; i++)
+            air_l[i] = air_r[i] = 0.0f;
+    }
     for (i = 0; i < N; i++)
-        send_l[i] = send_r[i] = tl[i] = tr[i] = 0.0f;
-    for (i = 0; i < N2; i++)
-        air_l[i] = air_r[i] = 0.0f;
+        tl[i] = tr[i] = 0.0f;
     /* ---- nothing */
     Q.still_t -= dt;
-    if (Q.still_t < -15.0f)
+    if (Q.still_t < -11.0f)
         Q.still_t = span(110.0f, 190.0f);
     still_to = Q.still_t < 0.0f ? 0.0f : 1.0f;
     Q.still += (still_to - Q.still) * (DT / 1.6f);
-    /* ---- it is time for the next room: every other breath */
-    if (inhale && ++Q.breaths % 2u == 0u) {
+    /* ---- it is time for the next room: with a breath, or not long after */
+    Q.turn_t += dt;
+    if ((inhale && Q.turn_t > 11.5f) || Q.turn_t > 15.0f) {
         static const float NEAR_[4][3] = {{0.0f, 1.0f, 7.0f}, {-4.0f, 0.0f, 6.0f}, {-2.0f, 5.0f, 6.0f}, {0.0f, 3.0f, 11.0f}};
         const uint32_t w = die(4);
         Q.turns++;
+        Q.turn_t = 0.0f;
+        Q.surge = 1.0f;
         Q.dread_t = 0.0f;
         Q.dreadg = span(0.6f, 1.0f);
         for (n = 0; n < NDREAD; n++) {
             const float hz = root * fm_exp2f(1.0f + NEAR_[w][n] * (1.0f / 12.0f));
-            Q.d[n].a = faded(2u, n ? 0.115f : 0.170f) * (0.5f + 0.5f * fm_minf(1.0f, E.age * 0.01f));
+            Q.d[n].a = faded(2u, n ? 0.105f : 0.150f) * (0.5f + 0.5f * fm_minf(1.0f, E.age * 0.01f));
             if (Q.d[n].g < 1e-4f) {
                 Q.d[n].inc[0] = (uint32_t)(hz * turn);
                 Q.d[n].inc[1] = (uint32_t)((hz + 0.31f + 0.13f * (float)n) * turn);
@@ -221,7 +286,7 @@ static void night(void)
         Q.d[n].g = to;
     }
     /* ---- the tune: a step every four pulses */
-    if (tick && ++Q.count >= 4u) {
+    if (tick && Q.plays == 2u && ++Q.count >= 4u) {
         Q.count = 0u;
         if (Q.rest)
             Q.rest--;
@@ -231,8 +296,12 @@ static void night(void)
                 Q.left = (uint32_t)Q.late[Q.step] + 1u;
             if (++Q.step >= 12u) {
                 Q.step = 0u;
-                Q.rest = Q.round > 2u && !die(4) ? 14u + die(14) : 3u;         /* (and sometimes it isn't there for a while) */
+                Q.rest = 3u;
                 night_round();
+                if (++Q.breaths >= 4u || Q.rest > 3u) {      /* (four times round, and it is let be) */
+                    Q.breaths = 0u;
+                    Q.visit_t = 0.0f;
+                }
             }
         }
     }
@@ -287,8 +356,8 @@ static void night(void)
         Q.hp[1] += (Q.lp[1] - Q.hp[1]) * 0.09f;
         l = (Q.lp[0] - Q.hp[0]) * x;
         r = (Q.lp[1] - Q.hp[1]) * x;
-        near_l[i] += l * 0.36f;
-        near_r[i] += r * 0.36f;
+        near_l[i] += l * 0.32f;
+        near_r[i] += r * 0.32f;
         send_l[i] += l * 0.62f;
         send_r[i] += r * 0.62f;
     }
@@ -345,10 +414,99 @@ static void night(void)
         if (to < 2e-5f)
             k->a = 0.0f;
     }
+    /* ---- the drone */
+    {
+        static const float AT[NLOW] = {1.0f, 1.498f, 2.0f, 2.383f, 3.004f, 4.02f, 4.771f, 6.03f}, MUCH[NLOW] = {0.62f, 0.34f, 0.50f, 0.26f, 0.24f, 0.17f, 0.12f, 0.07f};
+        float w[4], dl[N], dr[N], g1;
+        for (n = 0; n < 4u; n++)
+            w[n] = wander(&Q.slow[n]);
+        for (i = 0; i < N; i++)
+            dl[i] = dr[i] = 0.0f;
+        for (n = 0; n < NLOW; n++) {
+            const float hz = root * AT[n], come = 0.55f + 0.55f * w[n & 3u] * (n & 4u ? -1.0f : 1.0f);
+            const uint32_t a = (uint32_t)(hz * turn), b = (uint32_t)((hz + (n == 0u ? E.beat * 0.5f : n == 2u ? E.beat : 0.09f + 0.05f * (float)n)) * turn);
+            float g = Q.low[n].g, d;
+            g1 = MUCH[n] * fm_clampf(come, 0.05f, 1.2f) * (n == 3u || n == 6u ? 1.0f - 0.8f * Q.visit : 1.0f) * (n ? 1.0f : 0.8f);         /* (its minor thirds make way for the piano) */
+            d = (g1 - g) * (1.0f / FN);
+            for (i = 0; i < N; i++) {
+                g += d;
+                dl[i] += isin(Q.low[n].ph[0]) * g;
+                dr[i] += isin(Q.low[n].ph[1]) * g;
+                Q.low[n].ph[0] += a;
+                Q.low[n].ph[1] += b;
+            }
+            Q.low[n].g = g1;
+        }
+        g1 = faded(1u, 0.30f) * fm_minf(1.0f, E.age * 0.10f) * (0.16f + 0.84f * Q.still * Q.still) * (0.80f + 0.20f * E.tide);
+        for (i = 0; i < N; i++) {                            /* (too hard: they grate against each other) */
+            float a = dl[i] * 1.5f + 0.18f, b = dr[i] * 1.5f + 0.18f;
+            Q.hush_ += (g1 - Q.hush_) * 0.004f;
+            a = a / (1.0f + fm_fabsf(a)) - 0.1525f;
+            b = b / (1.0f + fm_fabsf(b)) - 0.1525f;
+            near_l[i] += a * Q.hush_;
+            near_r[i] += b * Q.hush_;
+            send_l[i] += a * Q.hush_ * 0.45f;
+            send_r[i] += b * Q.hush_ * 0.45f;
+        }
+        /* and the thin ones: noise, through something that rings where a note would be */
+        for (n = 0; n < NTHIN; n++) {
+            static const float THIN[NTHIN] = {8.0f, 9.53f, 11.99f};
+            const float f = 2.0f * isin((uint32_t)(root * THIN[n] * (0.5f / SN_SR) * 65536.0f) << 16), to = faded(7u, 0.021f) * fm_maxf(0.0f, w[n] * 1.2f + 0.15f) * Q.still;
+            for (i = 0; i < N; i++) {
+                uint32_t k;
+                Q.thin[n].g += (to - Q.thin[n].g) * 0.0004f;
+                for (k = 0; k < 2u; k++) {
+                    float o;
+                    Q.noise = Q.noise * 1664525u + 1013904223u;
+                    o = (float)(int32_t)Q.noise * (1.0f / 2147483648.0f);
+                    Q.thin[n].a[k] += f * Q.thin[n].b[k];
+                    Q.thin[n].b[k] += f * (o * 0.22f - Q.thin[n].a[k] - 0.012f * Q.thin[n].b[k]);
+                    o = Q.thin[n].b[k] * Q.thin[n].g;
+                    (k ? near_r : near_l)[i] += o * 0.6f;
+                    (k ? send_r : send_l)[i] += o;
+                }
+            }
+        }
+    }
+    /* ---- static: noise between a telephone's lowest and a whistle; it flutters, and it buzzes a little with the mains; now and then it crackles */
+    Q.surge *= 1.0f - DT / 3.2f;
+    Q.flut_t -= DT;
+    if (Q.flut_t <= 0.0f) {
+        Q.flut_t = span(0.05f, 0.45f);
+        Q.flut_to = unit() < 0.16f ? span(0.15f, 0.45f) : span(0.65f, 1.15f);
+    }
+    Q.crackle_t -= DT;
+    if (Q.crackle_t <= 0.0f) {
+        Q.crackle_t = unit() < 0.6f ? span(0.03f, 0.22f) : span(0.8f, 5.0f);
+        Q.crack[die(2)] += span(0.10f, 0.42f);
+    }
+    {
+        const float to = faded(5u, 0.038f) * fm_minf(1.0f, E.age * 0.2f) * (0.40f + 0.60f * Q.still) * (1.0f + 1.5f * Q.surge) * (0.85f + 0.3f * Q.open);
+        for (i = 0; i < N2; i++) {
+            float both, buzz;
+            uint32_t k;
+            Q.fuzz += (to - Q.fuzz) * 0.00016f;              /* (a third of a second: it comes up, it doesn't start) */
+            Q.flut += (Q.flut_to - Q.flut) * 0.0022f;
+            Q.noise = Q.noise * 1664525u + 1013904223u;
+            both = (float)(int32_t)Q.noise * (0.6f / 2147483648.0f);
+            Q.hz100 += (uint32_t)(100.0f * TURN * 0.5f);
+            buzz = 0.82f + 0.18f * isin(Q.hz100);
+            for (k = 0; k < 2u; k++) {
+                float o;
+                Q.noise = Q.noise * 1664525u + 1013904223u;
+                o = both + (float)(int32_t)Q.noise * (0.7f / 2147483648.0f);
+                Q.sl[k] += (o - Q.sl[k]) * 0.62f;
+                Q.sh[k] += (Q.sl[k] - Q.sh[k]) * 0.17f;
+                o = (Q.sl[k] - Q.sh[k]) * buzz * Q.flut * (1.0f + 2.2f * Q.crack[k]);
+                Q.crack[k] *= 0.9984f;
+                (k ? air_r : air_l)[i] += o * Q.fuzz;
+            }
+        }
+    }
     /* ---- the mains */
     {
         static const float PART[4] = {1.0f, 0.42f, 0.22f, 0.10f};
-        const float to = faded(5u, 0.024f) * fm_minf(1.0f, E.age * 0.15f) * (0.8f + 0.2f * E.tide), d = (to - Q.humg) * (1.0f / FN), hz = 50.0f;
+        const float to = faded(6u, 0.020f) * fm_minf(1.0f, E.age * 0.15f) * (0.8f + 0.2f * E.tide), d = (to - Q.humg) * (1.0f / FN), hz = 50.0f;
         for (n = 0; n < 4u; n++) {
             const uint32_t a = (uint32_t)(hz * (float)(n + 1u) * 1.0f * TURN), b = (uint32_t)((hz * (float)(n + 1u) + (n == 1u ? E.beat : 0.07f * (float)n)) * TURN);
             float g = Q.humg;

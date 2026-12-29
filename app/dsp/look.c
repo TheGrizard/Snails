@@ -51,8 +51,10 @@ typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBO
 typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 #define NSTROKE 1100u                               /* its boughs and grass */
 typedef struct { int16_t x, y, dx, dy, sag; uint8_t w0, w1, lo, hi, v, pad; } stroke_t;                /* 1/16 dots */
-typedef struct { uint8_t kind, x, y, turn, flags; } wob_t;                /* something in one of the rooms that are watched: where, in 5 cm; which way, in 256ths of a turn */
-typedef struct { float w, d, door; wob_t ob[9]; uint8_t kind, flip, lights, open, papers, seen, last; } wroom_t;
+#define WATCH_NOB 12u
+typedef struct { uint8_t kind, x, y, z, turn, flags; } wob_t;             /* something in one of the rooms that are watched: where, in 5 cm; which way, in 256ths of a turn */
+typedef struct { wob_t ob[WATCH_NOB]; uint8_t kind, flip, lights, open, last, marks, been, spare; } wroom_t;
+typedef struct { float x, y, z, mid, big, c, s; uint8_t kind, who, over; } wit_t;
 static LK_POOL union {
     struct { int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; } sand;
     struct { uint16_t f[LG * LG], tired[LG * LG]; uint8_t tone[(LG + 1) * (LG + 1)], to[LG * LG]; } lids;
@@ -84,8 +86,8 @@ static LK_POOL union {
     struct { uint8_t next[LOOK_W], cloud[63][63]; uint16_t lut[256]; float under[LOOK_W], left, side, at, day, open, cx, cy, thick, thick_to, thick_t; int32_t row, top, done; uint32_t fill, white, dark, puff[8];
         struct { float x, y, a, t; } glint[8]; } aloft;
     struct { grid_t g; float p[3], way, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
-    struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; uint8_t bag[6]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, uz, dip, cam[3], light[3][2], glow[3], eye[2], look[2]; int32_t at;
-        uint32_t now, next, turns, owed, heard, told, nlight, nbag, come, end, eyes, first, dealt, tone, grain, part; } watch;
+    struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
+        uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, part; } watch;
 } M;
 static struct {
     uint16_t lut[256];

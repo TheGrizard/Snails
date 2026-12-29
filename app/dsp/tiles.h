@@ -6,27 +6,47 @@
  * they share, and where two of them have met, their sum. Drawn a row at a time, as places along it where the colour turns into another; the dot it does so in is
  * part of each, so its edges are clean without any being drawn. Flat: no lines, no light */
 #define T_ M.tiles
-#define NPAPER 10u
-/* none, A, B, C (A and B make it). Of a like lightness, so that nothing blinks */
+#define NPAPER 24u
+/* four colours: none, A, B, C (A and B make it). Any of them may be the ground: they are dealt round. They lie in such an order that each is nothing like the one before it */
 static const uint8_t PAPER[NPAPER][12] = {
     {248, 222, 178, 244, 112, 88, 38, 168, 164, 250, 178, 62},       /* cream, coral, sea, marigold */
+    {74, 72, 158, 236, 98, 170, 92, 176, 226, 180, 132, 232},        /* indigo, orchid, sky, lilac */
+    {196, 220, 92, 62, 150, 92, 250, 232, 150, 240, 146, 60},        /* lime, grass, butter, tangerine */
+    {206, 62, 86, 250, 150, 160, 252, 206, 168, 150, 60, 116},       /* cherry, candy, peach, wine */
+    {150, 218, 230, 40, 130, 178, 246, 246, 236, 84, 192, 190},      /* ice, ocean, snow, lagoon */
+    {214, 132, 66, 120, 84, 66, 244, 196, 120, 176, 76, 58},         /* desert, bark, wheat, brick */
+    {106, 80, 148, 242, 122, 150, 250, 186, 104, 118, 182, 214},     /* plum, rose, papaya, sky */
+    {40, 142, 116, 246, 220, 96, 236, 112, 110, 150, 220, 180},      /* emerald, canary, melon, mint */
+    {250, 176, 200, 240, 90, 120, 255, 226, 206, 120, 110, 200},     /* bubblegum, watermelon, shell, iris */
     {58, 84, 142, 250, 134, 110, 72, 186, 176, 252, 206, 120},       /* dusk, peach, mint, honey */
-    {255, 200, 176, 232, 92, 124, 92, 140, 220, 252, 170, 80},       /* shell, raspberry, cornflower, apricot */
+    {250, 212, 74, 244, 128, 50, 84, 176, 220, 250, 246, 226},       /* sun, orange, pool, milk */
+    {128, 60, 130, 70, 160, 150, 238, 130, 90, 210, 180, 220},       /* aubergine, jade, apricot, mauve */
+    {176, 206, 170, 90, 130, 100, 236, 214, 170, 206, 140, 110},     /* sage, moss, linen, clay */
+    {238, 84, 110, 70, 110, 200, 250, 200, 90, 80, 190, 170},        /* raspberry, cobalt, custard, turquoise */
     {38, 122, 128, 250, 178, 92, 244, 118, 118, 156, 214, 170},      /* lagoon, melon, salmon, leaf */
-    {226, 236, 214, 104, 180, 142, 250, 150, 104, 246, 208, 98},     /* milk, sage, clementine, primrose */
-    {106, 80, 148, 242, 122, 150, 250, 186, 104, 118, 182, 214},      /* plum, rose, papaya, sky */
-    {252, 214, 112, 240, 128, 72, 74, 174, 190, 232, 104, 134},      /* sun, orange, pool, fuchsia */
-    {38, 102, 114, 116, 200, 178, 250, 146, 130, 250, 214, 140},       /* petrol, aqua, flamingo, sand */
+    {222, 190, 240, 150, 110, 210, 250, 170, 150, 130, 210, 230},    /* lavender, violet, flamingo, powder */
+    {244, 156, 60, 200, 60, 90, 250, 226, 160, 90, 120, 170},        /* clementine, ruby, vanilla, slate */
+    {60, 110, 80, 190, 210, 110, 240, 170, 180, 120, 170, 130},      /* pine, pear, blossom, fern */
+    {255, 200, 176, 232, 92, 124, 92, 140, 220, 252, 170, 80},       /* shell, raspberry, cornflower, apricot */
+    {70, 130, 210, 120, 220, 210, 250, 240, 180, 60, 90, 160},       /* azure, aqua, lemon, navy */
+    {150, 70, 70, 236, 170, 120, 120, 150, 140, 248, 216, 170},      /* oxblood, sand, eucalyptus, oat */
+    {130, 220, 150, 250, 120, 170, 120, 120, 220, 252, 226, 120},    /* spring, pink, periwinkle, primrose */
     {240, 180, 188, 116, 122, 206, 250, 142, 96, 128, 200, 186},     /* blossom, iris, mango, jade */
-    {150, 206, 214, 246, 136, 120, 252, 200, 108, 92, 146, 196},     /* morning, coral, lemon, denim */
+    {90, 100, 120, 246, 190, 80, 230, 110, 90, 160, 190, 210},       /* storm, amber, ember, mist */
 };
+static uint8_t paper_at = 255u;                      /* how far down the list REC has got: it goes all the way through before anything comes again */
+static uint32_t paper_next(void)                     /* (and which of the four is the ground, in the two bits above) */
+{
+    paper_at = (uint8_t)(paper_at == 255u ? (rnd() >> 9) % NPAPER : (paper_at + 1u) % NPAPER);
+    return paper_at | (rnd() >> 9 & 3u) << 8;
+}
 static void tiles_born(void)
 {
     uint32_t i;
-    T_.pal = (rnd() >> 9) % NPAPER;
-    T_.to = (T_.pal + 1u + (rnd() >> 9) % (NPAPER - 1u)) % NPAPER;
+    T_.pal = paper_next();
+    T_.to = T_.pal;
     T_.f = 0.0f;
-    T_.hold = 24.0f;
+    T_.hold = 100.0f;
     T_.px = unit();
     T_.py = unit();
     for (i = 0; i < NLIT; i++) {
@@ -43,22 +63,24 @@ static void tiles(const view_t *v, float dt)
     T_.p[1] = smooth_(fm_clampf(((float)(T_.g.turns & 1u) + way) * 0.5f * 1.06f, 0.0f, 1.0f));
     T_.p[2] = smooth_(((float)(T_.g.turns & 3u) + way) * 0.25f);
     T_.way = way;
-    /* the colours: half a minute as they are, a quarter of one becoming others */
+    /* the colours are the shell's own, and REC's to change (the owner's); left alone for a minute and a half or so they become others, over a quarter of a minute */
     T_.hold -= dt * v->pace;
     if (T_.hold <= 0.0f) {
+        if (T_.f <= 0.0f)
+            T_.to = paper_next();
         T_.f += dt * v->pace * (1.0f / 14.0f);
         if (T_.f >= 1.0f) {
             T_.pal = T_.to;
-            T_.to = (T_.pal + 1u + (rnd() >> 9) % (NPAPER - 1u)) % NPAPER;
             T_.f = 0.0f;
-            T_.hold = 20.0f + (float)(rnd() >> 28);
+            T_.hold = 90.0f + (float)(rnd() >> 27);
         }
     }
     f = smooth_(T_.f);
     for (i = 0; i < 5u; i++) {
+        const uint8_t *was = PAPER[T_.pal & 255u] + ((i + (T_.pal >> 8)) & 3u) * 3u, *to = PAPER[T_.to & 255u] + ((i + (T_.to >> 8)) & 3u) * 3u;
         float c[3], l = fm_minf(1.0f, K.lit * 1.06f) * (0.90f + 0.10f * K.tide);
         for (k = 0; k < 3u; k++)
-            c[k] = (i < 4u ? (float)PAPER[T_.pal][i * 3u + k] * (1.0f - f) + (float)PAPER[T_.to][i * 3u + k] * f : 255.0f) * l;
+            c[k] = (i < 4u ? (float)was[k] * (1.0f - f) + (float)to[k] * f : 255.0f) * l;
         T_.lut[i] = (uint16_t)((uint32_t)(int32_t)(c[0] * (31.0f / 255.0f) + 0.5f) << 11 | (uint32_t)(int32_t)(c[1] * (63.0f / 255.0f) + 0.5f) << 5 | (uint32_t)(int32_t)(c[2] * (31.0f / 255.0f) + 0.5f));
     }
     /* it all drifts, a little way, and back */

@@ -128,18 +128,19 @@ With PICTURE at REC PICKS you are ALOFT.
 is one rule: at each turn every triangle folds what it has out over its three sides into the three beside it. Two colours make a third; two the same cancel. A few tiles go to
 pieces, fill the screen with lace, are several copies of themselves half way, and at the sixteenth turn are home again, with one thing about them changed. A reader goes across
 them, eight steps to a turn, and where it meets a tile that tile sounds and lights up: its colour is the instrument (wood, soft reeds, or small and bright), its height the note. The largest
-tiles choose the chord. A turn is one bar of four beats (two bars past 125 BPM). With another sound on, its notes land on the tiles and light them.
+tiles choose the chord. Every REC has its own colours: there are 24 sets, and all of them come before any does again. A turn is one bar of four beats (two bars past 125 BPM). With another sound on, its notes land on the tiles and light them.
 
-**NIGHT SHIFT** is what you would hear in the room where the cameras are watched, and with PICTURE at REC PICKS you see them: WATCH. The mains hum. On another floor something plays a
-slow waltz by itself, and each time it comes round a note of it may have moved or gone, until there is hardly any left; it stops, and later begins again, whole. Low notes come up as one room
-becomes the next. Somebody walks about upstairs, in socks. Now and then something is put down, a long way off.
+**NIGHT SHIFT** is what you would hear in the room where the cameras are watched, and with PICTURE at REC PICKS you see them: WATCH. Dark drones, slightly too loud for themselves, and the static of the
+screens, which comes up a little as one room becomes the next. Now and again there is music a long way down a corridor: LIMINAL's old piano, or a slow waltz that plays by itself, and each time
+it comes round a note of it may have moved or gone, until there is hardly any left; the time after that it is whole again. Somebody walks about upstairs, in socks. Now and then something is put
+down, a long way off.
 
 ### WATCH, the memory game
 
-Six rooms, a camera in each; the small squares at the bottom left say which one you are looking at. It begins with two rooms and lets the others in. Nothing you can see ever moves, but a
-room you have seen before may have changed while you were away: something stands elsewhere, is turned round, is gone, or has come from another room; a door is open; a light is out. In NIGHT
-SHIFT a soft knock says that something has been changed; with any other sound nobody says. You are never told what it was. The longer it goes on the odder it gets, and it is meant to be
-frightening, though never sudden. After some ten or fifteen minutes everything is as it was in the beginning. **Not for young children, or if you frighten easily.** REC, or another PICTURE, is always the way out.
+Six places in one building, a camera in each: the hall with the front door, the staircase, the kitchen, the meeting room, the office, and a room of small chairs. The small squares at the bottom left say
+which one you are looking at. First you are shown all six. Nothing you can see ever moves, but a place you have seen before may have changed while you were away: something stands elsewhere, is
+turned round, is gone, or has come from another room; a door or a cupboard is open; a light is out; there is one more mark on the board. In NIGHT SHIFT a soft knock says that something has been changed; with any other sound nobody
+says. You are never told what it was. The longer it goes on the odder it gets, and it is meant to be frightening, though never sudden. After some ten minutes everything is as it was in the beginning. **Not for young children, or if you frighten easily.** REC, or another PICTURE, is always the way out.
 
 ## FX: reverb and tape
 
