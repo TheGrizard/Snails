@@ -92,7 +92,7 @@ and how large the place is from what comes back of them.
 
 **ALOFT** goes round from day to night, with lit windows, headlights on the lanes and the fields only soft shapes.
 
-**RUSH** is flying, very fast, up the inside of a snail's shell. What is wound round it is everything you have just heard.
+**RUSH** is flying, very fast, down the inside of a snail's shell: a tunnel, wound, that bends as you go. What is wound round it is everything you have just heard.
 
 Something is a turn behind you. It has been in all of the pictures. REC is the way out, for a while.
 
