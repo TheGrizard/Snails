@@ -48,7 +48,7 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, SOUND_ADDER, SOUND_NIGHT, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h; adder.h; night.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, SOUND_ADDER, SOUND_NIGHT, SOUND_HOLLOW, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h; adder.h; night.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
@@ -69,6 +69,8 @@ typedef struct {                        /* what the eyes need of the ears */
     uint32_t clang;                     /* FATHOM: how many times something has been struck; NIGHT SHIFT: something put down, on another floor */
     uint32_t turns;                     /* NIGHT SHIFT: how many times it has been time for the next room */
     uint32_t sound;
+    uint32_t room;                      /* HOLLOW: a passage, a hall, a stair, a hole (0..3); 255: another sound */
+    float step;                         /* and how many steps we have taken in it */
     uint32_t melted;                    /* DREAM: this shell came up through the one before */
     const shell_t *shell;
 } view_t;

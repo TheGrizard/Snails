@@ -96,8 +96,9 @@ static uint32_t afield(float x, float y, int32_t *light)
     }
     eu = u < 29.0f ? u : u - 58.0f;
     ev = v < 29.0f ? v : v - 58.0f;
-    if (ahash(cx + (u >= 29.0f), cy + (v >= 29.0f), 26u) % 9u == 0u) {
-        d = eu * eu + ev * ev;
+    i = ahash(cx + (u >= 29.0f), cy + (v >= 29.0f), 26u);
+    if (i % 9u == 0u) {
+        d = (eu * eu + ev * ev) * (i % 4u == 0u ? 0.26f : 1.0f);                 /* (one in four of them a town) */
         i = ahash((int32_t)(x * 0.5f), (int32_t)(y * 0.5f), 27u);
         if (d < 200.0f && (float)(i & 255u) > d * 0.95f + 40.0f) {
             *light = 5 + (int32_t)(i >> 9 & 7u);
@@ -127,6 +128,10 @@ static uint32_t afield(float x, float y, int32_t *light)
     *light = 7 + (int32_t)(id >> 20 & 3u);
     if (e < 0.75f && (id >> 5 & 3u))
         return HEDGE;
+    if ((id >> 27 & 7u) == 0u && u > 2.0f && u < 5.0f && v > 2.0f && v < 5.0f) {        /* a farm, by itself */
+        *light = u < 3.6f ? 9 : 6;
+        return ROOFS;
+    }
     i = id >> 24 & 15u;
     if (i > 5u && ((int32_t)((id >> 12 & 1u ? u : v) * 0.5f) & 1))                                      /* (the way it is ploughed, or sown, or mown) */
         *light += 1;
@@ -191,7 +196,9 @@ static void aloft_born(void)
     A.top = 0;
     A.fill = 0u;
     A.done = 0;
-    A.day = unit() * 0.55f;                          /* (we set out by daylight) */
+    A.day = unit() < 0.5f ? unit() * 0.50f : span_(0.60f, 0.84f);         /* (we set out by daylight, or as it gets dark. The owner's: "can aloft swap to nighttime too with lights of houses and cars etc") */
+    for (i = 0; i < NCAR; i++)
+        A.car[i].a = 0.0f;
     A.cx = unit() * 200.0f;
     A.cy = unit() * 200.0f;
     A.thick = 0.16f;
@@ -212,6 +219,99 @@ static void aon(void)
         o[x] = A.next[x];
     A.row++;
     A.done = 0;
+}
+static float turned(float x, float y)                /* which way that is, in turns */
+{
+    const float ax = fm_fabsf(x), ay = fm_fabsf(y), r = ax > ay ? ay / (ax + 1e-6f) : ax / (ay + 1e-6f);
+    float t = r * (0.1591549f - r * r * (0.0463f - 0.0121f * r * r));
+    t = ax > ay ? t : 0.25f - t;
+    t = x < 0.0f ? 0.5f - t : t;
+    return y < 0.0f ? 1.0f - t : t;
+}
+/* cars: each goes along whatever lane it is on, wherever that goes, with a light before it and two behind; where the lane ends it is gone. (There is only what is on the screen to steer by) */
+static int32_t alane(float x, float y, float *mx, float *my)
+{
+    int32_t i, j, n = 0, ax = (int32_t)x, ay = (int32_t)y;
+    *mx = *my = 0.0f;
+    if (ax < 1 || ay < 1 || ax >= W - 1 || ay >= W - 1)
+        return 0;
+    for (j = -1; j <= 1; j++)
+        for (i = -1; i <= 1; i++)
+            if (fb[((A.top + ay + j) % W) * W + ax + i] >> 4 == LANE) {
+                n++;
+                *mx += (float)(ax + i) + 0.5f;
+                *my += (float)(ay + j) + 0.5f;
+            }
+    if (n) {
+        *mx /= (float)n;
+        *my /= (float)n;
+    }
+    return n;
+}
+static void acars(float night, float speed, float dt)
+{
+    static const float TRY[7] = {0.0f, 0.045f, -0.045f, 0.10f, -0.10f, 0.19f, -0.19f};
+    uint32_t i, k, made = 0u;
+    if (A.fill < LOOK_W)
+        return;
+    for (i = 0; i < NCAR; i++) {
+        float mx, my, best = 0.0f, tx = 0.0f, ty = 0.0f;
+        struct acar *c = &A.car[i];
+        if (c->a <= 0.0f && c->to <= 0.0f) {
+            if (night < 0.25f || made++ > 1u)
+                continue;
+            c->x = 8.0f + 224.0f * unit();
+            c->y = 8.0f + 224.0f * unit();
+            if (alane(c->x, c->y, &mx, &my) < 2)
+                continue;
+            c->x = mx;
+            c->y = my;
+            c->turn = unit();
+            c->v = span_(5.0f, 10.0f);
+            c->to = 1.0f;
+            for (k = 0; k < 16u; k++)                /* (which way does it go?) */
+                if (alane(c->x + 3.0f * cosine((float)k * 0.0625f), c->y + 3.0f * sine((float)k * 0.0625f), &mx, &my) > 2) {
+                    c->turn = (float)k * 0.0625f;
+                    break;
+                }
+        }
+        c->y += speed * dt;                          /* (with the ground) */
+        for (k = 0; k < 7u; k++) {
+            const float t = c->turn + TRY[k];
+            const int32_t n = alane(c->x + 3.2f * cosine(t), c->y + 3.2f * sine(t), &mx, &my);
+            const float good = (float)n - 9.0f * fm_fabsf(TRY[k]);
+            if (n && good > best) {
+                best = good;
+                tx = mx;
+                ty = my;
+            }
+        }
+        if (best > 0.0f) {
+            const float dx = tx - c->x, dy = ty - c->y, l = fm_sqrtf(dx * dx + dy * dy + 0.01f), wx = cosine(c->turn) + (dx / l) * dt * 5.0f, wy = sine(c->turn) + (dy / l) * dt * 5.0f;
+            c->x += dx / l * c->v * dt;
+            c->y += dy / l * c->v * dt;
+            c->turn = turned(wx, wy);
+        } else
+            c->to = 0.0f;
+        if (c->x < 5.0f || c->x > 235.0f || c->y < 3.0f || c->y > 236.0f)
+            c->to = 0.0f;
+        ease(&c->a, c->to * night, dt * 1.6f);
+        if (c->to <= 0.0f && c->a < 0.03f)
+            c->a = 0.0f;
+    }
+}
+static void aspot(uint16_t *px, int32_t y0, int32_t rows, float x, float y, uint32_t c, float strong)       /* a small light, shared by the dots it lies on */
+{
+    int32_t i, j;
+    const float fx = x - 0.5f, fy = y - 0.5f;
+    const int32_t ax = (int32_t)fm_floorf(fx), ay = (int32_t)fm_floorf(fy);
+    for (j = 0; j < 2; j++)
+        for (i = 0; i < 2; i++) {
+            const float w = (i ? fx - (float)ax : 1.0f - fx + (float)ax) * (j ? fy - (float)ay : 1.0f - fy + (float)ay);
+            const int32_t xx = ax + i, yy = ay + j - y0;
+            if (xx >= 0 && xx < W && yy >= 0 && yy < rows)
+                px[yy * W + xx] = (uint16_t)swap(mix565(swap(px[yy * W + xx]), c, (uint32_t)(int32_t)(32.0f * fm_minf(1.0f, strong * w))));
+        }
 }
 static float aday(float from, float to, float x) { return smooth_(fm_clampf((x - from) / (to - from), 0.0f, 1.0f)); }
 static void aloft(const view_t *v, float dt)
@@ -241,22 +341,24 @@ static void aloft(const view_t *v, float dt)
             A.done = want;
         }
     }
-    /* the time of day: 0 morning, 0.35 noon, 0.62 sunset, 0.7..0.92 night. Round in nine minutes */
-    A.day += dt * (1.0f / 540.0f) * fm_clampf(v->pace, 0.5f, 2.0f);
+    /* the time of day: 0 morning, 0.35 noon, 0.62 sunset, 0.7..0.92 night. Round in eight minutes */
+    A.day += dt * (1.0f / 480.0f) * fm_clampf(v->pace, 0.5f, 2.0f);
     A.day -= fm_floorf(A.day);
     d = A.day;
     night = aday(0.62f, 0.72f, d) * (1.0f - aday(0.90f, 0.99f, d));
     low = fm_maxf(aday(0.48f, 0.61f, d) * (1.0f - aday(0.64f, 0.71f, d)), fm_maxf(aday(0.90f, 0.97f, d), 1.0f - aday(0.0f, 0.10f, d)));
     sun = 1.0f - night;
-    amb[0] = 0.40f * sun + 0.10f * low + 0.095f * night;
-    amb[1] = 0.45f * sun + 0.130f * night;
-    amb[2] = 0.53f * sun - 0.03f * low + 0.250f * night;
-    lamp[0] = 1.02f * sun * (1.0f - 0.10f * low);
-    lamp[1] = 0.95f * sun * (1.0f - 0.42f * low);
-    lamp[2] = 0.80f * sun * (1.0f - 0.68f * low);
-    haze[0] = 20.0f * sun + 22.0f * low + 3.0f * night;
-    haze[1] = 26.0f * sun + 6.0f * low + 5.0f * night;
-    haze[2] = 38.0f * sun + 8.0f * low + 13.0f * night;
+    A.night = (uint32_t)(int32_t)(16.0f * night + 0.5f);
+    acars(night, speed, dt);
+    amb[0] = 0.40f * sun + 0.10f * low + 0.200f * night;
+    amb[1] = 0.45f * sun + 0.275f * night;
+    amb[2] = 0.53f * sun - 0.03f * low + 0.470f * night;
+    lamp[0] = 1.02f * sun * (1.0f - 0.10f * low) + 0.16f * night;
+    lamp[1] = 0.95f * sun * (1.0f - 0.42f * low) + 0.20f * night;
+    lamp[2] = 0.80f * sun * (1.0f - 0.68f * low) + 0.30f * night;               /* (there is a moon) */
+    haze[0] = 20.0f * sun + 22.0f * low + 5.0f * night;
+    haze[1] = 26.0f * sun + 6.0f * low + 8.0f * night;
+    haze[2] = 38.0f * sun + 8.0f * low + 18.0f * night;
     {
         float fill = A.fill >= LOOK_W ? 1.0f : 0.0f;
         ease(&A.open, fill, dt * 1.2f);
@@ -270,11 +372,13 @@ static void aloft(const view_t *v, float dt)
                 if (i <= SHOAL)
                     s = 0.55f + 0.5f * s;
                 if (i == ROOFS)
-                    glow_ = night * ((j & 1u) ? 1.0f : 0.25f);
+                    glow_ = night * ((j & 1u) ? 0.80f : 0.10f);
                 else if (i == LANE)
                     glow_ = night * ((j & 3u) == 1u ? 0.30f : 0.04f);
-                for (n = 0; n < 3u; n++)
-                    c[n] = (float)LAND[i][n] * (amb[n] + lamp[n] * s) * 0.86f + haze[n];
+                for (n = 0; n < 3u; n++) {           /* (what is thin down there isn't seen by night) */
+                    const float of = (float)LAND[i][n] + (i == LANE ? ((float)LAND[HEATH][n] - (float)LAND[i][n]) * night * 0.9f : i == HEDGE ? ((float)LAND[GRASS][n] - (float)LAND[i][n]) * night * 0.8f : 0.0f);
+                    c[n] = of * (amb[n] + lamp[n] * s) * 0.86f + haze[n];
+                }
                 c[0] += 230.0f * glow_;
                 c[1] += 158.0f * glow_;
                 c[2] += 70.0f * glow_;
@@ -332,14 +436,16 @@ static void aloft(const view_t *v, float dt)
 static void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y, k;
+    const uint32_t soft = A.night * 3u / 2u;
     uint32_t f = (uint32_t)(int32_t)(A.at * 32.0f), i, gr = 0x5bd1e995u + (uint32_t)y0;
     f = f > 31u ? 31u : f;
     for (y = y0; y < y0 + rows; y++) {
         /* between two rows of it, as far as it has got: so it glides */
         const uint8_t *q = fb + ((A.top + y) % W) * W, *u = y ? fb + ((A.top + y - 1) % W) * W : A.next;
         const uint8_t *c0 = A.cloud[y >> 2], *c1 = A.cloud[(y >> 2) + 1], *s0 = A.cloud[y >> 2 > 5 ? (y >> 2) - 5 : 0], *s1 = A.cloud[y >> 2 > 5 ? (y >> 2) - 4 : 0];
+        const uint8_t *q2 = fb + ((A.top + (y < W - 5 ? y + 5 : W - 1)) % W) * W, *q3 = fb + ((A.top + (y < W - 2 ? y + 2 : W - 1)) % W) * W, *q4 = fb + ((A.top + (y > 3 ? y - 3 : 0)) % W) * W;
         int32_t g = y & 3;
-        for (x = 0; x < W; x += 4, q += 4, u += 4) {
+        for (x = 0; x < W; x += 4, q += 4, u += 4, q2 += 4, q3 += 4, q4 += 4) {
             int32_t j = x >> 2, a = c0[j] * (4 - g) + c1[j] * g, b = c0[j + 1] * (4 - g) + c1[j + 1] * g, sj = j > 3 ? j - 3 : 0, sh = (s0[sj] * (4 - g) + s1[sj] * g) >> 2;
             uint32_t dark = 32u - ((uint32_t)sh * A.dark >> 5);
             int32_t b0 = c0[j > 1 ? j - 2 : 0];                  /* (how thick it is a little towards the sun: thicker there, and this is its shaded side) */
@@ -353,6 +459,12 @@ static void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
                     r = (r | r << 16) & 0x07E0F81Fu;
                     p = (p + (((r - p) * f) >> 5)) & 0x07E0F81Fu;
                 }
+                if (soft) {                          /* by night there are no edges down there, only where one thing is a little darker than another; but a lit window is a point */
+                    uint32_t e = A.lut[q2[k + (x < W - 8 ? 4 : 0)]], g_ = A.lut[q3[k + (x < W - 4 ? 2 : 0)]], h_ = A.lut[q4[k]], m;
+                    m = (((e | e << 16) & 0x07E0F81Fu) + ((g_ | g_ << 16) & 0x07E0F81Fu) * 2u + ((h_ | h_ << 16) & 0x07E0F81Fu)) >> 2 & 0x07E0F81Fu;
+                    if ((q[k] & 0xF1u) != (ROOFS << 4 | 1u) && (u[k] & 0xF1u) != (ROOFS << 4 | 1u))
+                        p = (p + (((m - p) * soft) >> 5)) & 0x07E0F81Fu;
+                }
                 if (dark < 32u)
                     p = p * dark >> 5 & 0x07E0F81Fu;
                 if (t) {
@@ -364,6 +476,14 @@ static void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
         }
     }
     px -= rows * W;
+    for (i = 0; i < NCAR; i++)
+        if (A.car[i].a > 0.02f && A.car[i].y > (float)y0 - 7.0f && A.car[i].y < (float)(y0 + rows) + 7.0f) {
+            const float c = cosine(A.car[i].turn), s_ = sine(A.car[i].turn), a = A.car[i].a * K.lit;
+            for (k = 4; k; k--)
+                aspot(px, y0, rows, A.car[i].x + c * (1.0f + (float)k), A.car[i].y + s_ * (1.0f + (float)k), 0xFF38u, a * (0.62f - 0.13f * (float)k));
+            aspot(px, y0, rows, A.car[i].x + c * 0.9f, A.car[i].y + s_ * 0.9f, 0xFFFBu, a * 1.6f);
+            aspot(px, y0, rows, A.car[i].x - c * 0.9f, A.car[i].y - s_ * 0.9f, 0xF9A5u, a * 1.1f);
+        }
     for (i = 0; i < 8u; i++)
         if (A.glint[i].a > 0.0f && A.glint[i].y > (float)y0 - 4.0f && A.glint[i].y < (float)(y0 + rows) + 3.0f) {
             float l = A.glint[i].t < 0.7f ? A.glint[i].t * (1.0f / 0.7f) : 1.0f - (A.glint[i].t - 0.7f) * (1.0f / 1.9f);

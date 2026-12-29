@@ -201,6 +201,8 @@ uint32_t shell_sound(uint32_t seed)
         return SOUND_ADDER;
     if (((h ^ h >> 12) * 0xCC9E2D51u >> 9) % 7u == 0u)
         return SOUND_NIGHT;
+    if (((h ^ h >> 10) * 0x85EBCA6Bu >> 9) % 8u == 0u)
+        return SOUND_HOLLOW;
     return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % SOUND_FATHOM;
 }
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
@@ -238,6 +240,12 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
         fx[FX_SIZE] = (uint8_t)(55u + pick(&d, 40));
         fx[FX_TAPE] = (uint8_t)pick(&d, 26);
         fx[FX_GRAIN] = (uint8_t)pick(&d, 10);
+    }
+    if (sound == SOUND_HOLLOW) {                             /* (what it is in is its own; round that, more of it) */
+        fx[FX_SPACE] = (uint8_t)(46u + pick(&d, 20));
+        fx[FX_SIZE] = (uint8_t)(66u + pick(&d, 35));
+        fx[FX_TAPE] = (uint8_t)pick(&d, 18);
+        fx[FX_GRAIN] = (uint8_t)pick(&d, 8);
     }
     if (sound == SOUND_FATHOM) {                             /* a very large room, and nothing to chop it up */
         fx[FX_SPACE] = (uint8_t)(52u + pick(&d, 34));

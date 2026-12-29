@@ -57,7 +57,10 @@ typedef struct { int16_t x, y, dx, dy, sag; uint8_t w0, w1, lo, hi, v, pad; } st
 typedef struct { uint8_t kind, x, y, z, turn, flags; } wob_t;             /* something in one of the rooms that are watched: where, in 5 cm; which way, in 256ths of a turn */
 typedef struct { wob_t ob[WATCH_NOB]; uint8_t kind, flip, lights, open, last, marks, been, spare; } wroom_t;
 typedef struct { float x, y, z, mid, big, c, s; uint8_t kind, who, over; } wit_t;
-typedef struct { float x, y, tx, ty, pace, wait, step, walk; uint8_t state, coat, legs, skin, hair, bag, sleeve, look, tall, door; } tbody_t;       /* TUBE: somebody */
+typedef struct { float x, y, tx, ty, px, py, way, side, pace, next, wait, size, fresh; uint8_t state, coat, kind; } walker_t;       /* TUBE: somebody; where the last foot fell */
+#define NWALK 18u
+#define FLOOR 122u
+#define NCAR 14u                                    /* ALOFT: at night, on the roads */
 #define TUBE_AT (-130.0f)                           /* where its train stands */
 static LK_POOL union {
     struct { int16_t z[SG + 1][SG + 1]; int8_t lean[SG + 1][SG + 1], in[2][512]; float band[512], wave[2][SG + 1]; } sand;
@@ -90,10 +93,13 @@ static LK_POOL union {
         float x, y, z, a, va, vz, to, look_t, deep, deep_t, go, roll, foc, ifoc, hor, gap, tx, ty, big_t, big_x, big_y, big_z, big_a, big_d, big_side;
         uint32_t hues, weed, nseg, npane, nlamp, nweed; int32_t big, tower_ok, bx0, bx1; } sunk;
     struct { uint8_t next[LOOK_W], cloud[63][63]; uint16_t lut[256]; float under[LOOK_W], left, side, at, day, open, cx, cy, thick, thick_to, thick_t; int32_t row, top, done; uint32_t fill, white, dark, puff[8];
-        struct { float x, y, a, t; } glint[8]; } aloft;
+        struct { float x, y, a, t; } glint[8];
+        struct acar { float x, y, turn, v, a, to; } car[14]; uint32_t night; } aloft;
     struct { grid_t g; float p[3], way, white, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
     struct { uint8_t tex[64][128], dim[352], glow[352]; uint16_t deep[352], inv[352], lut[2048]; float own[128], soft[128], soft2[128], gone, way, roll, roll_v, wind, hue, speed; uint32_t head; } rush;
-    struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; tbody_t body[14]; uint8_t poster[4]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, who; uint32_t phase, hand, odd, faces, line, busy; } tube;
+    struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row; } tube;
+    struct { uint8_t tex[64 * 64], rk[LOOK_W], door[LOOK_W]; float rz[LOOK_W], cz[LOOK_W], up[LOOK_W], mote[30][3]; uint16_t gx[2][LOOK_W], gy[2][LOOK_W], ca[LOOK_W], ra[LOOK_W], lut[64]; int32_t cu[LOOK_W], ru[LOOK_W];
+        float lw, h, e, s, slope, bend, bend_to, bx, by, turn_t, left, dim, way, last, foot, len, t, fear, wide; uint32_t room, heard, odd, kind, grain; } hole;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
         uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, part; } watch;
 } M;
@@ -2866,6 +2872,7 @@ static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 #include "watch.h"
 #include "rush.h"
 #include "tube.h"
+#include "void.h"
 #include "story.h"
 /* ----------------------------------------------------------------- outside --- */
 uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's favourite) */
@@ -2883,6 +2890,8 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
         return W_RUSH;
     if ((seed * 1597334677u >> 12) % 9u == 0u)
         return W_TUBE;
+    if ((seed * 2869860233u >> 12) % 10u == 0u)
+        return W_VOID;
     if (DEAL[((seed * 2654435769u) >> 13) & 15u] == W_MAZE && seed >> 9 & 1u)
         return W_HOUSE;
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
@@ -2939,6 +2948,7 @@ static void born(uint32_t seed)
     else if (K.world == W_WATCH) watch_born();
     else if (K.world == W_RUSH) rush_born();
     else if (K.world == W_TUBE) tube_born();
+    else if (K.world == W_VOID) void_born();
     if (!MAZY(K.world))                           /* (the drowned city says where its own are, each frame) */
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -3000,6 +3010,7 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_WATCH) watch(v, slow);
     else if (K.world == W_RUSH) rush(v, slow);
     else if (K.world == W_TUBE) station(v, slow);
+    else if (K.world == W_VOID) void_(v, slow);
     else lids(v, slow);
     inks_on(slow * fm_clampf(v->pace, 0.5f, 2.0f));
     ink();
@@ -3027,6 +3038,10 @@ static void world_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
     if (K.world == W_WATCH) {
         watch_band(px, (int32_t)y0, (int32_t)rows);
+        return;
+    }
+    if (K.world == W_VOID) {
+        void_band(px, (int32_t)y0, (int32_t)rows);
         return;
     }
     if (K.world == W_TUBE) {

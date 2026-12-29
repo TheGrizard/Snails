@@ -105,7 +105,10 @@ between. Arches are the doorway's height by how far from its middle. Candles are
 
 *Rush* (rush.h). 64 rows of 128: each row what sounds, by pitch, let in slowly and written at the far end. A dot's distance from the line gives, by table, how far down it is and how wide it is there. 4.9 million a frame.
 
-*Tube* (tube.h). fb holds a crayon (24) and how hard it was pressed (8). There is wax only where the paper stands up: a 64 x 64 of its tooth, drawn out along the stroke. All of it is drawn afresh each frame, some 100 000 dots, in 2.2 million.
+*Void* (void.h). A bent passage seen from inside: how far the walls are goes only by the column, how far the floor and what is overhead only by the row (a stair: the first tread that covers it), so 480 distances a frame, and each dot takes
+the nearer. The torch is two bells, across times down. 3 million a frame. *Hollow* (hollow.h) leads it: which of the four rooms, and each step.
+
+*Tube* (tube.h). fb holds a crayon (24) and how hard it was pressed (8). There is wax only where the paper stands up: a 64 x 64 of its tooth, drawn out along the stroke. What is trodden on the platform is kept by itself (29 KB) and loses wax a dot at a time, all of it in some 50 s. The rest is drawn afresh each frame, in 2.6 million.
 Outlines are redrawn by another hand 4.5 times a second; the wax only slides a dot along its stroke, or it flickers. A train going faster than 34 dots a second is only stripes.
 
 Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle

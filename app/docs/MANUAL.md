@@ -63,11 +63,11 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION or TUBE. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE or VOID. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER or NIGHT (night shift). The last, **DREAM**, never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot. The shell you are on dissolves into its other self.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift) or HOLLOW. The last, **DREAM**, never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -146,7 +146,18 @@ other's. A picture on a wall is of the last place you were in. Things you have p
 
 ### TUBE
 
-An underground station, in wax crayon. A train comes every half a minute or so; people get off and people get on. While it stands there something on the wall behind it is changed.
+An underground station, in wax crayon. A train comes every half a minute or so. Nobody is seen; but wherever somebody has walked, to the doors or from them, there are footprints in a colour of their own, over other people's, and they
+wear away. While the train stands there something on the wall behind it is changed.
+
+### VOID and HOLLOW
+
+Bare walls, one weak torch and nothing else. The place changes size while you are in it: a passage, a hall where there is only floor, a hole to crawl through, and a stair that goes down and round for a long time. HOLLOW is its sound and
+leads the picture: soft footsteps, and the echo that tells you how large it has become before you can see it; the air of the place; in the largest rooms a few long notes. Sometimes you stop to listen. **It is dark and lonely, and
+meant to be a little frightening, though never sudden.**
+
+### ALOFT by night
+
+The flight goes round from day to night and back in about eight minutes, and may begin at either. By night there are lit towns and farms, and cars along the lanes.
 
 ### WATCH, the memory game
 

@@ -11,6 +11,7 @@ static uint32_t film_next(void)                      /* what next: not what ther
         return n;
     }
     if (w != W_RUSH && F.was[0] != W_RUSH && F.was[1] != W_RUSH && F.count && unit() < 0.16f) n = W_RUSH;          /* (very fast, to somewhere else) */
+    else if (w != W_VOID && F.was[0] != W_VOID && F.count > 1u && unit() < 0.06f + 0.012f * (float)(F.deep > 9u ? 9u : F.deep)) n = W_VOID;           /* (the further in, the likelier) */
     else if (w == W_TUBE && unit() < 0.5f) n = unit() < 0.5f ? W_HOUSE : W_MAZE;
     else if (MAZY(w) && unit() < 0.35f) n = w == W_MAZE ? W_HOUSE : W_MAZE;             /* (round a corner it is the other) */
     else if (MAZY(w) && unit() < 0.5f) n = W_WOOD;
@@ -35,6 +36,8 @@ static void film_live(int glimpse)
     F.phase = F_LIVE;
     F.t = 0.0f;
     F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
+    if (K.world == W_VOID && !glimpse)
+        F.left += 40.0f;                             /* (it is long. That is what it is) */
     if (K.world == W_WATCH || K.world == W_TUBE)
         F.left += 14.0f;                             /* (its rooms take their time; so does a train) */
     if (K.world == W_RUSH)
@@ -92,7 +95,7 @@ static void film(const view_t *v, float dt)
         if (!now && F.left > -14.0f)
             return;
         F.next = film_next();
-        F.by = MAZY(K.world) && now ? BY_CORNER : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : BY_MELT;
+        F.by = MAZY(K.world) && now ? BY_CORNER : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : BY_MELT;
         F.side = K.dout == ((K.din + 1) & 3) ? 1.0f : -1.0f;
         F.g = F.linger = 0.0f;
         still_begin();
@@ -106,10 +109,13 @@ static void film(const view_t *v, float dt)
         F.t = F.g = F.pan = F.hole = 0.0f;
         F.zoom = F.hard = 1.0f;
         F.cx = F.cy = 120.0f;
-        if (F.by == BY_WINDOW && K.world == W_TUBE) {            /* in at the doors, if they are open; or into the map, or a poster */
+        if (F.by == BY_WINDOW && K.world == W_VOID) {            /* (that door) */
+            if (!void_door(&F.cx, &F.cy))
+                F.by = BY_MELT;
+        } else if (F.by == BY_WINDOW && K.world == W_TUBE) {            /* in at the doors, if they are open; or into the map, or a poster */
             const int doors = M.tube.open > 0.5f;
             F.cx = doors ? unit() < 0.5f ? 55.0f : 185.0f : M.tube.x > 200.0f || M.tube.x < -600.0f ? unit() < 0.5f ? 151.0f : 213.0f : 81.0f;
-            F.cy = doors ? 108.0f : 92.0f;
+            F.cy = doors ? 70.0f : 58.0f;
         } else if (F.by == BY_WINDOW && K.world != W_RUSH)
             find_window();
     }
@@ -203,6 +209,7 @@ static void lurk(void)
     case W_WOOD: F.tall = 44.0f * more; F.y = M.wood.hor + 14.0f; F.vx = 0.0f; break;                        /* one tree too many */
     case W_SUNKEN: F.tall = 52.0f * more; F.y = 196.0f; F.vx *= 0.4f; break;
     case W_ALOFT: F.blob = 1u; F.tall = 17.0f * more; F.y = span_(130.0f, 200.0f); F.vx *= 1.5f; break;         /* another one, flying as fast as we do */
+    case W_VOID: F.tall = 150.0f; F.y = 226.0f; F.x = 120.0f - 46.0f * (M.hole.bend >= 0.0f ? 1.0f : -1.0f) + 12.0f * both(); F.vx *= 0.3f; break;               /* on the wall the stair goes round */
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
     }
 }

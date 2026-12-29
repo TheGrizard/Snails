@@ -63,11 +63,16 @@ wait 12000
 shot tube.png
 turn K1 1
 expect picture 14
+wait 14000
+shot void.png
 turn K1 1
-expect picture 14
+expect picture 15
+turn K1 1
+expect picture 15
 wait 14000
 expect vol 100
 shot film.png
+turn K1 -1
 turn K1 -1
 turn K1 -1
 turn K1 -1
@@ -322,6 +327,17 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 14000
+expect sound 10
+expect vol 100
+shot hollow.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
 wait 100
 expect dream 1
 # DREAM: left alone, it becomes others, and is never silent in between
@@ -339,6 +355,7 @@ tap GLO
 wait 300
 expect page 2
 # SOUND at REC PICKS (the first, before DRONE): each new shell another sound
+turn K3 -1
 turn K3 -1
 turn K3 -1
 turn K3 -1
