@@ -39,7 +39,7 @@ static uint32_t film_next(void)                      /* what next: not what ther
 }
 static void film_live(int glimpse)
 {
-    F.now = 0u;
+    F.now = F.hold = F.round_ = 0u;
     F.phase = F_LIVE;
     F.t = 0.0f;
     F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
@@ -90,6 +90,32 @@ static void film_count(void)
     F.was[0] = K.world;
     F.count++;
 }
+/* a picture on the wall of the maze, straight ahead: how large its half is on the screen; 0, there is none there. near, far: how many blocks off it may be */
+static float hanging(float near_, float far_, float *y)
+{
+    const float dx = round_((float)F.pic_x + 0.5f + 0.5f * (float)DX[F.pic_d & 3] - K.mx), dy = round_((float)F.pic_y + 0.5f + 0.5f * (float)DY[F.pic_d & 3] - K.my);
+    float z, s;
+    if (F.pic < 0)
+        return 0.0f;
+    z = dx * (float)DX[F.pic_d] + dy * (float)DY[F.pic_d];
+    if (z < near_ || z > far_ || fm_fabsf(dx * (float)DY[F.pic_d]) + fm_fabsf(dy * (float)DX[F.pic_d]) > 0.12f || fm_fabsf(turn_to(K.tilt, 0.25f * (float)F.pic_d)) > 0.012f)
+        return 0.0f;
+    s = K.foc / z;
+    *y = 119.5f - 0.05f * s;
+    return PIC * s;
+}
+/* what has shrunk is to hang somewhere: where that is */
+static void film_hang(void)
+{
+    float y = 120.0f, h = 0.0f;
+    F.sx = 120.0f;
+    if (MAZY(K.world))
+        h = hanging(0.1f, 9.0f, &y);
+    else if (K.world == W_WATCH && F.hold)
+        h = watch_place(M.watch.first ? M.watch.next : M.watch.now, 1u, &F.sx, &y);
+    F.sy = y;
+    F.small = h > 0.0f ? h * 0.91f * (1.0f / 120.0f) : 0.0f;
+}
 static int film_ready(void) { return F.t >= 9.0f || !(F.frames < 3u || (F.world == W_WATCH && M.watch.first) || (F.world == W_LIDS && F.t < 1.2f)); }          /* (can it be seen yet) */
 static OWN_FN void film(const view_t *v, float dt)
 {
@@ -107,9 +133,25 @@ static OWN_FN void film(const view_t *v, float dt)
         F.left -= dt * fm_clampf(v->pace, 0.7f, 1.5f);
         if (F.left > 0.0f && !F.now)
             return;
+        if (MAZY(K.world) && !F.now && still.ok && !MAZY(still.world) && !F.want) {      /* a picture on the wall of what was before: towards it, and in ("zoom into a picture on a wall") */
+            float y, h = hanging(0.75f, 1.35f, &y);
+            if (F.pic < 0)
+                F.pic_t = 0.0f;                      /* (there is to be one, at the end of the next stretch) */
+            else if (h > 0.0f && F.pic_lit > 0.6f) {
+                F.next = still.world;
+                F.back = 99u;
+                F.g = F.linger = 0.0f;
+                F.phase = F_DIVE;                    /* up to it, instead of round the corner; until there is nothing else to be seen */
+                F.t = 0.0f;
+                F.near_z = F.dive = PIC * K.foc / h;
+                F.cx = F.cy = 120.0f;
+                return;
+            } else if (F.left > -26.0f)
+                return;
+        }
         /* the cut waits for its moment: in the maze a corner, elsewhere the bottom of a breath; not for ever */
         now = MAZY(K.world) ? K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along > 0.12f && K.along < 0.45f : K.world == W_LIFT ? M.lift.ph == 3u && M.lift.t > 1.5f : K.tide < 0.35f;
-        if (!now && F.left > (K.world == W_LIFT ? -30.0f : -14.0f) && !F.now)
+        if (!now && F.left > (K.world == W_LIFT ? -30.0f : MAZY(K.world) ? -40.0f : -14.0f) && !F.now)
             return;
         F.next = film_next();
         if (MAZY(K.world) && MAZY(F.next)) {         /* the same building: we only walk on, and round some corner before long it is the other one (era_on) */
@@ -121,8 +163,9 @@ static OWN_FN void film(const view_t *v, float dt)
             F.left += glimpse ? 0.0f : 25.0f;
             return;
         }
-        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || K.world == W_LIFT || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : unit() < 0.35f ? BY_DARK : BY_MELT;
+        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || K.world == W_LIFT || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : (F.next == W_WATCH || MAZY(F.next)) && unit() < 0.8f ? BY_BACK : K.world == W_WATCH && !M.watch.first && unit() < 0.75f ? BY_WINDOW : unit() < 0.35f ? BY_DARK : BY_MELT;
         F.g = F.linger = 0.0f;
+        F.round_ = F.by == BY_WINDOW && K.world == W_RUSH;       /* ("zoom cuts from the rush should be round") */
         F.now = 0u;
         still_begin();
         F.phase = F.by == BY_DARK ? F_DIM : F_TAKE;
@@ -147,14 +190,42 @@ static OWN_FN void film(const view_t *v, float dt)
         film_live(F.back != 99u);
         return;
     }
+    if (F.phase == F_DIVE) {
+        const float e = soft_(F.t * 1.7f - 3.9f);
+        F.dive = F.near_z + (0.35f - F.near_z) * soft_(F.t * 0.40f);
+        F.by = BY_BACK;
+        F.hard = 1.0f;
+        film_hang();
+        F.sx = 120.0f;
+        F.sy += (120.0f - F.sy) * e;
+        F.zoom = fm_maxf(F.small, 0.2f);
+        F.zoom += (1.03f - F.zoom) * e;
+        F.g = soft_(F.t * 1.3f - 2.1f);
+        if (F.t < 2.95f)
+            return;
+        F.world = F.next;                            /* and that is where we are */
+        film_count();
+        F.g = 1.0f;
+        F.zoom = 1.0f;
+        F.cx = F.cy = 120.0f;
+        F.by = BY_MELT;
+        born(K.seed);
+        F.phase = F_HOLD;
+        F.frames = 0u;
+        F.left = F.t = 0.0f;
+        return;
+    }
     if (F.phase == F_TAKE) {
         if (still.cap)
             return;
         F.phase = F_MELT;
         F.t = F.g = F.hole = 0.0f;
         F.zoom = F.hard = 1.0f;
-        F.cx = F.cy = 120.0f;
-        if (F.by == BY_WINDOW && K.world == W_VOID) {            /* (that door) */
+        F.cx = F.cy = F.sx = F.sy = 120.0f;
+        if (F.by == BY_WINDOW && K.world == W_WATCH) {    /* a window, if the room has one; or a door, or whatever hangs there */
+            if (watch_place(M.watch.now, 0u, &F.cx, &F.cy) <= 0.0f)
+                find_window();
+        } else if (F.by == BY_WINDOW && K.world == W_VOID) {            /* (that door) */
             if (!void_door(&F.cx, &F.cy))
                 F.by = BY_MELT;
         } else if (F.by == BY_WINDOW && K.world == W_TUBE) {            /* in at the doors, if they are open; or into the map, or a poster */
@@ -177,6 +248,7 @@ static OWN_FN void film(const view_t *v, float dt)
             return;
         F.world = F.next;                            /* behind it, the next */
         film_count();
+        F.hold = F.by == BY_BACK;
         born(K.seed);
         F.phase = F_HOLD;
         F.frames = 0u;
@@ -203,13 +275,18 @@ static OWN_FN void film(const view_t *v, float dt)
     if (F.by == BY_WINDOW) {
         const float t = F.left + F.t;
         F.zoom = (1.0f + 0.10f * t * t) * fm_expf(0.55f * F.t);
-        F.hole = 2.0f * F.zoom - 2.0f + 6.0f * F.t;
+        F.hole = 2.0f * F.zoom - 2.0f + (F.round_ ? 16.0f : 6.0f) * F.t;
         if (F.hole < 170.0f)
             return;
         F.g = 0.0f;
     } else if (F.by == BY_BACK) {
-        F.zoom = 0.14f + 0.90f * (1.0f - soft_(F.t * 0.22f));
-        F.g = 1.0f - soft_(F.t * 0.35f - 1.05f);
+        const float t = soft_(F.t * 0.24f);          /* it gets small, and it is a picture, and hangs on the wall there; and we go on. (Where there is no wall for it, it only goes) */
+        film_hang();
+        F.sx = 120.0f + (F.sx - 120.0f) * t;
+        F.sy = 120.0f + (F.sy - 120.0f) * t;
+        F.zoom = (F.small > 0.0f ? F.small : 0.14f) + (1.04f - (F.small > 0.0f ? F.small : 0.14f)) * (1.0f - t);
+        F.pic_lit = F.small > 0.0f ? 1.0f : F.pic_lit;
+        F.g = 1.0f - soft_(F.t * 0.8f - 3.45f);
         if (F.g > 0.0f)
             return;
     } else {
@@ -246,6 +323,7 @@ static void lurk(void)
     case W_WOOD: F.tall = 44.0f * more; F.y = M.wood.hor + 14.0f; F.vx = 0.0f; break;                        /* one tree too many */
     case W_SUNKEN: F.tall = 52.0f * more; F.y = 196.0f; F.vx *= 0.4f; break;
     case W_ALOFT: F.blob = 1u; F.tall = 17.0f * more; F.y = span_(130.0f, 200.0f); F.vx *= 1.5f; break;         /* another one, flying as fast as we do */
+    case W_SHORE: F.tall = 150.0f; F.y = 262.0f; F.x = 120.0f + 60.0f * both(); F.vx *= 0.4f; break;           /* long, on the sand: behind us the sun is low */
     case W_LIFT: F.tall = 128.0f; F.y = 226.0f; F.x = 120.0f + (unit() < 0.5f ? -1.0f : 1.0f) * span_(20.0f, 44.0f); F.vx *= 0.2f; break;              /* in the steel of the doors: standing behind us */
     case W_VOID: F.tall = 150.0f; F.y = 226.0f; F.x = 120.0f - 46.0f * (M.hole.bend >= 0.0f ? 1.0f : -1.0f) + 12.0f * both(); F.vx *= 0.3f; break;               /* on the wall the stair goes round */
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */

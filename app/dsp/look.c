@@ -58,6 +58,8 @@ typedef struct { int16_t x, y, dx, dy, sag; uint8_t w0, w1, lo, hi, v, pad; } st
 #define WATCH_NOB 12u
 typedef struct { uint8_t kind, x, y, z, turn, flags; } wob_t;             /* something in one of the rooms that are watched: where, in 5 cm; which way, in 256ths of a turn */
 typedef struct { wob_t ob[WATCH_NOB]; uint8_t kind, flip, lights, open, last, marks, been, spare; } wroom_t;
+typedef struct { float x, y, r, turn, age, g, under; uint8_t on, kind, hue, left, gone; } shell_t_;             /* SHORE: something the water left: where, how large, which way */
+typedef struct { float x, y, g, dir; uint8_t on, side, wet; } step_t_;
 typedef struct { float u, z, v, l; uint32_t far_; } rspark_t;               /* RUSH: a light on it: how far along the line, how far down, how fast */
 typedef struct { float x, y, z, mid, big, c, s; uint8_t kind, who, over; } wit_t;
 typedef struct { float x, y, tx, ty, px, py, way, side, pace, next, wait, size, fresh; uint8_t state, coat, kind; } walker_t;       /* TUBE: somebody; where the last foot fell */
@@ -101,11 +103,12 @@ static LK_POOL union {
     struct { grid_t g; float p[3], way, white, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
     struct { uint8_t tex[128][64], fine[64], dim[64], glow[64], lit[32][64]; uint16_t round_[76][76], out[76][76], lut[2048]; rspark_t spark[64]; int16_t at[64][6][2]; uint8_t wide[64][6], much[64][6]; int32_t cx, cy; uint32_t next, head, left; float own[64], shade[64], soft[64], soft2[64], gone, way, hue, speed, bend; } rush;
     struct { uint32_t was[7], now[7], ph, heard, rides, floor, last, of, lit, up, passed, grain; int32_t n; float t, left, next, fade, open, speed, light; uint16_t lut[256]; } lift;
+    struct { uint8_t cell[64][64]; float out[128], edge[128], reach[128], line[128], age[128], sun[6], x, way, t, day, q, top, step_t, sx, sy, sdir; int32_t col[128], ix; uint32_t n, fell, nput, nstep, nft; int8_t put[8]; shell_t_ sh[16]; step_t_ ft[14]; } shore;
     struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row, even; } tube;
     struct { uint8_t tex[64 * 64], rk[LOOK_W], door[LOOK_W]; float rz[LOOK_W], cz[LOOK_W], up[LOOK_W], mote[30][3]; uint16_t gx[2][LOOK_W], gy[2][LOOK_W], ca[LOOK_W], ra[LOOK_W], lut[64]; int32_t cu[LOOK_W], ru[LOOK_W];
         float lw, h, e, s, slope, bend, bend_to, bx, by, turn_t, left, dim, way, last, foot, len, t, fear, wide; uint32_t room, heard, odd, kind, grain; } hole;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, flick, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
-        uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain; } watch;
+        uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, show; } watch;
 } M;
 static struct {
     uint16_t lut[256];
@@ -1000,6 +1003,7 @@ static void trod(void)
     K.trod[0][0] = (int16_t)K.gx;
     K.trod[0][1] = (int16_t)K.gy;
 }
+static void walk(float by);
 static void maze_born(void)
 {
     uint32_t i, j, k, d, left = (MZ / 2) * (MZ / 2) - 1;
@@ -1096,12 +1100,32 @@ static void maze_born(void)
         lamp_put(i, 1.5f, 5.0f + 0.7f * (float)i);
     while (snail_mark(&q))
         ;
+    if (F.hold && F.phase != F_LIVE)                 /* what we come out of hangs on a wall, and we stand before it */
+        for (i = 0; i < 240u; i++) {
+            const int32_t d_ = K.din, x1 = K.bx + DX[d_], y1 = K.by + DY[d_], t_ = K.plan[0];
+            if (K.dout == d_ && t_ != d_ && AT(x1 + DX[d_], y1 + DY[d_]) && !AT(x1, y1) && !M.maze.sill[((uint32_t)y1 & (MZ - 1u)) * MZ + ((uint32_t)x1 & (MZ - 1u))] && !M.maze.sill[((uint32_t)K.by & (MZ - 1u)) * MZ + ((uint32_t)K.bx & (MZ - 1u))]) {
+                F.pic = 1;
+                F.pic_x = x1 & (MZ - 1);
+                F.pic_y = y1 & (MZ - 1);
+                F.pic_d = d_;
+                F.pic_lit = 1.0f;
+                K.along = 0.55f;
+                for (j = 0; j < NPLACE; j++)         /* (no light on that wall, or right by it) */
+                    if (M.maze.lamp[j].on && fm_fabsf(round_(M.maze.lamp[j].x - (float)x1 - 0.5f)) + fm_fabsf(round_(M.maze.lamp[j].y - (float)y1 - 0.5f)) < 1.3f)
+                        M.maze.lamp[j].on = 0u;
+                walk(0.0f);
+                K.tilt = K.head;
+                break;
+            }
+            K.along = 0.99f;
+            walk(0.02f);
+        }
 }
 /* one step of the walk: in at the middle of one side of a block, out at the middle of another, round in a curve if it turns */
 static void walk(float by)
 {
     float in = 0.25f * (float)K.din, x, y, s;
-    K.along += by * (K.dout == K.din ? 1.0f : K.dout == ((K.din + 2) & 3) ? 0.42f : OLD(K.bx, K.by) ? 0.74f : 0.95f);          /* (the old house has more on its walls: round a corner of it, slower) */
+    K.along += by * (K.dout == K.din ? 1.0f : K.dout == ((K.din + 2) & 3) ? 0.42f : 1.0f + 3.2f * K.along * (1.0f - K.along));          /* (round a corner twice as fast as along: quickest in the middle of it, so that it neither jerks into it nor out. The owner's, of both houses: "can we get the corner turning to be faster") */
     if (K.along >= 1.0f) {
         int32_t i;
         K.along -= 1.0f;
@@ -1640,12 +1664,19 @@ static OWN_FN void maze(const view_t *v, float dt)
     while (snail_mark(&q))
         K.pan += ((float)q.x * (1.0f / 126.0f) - K.pan) * 0.6f;
     ease(&K.drag, fm_clampf(v->pull, -0.45f, 1.0f), dt * (v->pull > K.drag ? 3.0f : 2.0f));
-    walk(fm_minf(dt * v->pace * (0.38f + 0.20f * K.tide) * (1.0f + 0.5f * fm_maxf(K.drag, 0.0f)), 0.2f));
+    walk((F.hold && F.phase != F_LIVE) || F.phase == F_DIVE ? 0.0f : fm_minf(dt * v->pace * (0.38f + 0.20f * K.tide) * (1.0f + 0.5f * fm_maxf(K.drag, 0.0f)), 0.2f));
+    if (F.phase == F_DIVE) {                         /* (into the picture on that wall: straight on) */
+        const int32_t d_ = F.pic_d & 3;
+        const float mx_ = (float)F.pic_x + 0.5f + (0.5f - F.dive) * (float)DX[d_], my_ = (float)F.pic_y + 0.5f + (0.5f - F.dive) * (float)DY[d_];
+        K.mx = K.mx + round_(mx_ - K.mx);
+        K.my = K.my + round_(my_ - K.my);
+        K.head = 0.25f * (float)d_;
+    }
     {
         float was = K.tilt, sw;
-        K.tilt += turn_to(K.tilt, K.head) * fm_minf(dt * 3.0f * fm_maxf(v->pace, 1.0f), 1.0f);        /* the eyes, a little after the feet */
+        K.tilt += turn_to(K.tilt, K.head) * fm_minf(dt * 4.0f * fm_maxf(v->pace, 1.0f), 1.0f);        /* the eyes, a little after the feet */
         sw = fm_fabsf(K.tilt - was) / fm_maxf(dt, 0.001f);                                            /* (turns a second) */
-        ease(&K.blur, 1.0f / (1.0f + 380.0f * sw * sw + 0.5f * fm_maxf(v->pace - 1.0f, 0.0f)), dt * 9.0f);
+        ease(&K.blur, 1.0f / (1.0f + 420.0f * sw * sw + 0.5f * fm_maxf(v->pace - 1.0f, 0.0f)), dt * 9.0f);
     }
     K.tilt -= fm_floorf(K.tilt);
     {
@@ -2883,6 +2914,7 @@ static OWN_FN void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 #include "watch.h"
 #include "rush.h"
 #include "lift.h"
+#include "shore.h"
 #include "tube.h"
 #include "void.h"
 #include "story.h"
@@ -2906,6 +2938,8 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
         return W_VOID;
     if ((seed * 2246822519u >> 12) % 9u == 0u)
         return W_LIFT;
+    if ((seed * 3432918353u >> 12) % 9u == 0u)
+        return W_SHORE;
     if (DEAL[((seed * 2654435769u) >> 13) & 15u] == W_MAZE && seed >> 9 & 1u)
         return W_HOUSE;
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
@@ -2965,6 +2999,7 @@ static OWN_FN void born(uint32_t seed)
     else if (K.world == W_TUBE) tube_born();
     else if (K.world == W_VOID) void_born();
     else if (K.world == W_LIFT) lift_born();
+    else if (K.world == W_SHORE) shore_born();
     if (!MAZY(K.world))                           /* (the drowned city says where its own are, each frame) */
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -3030,6 +3065,7 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_TUBE) station(v, slow);
     else if (K.world == W_VOID) void_(v, slow);
     else if (K.world == W_LIFT) lift(v, slow);
+    else if (K.world == W_SHORE) shore(v, slow);
     else lids(v, slow);
     inks_on(slow * fm_clampf(v->pace, 0.5f, 2.0f));
     ink();
@@ -3057,6 +3093,10 @@ static void world_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
     if (K.world == W_WATCH) {
         watch_band(px, (int32_t)y0, (int32_t)rows);
+        return;
+    }
+    if (K.world == W_SHORE) {
+        shore_band(px, (int32_t)y0, (int32_t)rows);
         return;
     }
     if (K.world == W_LIFT) {

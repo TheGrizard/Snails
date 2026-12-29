@@ -71,6 +71,9 @@ lines of a flow past a disc. Somebody is a patch where cuts are narrower: tall a
 6.5 s, only where the path bends enough, with its shadow away from the moon; every 13 to 26 s at most. Trunks within three units close up, black, as they
 pass: white cuts going by there flickered.
 
+*Shore* (shore.h): how far the water is, how far it has been and how long ago, for every other column; and from that, a dot in four, sand, wet sand, water by its depth, the light in it and the foam (both from
+one small world of cells, 64 x 64). The shells and the footprints are drawn over, dot by dot. Its sound (surf.h) goes by the same breath.
+
 *Lift* (lift.h): the lift is drawn once, light and dark only, a byte a dot; then only the number, the doors and what is behind them are worked out, each floor asked for a dot at a time. The sound
 (muzak.h) leads: going, stopping, its doors opening, open, shutting.
 
@@ -102,7 +105,7 @@ spots a room (SPOT), and is moved between them. What changes is decided when a r
 
 *The film* (film.h, story.h). There is memory for one picture at a time, so of the one that is left a still is kept: 80 x 80 dots in sixteen colours of its own (chosen from 400 of its dots, each time the one least like any chosen, then
 moved to the middle of those nearest it), 3.2 KB, taken over two frames as the picture goes by to the screen. Laid over at the screen's size, between its dots, it is a ghost out of focus. A cut: the still comes up over the picture (1 s),
-the next is born behind it, unseen, and is given as long as it needs; then the still goes, by melting, through a hole that grows out of a small light (a window), or by getting small. The
+the next is born behind it, unseen, and is given as long as it needs; then the still goes, by melting, through a hole that grows out of a small light (a window), or by getting small: then it is a picture, and comes to hang on the wall we stand before (or on the board in one of the watched rooms). And in the maze and the old house, where what was before hangs at the end of a stretch, it is walked up to, and in. The
 same still hangs on the maze's walls. WATCH's rooms are kept while the film is elsewhere, and changed. The story: how near (0 to 1, up over some 20 minutes, kept in the settings), a base that each REC raises, and a soft dark laid over the
 picture for 13 to 24 s now and then. At 1 the picture goes dark and the app grows the first shell again.
 

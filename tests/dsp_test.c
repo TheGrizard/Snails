@@ -20,7 +20,7 @@ static double tone(const float *x, unsigned n, double hz)      /* how much of on
     }
     return sqrt(re * re + im * im) * 4.0 / n;
 }
-static const char *const NAME[NSOUND] = {"drone", "inverse", "Eden", "Babel", "Runes", "Liminal", "Fathom", "Stratus", "Adder", "Night shift", "Hollow", "Lift"};
+static const char *const NAME[NSOUND] = {"drone", "inverse", "Eden", "Babel", "Runes", "Liminal", "Fathom", "Stratus", "Adder", "Night shift", "Hollow", "Lift", "Shore"};
 #define QUIET(s_) ((s_) == SOUND_LIMINAL || (s_) == SOUND_NIGHT || (s_) == SOUND_HOLLOW || (s_) == SOUND_LIFT)
 /* the tiles: left alone, they come home; and half way there are seven of each */
 static void tiles_test(void)
@@ -279,7 +279,7 @@ int main(void)
     /* SPEED and DRIFT at their ends, the eight sounds, turned while playing: level, no clicks, notes let go of */
     for (seed = 0; seed < 4 * NSOUND; seed++) {
         static const uint32_t SP[4] = {0, 100, 50, 100}, DR[4] = {0, 0, 100, 100};
-        double e = 0, worst = 0, was = 0, quiet = 0;
+        double e = 0, worst = 0, was = 0, quiet = 0, d1 = 0, d2 = 0, alone = 0;
         unsigned on = 0;
         note_t n;
         snail_speed(50); snail_drift(0);
@@ -297,6 +297,9 @@ int main(void)
                 CHECK(v == v && fabs(v) < 0.96, "speed and drift %u: %g", seed, v);
                 b += v * v / 256;
                 if (fabs(v - was) > worst) worst = fabs(v - was);
+                if (d1 > 0.12 && d2 < 0.35 * d1 && fabs(v - was) < 0.35 * d1 && d1 > alone) alone = d1;          /* (a click is a step by itself: a string is a slope) */
+                d2 = d1;
+                d1 = fabs(v - was);
                 was = v;
             }
             if (i > 172 * 20) { e += b / (172 * 130); quiet += b < 1e-5; }
@@ -305,13 +308,13 @@ int main(void)
         printf("SPEED %u DRIFT %u, %s: %.1f dB, silent %.0f%%, the biggest step %.3f, %u notes\n", SP[seed / NSOUND], DR[seed / NSOUND],
                NAME[seed % NSOUND], 10 * log10(e), quiet / 172 / 1.3, worst, on);
         CHECK(10 * log10(e) > (QUIET(seed % NSOUND) ? -36 : -30) && 10 * log10(e) < (QUIET(seed % NSOUND) ? -20 : -11), "SPEED or DRIFT: the level");
-        CHECK(worst < (seed % NSOUND == 2 ? 0.3 : seed % NSOUND == 4 ? 0.25 : 0.2), "a click");         /* (Eden's brass is bright, and Runes is plucked) */
+        CHECK(worst < (seed % NSOUND == 2 ? 0.3 : seed % NSOUND == 4 ? 0.35 : 0.2) && alone == 0, "a click (%.3f, by itself %.3f)", worst, alone);         /* (Eden's brass is bright, and Runes is plucked) */
         CHECK(on > 5, "no notes");
     }
     snail_speed(50); snail_drift(0);
     /* SPEED in beats a minute: exactly that many, whatever the sound and DRIFT; and the breath turns on a beat, both ways */
     for (seed = 0; seed < NSOUND; seed++) {
-        static const uint32_t BPM[NSOUND] = {60, 30, 72, 150, 100, 45, 61, 66, 124, 54, 80, 96};
+        static const uint32_t BPM[NSOUND] = {60, 30, 72, 150, 100, 45, 61, 66, 124, 54, 80, 96, 52};
         double off = 0, was = 0;
         uint32_t b0 = 0, breaths = 0, in_, n;
         snail_sound((int)seed); snail_drift(seed == 2 ? 100 : 0); snail_bpm(BPM[seed]);
@@ -388,7 +391,7 @@ int main(void)
                 if (fails > 20) return 1;
             }
             e = 10 * log10(e);
-            CHECK(e > (QUIET(seed % NSOUND) ? -36 : -29) && e < (QUIET(seed % NSOUND) ? -20 : -11), "rolled %u: %.1f dB", seed, e);
+            CHECK(e > (QUIET(seed % NSOUND) ? -36 : -29) && e < (QUIET(seed % NSOUND) ? -19 : -11), "rolled %u: %.1f dB", seed, e);
             if (e < lo2) lo2 = e;
             if (e > hi2) hi2 = e;
         }

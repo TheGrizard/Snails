@@ -557,6 +557,11 @@ static uint32_t wsight(int32_t px, int32_t py, float ax, float ay)
         l = 0.55f;
     } else if (h.shade) {
         l = (float)h.shade * (1.0f / 255.0f);
+        if (h.shade == 235u && r->kind == R_MEETING && V_.show && fm_fabsf(p[1] - 2.4f) < 0.49f && fm_fabsf(p[2] - 1.46f) < 0.49f) {              /* (or somebody has left on it what there was before) */
+            const float s = (p[1] - 2.4f) * (1.0f / 0.98f);
+            const uint32_t c = still_dot(0.5f + (r->flip ? s : -s), 0.5f - (p[2] - 1.46f) * (1.0f / 0.98f));
+            return (uint32_t)clamp_((int32_t)(6.0f + 2.1f * (float)shade_of(c)), 0, 63);
+        }
         if (h.shade == 235u && r->kind == R_MEETING) {           /* what is on the board: somebody is counting */
             const float s = p[1] - 1.62f, z = p[2] - 1.62f;
             const int32_t n = (int32_t)fm_floorf(s * 11.0f), row = z < 0.0f ? 1 : 0;
@@ -910,7 +915,11 @@ static void next_room(void)
         V_.turns = V_.nbag = V_.come = 0u;
     }
     V_.wait -= V_.wait != 0u;
-    if (V_.turns < NROOM)                            /* first they are all shown */
+    if (V_.at != -1)
+        V_.show = 0u;
+    if (V_.show)                                     /* (we have come out of what is on the board in there) */
+        best = R_MEETING;
+    else if (V_.turns < NROOM)                       /* first they are all shown */
         best = V_.turns;
     else if (!V_.end && V_.turns > 19u && !V_.wait && V_.come < NWAY && WAY[V_.come].room != V_.now)
         best = WAY[V_.come].room;
@@ -950,6 +959,26 @@ static void next_room(void)
     V_.at = 0;
     room_light();
 }
+/* where on the screen something in that room is: 0, a window, or a door, or what hangs there; 1, what may be on the board. How large its half is; 0, it isn't to be seen */
+static float watch_place(uint32_t n, uint32_t board, float *x, float *y)
+{
+    static const float AT[NROOM][4] = {{1.5f, 6.95f, 1.45f, 0.55f}, {2.1f, 5.15f, 1.84f, 0.36f}, {4.0f, 1.45f, 1.52f, 0.42f}, {6.13f, 2.4f, 1.46f, 0.49f}, {2.0f, 4.2f, 1.45f, 0.50f}, {0.0f, 3.4f, 1.5f, 0.50f}};
+    const uint32_t k = n < NROOM ? V_.room[n].kind : 0u;
+    const place_t *q = &PLACE[k];
+    const float *p = AT[k], c = cosine(q->yaw), s = sine(q->yaw), a = 1.0f / fm_sqrtf(1.0f + q->dip * q->dip), dx = p[0] - q->cam[0], dy = p[1] - q->cam[1], dz = p[2] - q->cam[2];
+    const float on = (c * dx + s * dy + q->dip * dz) * a, u = (s * dx - c * dy) / fm_maxf(on, 0.1f), v = (-dz + q->dip * (c * dx + s * dy)) * a / fm_maxf(on, 0.1f);
+    float z = q->zoom;
+    uint32_t i;
+    if (n >= NROOM || on < 0.3f || (board && k != R_MEETING))
+        return 0.0f;
+    for (i = 0; i < 6u; i++)                         /* (the glass bends it: how much goes by where it is) */
+        z = q->zoom * (0.88f + 0.15f * (u * u + v * v) / (z * z));
+    *x = 120.0f + 120.0f * (V_.room[n].flip ? -u : u) / z;
+    *y = 120.0f + 120.0f * v / z;
+    if (*x < 14.0f || *x > 226.0f || *y < 14.0f || *y > 226.0f)
+        return 0.0f;
+    return 120.0f * p[3] / (on * z);
+}
 /* ------------------------------------------------------------------- the picture --- */
 /* gone from for a while (the film): the rooms are as they were left. Or nearly */
 static void watch_keep(void)
@@ -984,6 +1013,8 @@ static void watch_born(void)
         V_.tone = F.kept.tone;
         V_.owed = 2u;                                /* (while nobody was looking) */
     }
+    V_.show = F.hold && still.ok;
+    V_.at = V_.show ? -1 : 0;
     next_room();
     V_.left = 0.0f;
     V_.heard = 0xFFFFFFFFu;

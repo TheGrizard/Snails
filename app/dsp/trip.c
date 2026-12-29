@@ -205,6 +205,8 @@ uint32_t shell_sound(uint32_t seed)
         return SOUND_HOLLOW;
     if (((h ^ h >> 9) * 0x9E3779B1u >> 9) % 8u == 0u)
         return SOUND_LIFT;
+    if (((h ^ h >> 8) * 0xC2B2AE35u >> 9) % 8u == 0u)
+        return SOUND_SHORE;
     return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % SOUND_FATHOM;
 }
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
@@ -248,6 +250,12 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
         fx[FX_SIZE] = (uint8_t)(66u + pick(&d, 35));
         fx[FX_TAPE] = (uint8_t)pick(&d, 18);
         fx[FX_GRAIN] = (uint8_t)pick(&d, 8);
+    }
+    if (sound == SOUND_SHORE) {                              /* out of doors; the notes further off than the water */
+        fx[FX_SPACE] = (uint8_t)(30u + pick(&d, 28));
+        fx[FX_SIZE] = (uint8_t)(55u + pick(&d, 40));
+        fx[FX_TAPE] = (uint8_t)pick(&d, 30);
+        fx[FX_GRAIN] = (uint8_t)pick(&d, 16);
     }
     if (sound == SOUND_LIFT) {                               /* (it has a room of its own on every floor) */
         fx[FX_SPACE] = (uint8_t)(24u + pick(&d, 26));

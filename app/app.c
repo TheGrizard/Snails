@@ -40,11 +40,11 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI, PG_GLO2 };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW", "LIFT"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW", "LIFT", "SHORE"};
 /* PICTURE's choices, in the owner's order. (0 was REC PICKS: "let's remove rec picks I don't think we need it if auto is playing and you can press rec to move to the next scene") */
-#define NPICTURE 17
-static const char *const PICTURE[NPICTURE] = {"", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO", "LIFT"};
-static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, W_VOID, LOOK_FILM, W_LIFT};
+#define NPICTURE 18
+static const char *const PICTURE[NPICTURE] = {"", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO", "LIFT", "SHORE"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, W_VOID, LOOK_FILM, W_LIFT, W_SHORE};
 /* (the numbers are what is stored, and stay. The knob's order: AUTO, and then each: the owner's, "I want film and dream to be the first of each modes and call them something more obvious like auto") */
 #define P_AUTO 15u
 static int32_t knob_of(uint32_t p) { return p == P_AUTO ? 0 : p < P_AUTO ? (int32_t)p : (int32_t)p - 1; }
@@ -232,8 +232,12 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 #define SOUND_PICKS 255u                 /* (what was REC PICKS: AUTO, now) */
 #define SOUND_DREAM 254u                 /* (a number no sound will ever have: it is what is stored) */
 static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : "AUTO"; }
-static uint32_t sound_of(uint32_t seed) { return set.sound < NSOUND ? set.sound : shell_sound(seed); }
-static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : sound == SOUND_LIFT ? W_LIFT : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
+static uint32_t sound_of(uint32_t seed)  /* (AUTO begins with the shell's own; but never with BABEL, which wants the effects all to itself, and would leave them turned about) */
+{
+    const uint32_t own = shell_sound(seed);
+    return set.sound < NSOUND ? set.sound : own == SOUND_BABEL ? SOUND_STRATUS : own;
+}
+static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : sound == SOUND_LIFT ? W_LIFT : sound == SOUND_SHORE ? W_SHORE : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
 static uint32_t world_of(uint32_t seed) { return belongs(sound_of(seed)) >= 0 ? (uint32_t)belongs(sound_of(seed)) : look_world(seed); }
 static void ways(uint32_t seed)          /* the picture and the sound that shell is to have. (Some belong together: where both are AUTO, the one brings the other) */
 {
@@ -429,7 +433,7 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
     }
     p = (set.sound == SOUND_DREAM ? 0 : (int32_t)set.sound + 1) + k3;    /* (AUTO, and each) */
     if (k3 && p >= 0 && p <= (int32_t)NSOUND) {
-        const uint32_t seed = ui.want ? ui.want_seed : snail_seed(), was = sound_of(seed);
+        const uint32_t seed = ui.want ? ui.want_seed : snail_seed(), was = ui.want ? sound_of(seed) : (uint32_t)snail_sounds();        /* (what is heard: at AUTO that isn't the shell's own for long. It was asked for the shell's, and one turn in twelve did nothing) */
         uint32_t is;
         p = !p ? (int32_t)SOUND_DREAM : p - 1;
         set.sound = (uint8_t)p;
@@ -619,7 +623,8 @@ static void input(void)
         if (fresh)
             roll_fx(ui.want_seed);
         ways(ui.want_seed);
-        snail_new(ui.want_seed);
+        if (!snail_new(ui.want_seed))        /* (just that moment it became another by itself: then as soon as it has) */
+            return;
         ui.peak = 0;
         ui.want = 0;
         ui.saved = 0;
@@ -821,7 +826,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
             number(n, all - in);
             text(186, top + 27, &FONT_XS, n, val);
         } else
-            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_LIFT ? "MIND THE DOORS" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
+            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_LIFT ? "MIND THE DOORS" : now_ == SOUND_SHORE ? "THE SEA BREATHES WITH YOU" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
         text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         text(126, top + 50, &FONT_XS, "SOUND", lab);

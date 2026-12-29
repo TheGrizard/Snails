@@ -14,10 +14,12 @@
 #define SW 80
 typedef struct { uint8_t p[SW * SW / 2]; uint16_t pal[16]; uint8_t lum[16]; uint8_t world, ok, cap; uint16_t some[400]; } still_t;
 static LK_POOL still_t still __attribute__((aligned(4)));
-enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK };
+enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK, F_DIVE };
 enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK };
 static LK_POOL struct {
     /* the film */
+    uint32_t round_, hold;               /* a hole that is round; and in the maze we stand still, until what we came out of hangs on its wall */
+    float sx, sy, small, dive, near_z;                /* where on the screen it hangs, and how large (of the screen) */
     uint32_t on, stay, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
     float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */
@@ -161,11 +163,13 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
 {
     uint32_t t[16], i, spread[SW + 1], w[SW + 1];
     uint8_t hx[LOOK_W];                              /* across: how much of the still there is, 0..32 */
-    const float big = 1.0f / (3.0f * F.zoom), away = soft_((F.zoom - 1.0f) * 0.6f), mx = F.by == BY_WINDOW ? F.cx + (120.0f - F.cx) * away : F.cx, my = F.by == BY_WINDOW ? F.cy + (120.0f - F.cy) * away : F.cy;
+    const float big = 1.0f / (3.0f * F.zoom), away = soft_((F.zoom - 1.0f) * 0.6f), mx = F.by == BY_WINDOW ? F.cx + (120.0f - F.cx) * away : F.by == BY_BACK ? F.sx : F.cx, my = F.by == BY_WINDOW ? F.cy + (120.0f - F.cy) * away : F.by == BY_BACK ? F.sy : F.cy;
+    const float r1 = F.hole * 1.12f + 2.0f, r0 = fm_maxf(0.0f, F.hole * 0.80f - 2.0f), ir = 32.0f / (r1 * r1 - r0 * r0 + 1.0f);           /* (round: all of the next within the one, none without the other) */
     const int32_t du = (int32_t)(big * 65536.0f), u0 = (int32_t)((F.cx * (1.0f / 3.0f) + (0.5f - mx) * big - 0.5f) * 65536.0f);
     const uint32_t lit = F.by == BY_WINDOW ? (uint32_t)(int32_t)(32.0f - 25.0f * soft_((F.zoom - 1.6f) * 0.16f)) : 32u;           /* (going in, what is round the window is left in the dark) */
     uint16_t pal[16];
     int32_t x, y;
+    const int32_t mi = (int32_t)(mx + 0.5f);
     for (i = 0; i < 16u; i++)
         pal[i] = (uint16_t)mix565(0u, still.pal[i], lit);
     for (i = 0; i < 16u; i++)
@@ -201,7 +205,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
         w[SW] = w[SW - 1];
         for (x = 0; x < W; x++, u += du) {
             int32_t k = u >> 16;
-            uint32_t p, c, e = (uint32_t)(u >> 11) & 31u, m, h = F.by == BY_WINDOW ? 1024u - (uint32_t)hx[x] * hy : (uint32_t)hx[x] * hy;
+            uint32_t p, c, e = (uint32_t)(u >> 11) & 31u, m, h = F.by == BY_WINDOW && F.round_ ? 1024u - 32u * (uint32_t)(int32_t)fm_clampf((r1 * r1 - (float)((2 * x + 1 - 2 * mi) * (2 * x + 1 - 2 * mi)) * 0.25f - (q - my) * (q - my)) * ir, 0.0f, 32.0f) : F.by == BY_WINDOW ? 1024u - (uint32_t)hx[x] * hy : (uint32_t)hx[x] * hy;
             if (!h)
                 continue;
             if (k < 0 || k > SW - 1) {
