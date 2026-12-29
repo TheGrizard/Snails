@@ -64,7 +64,7 @@ static const uint32_t LINE[8] = {593, 727, 853, 991, 1117, 1267, 1399, 1559};
 static const uint32_t VAST[4] = {2311, 2909, 3527, 4201};
 static const uint32_t APL[6] = {59, 113, 167, 61, 131, 179};
 
-enum { RUN, DISSOLVE, WIPE };
+enum { RUN, DISSOLVE, WIPE, SWAP };
 static struct {
     /* shared with the main loop */
     volatile uint32_t playing, want, cur, clean, sound, fxw[NFX], driftw;
@@ -1665,12 +1665,15 @@ static void allpass(uint32_t k, float *b, float *x)          /* a block at a tim
     }
     E.apos[k] = p;
 }
+/* DREAM: how one sound gives way to the next (below, dreaming) */
+static struct { float t, blur, g, was; uint32_t left, born; } me = {0.0f, 0.0f, 1.0f, 1.0f, 0u, 0u};
+static float deeper(void) { return E.want == 2u || E.state == SWAP || me.g < 1.0f ? me.blur : me.blur * me.blur; }
 /* The vast: what the room gives back goes on into four far longer mirrors, all slowly moving, so it swells up after the
  * sound instead of following it, for eight seconds to most of a minute (SIZE). */
 static void vast(const float *il, const float *ir, float *L, float *R, float amt)
 {
     static float y[4][N];
-    float rt = 8.0f * fm_exp2f(2.5f * E.fxk[FX_SIZE]), in0 = E.vh[0], in1 = E.vh[1], lev = amt * 5.6f / fm_sqrtf(1.0f + rt * 0.16f);
+    float rt = 8.0f * fm_exp2f(2.5f * fm_maxf(E.fxk[FX_SIZE], 0.95f * me.blur)), in0 = E.vh[0], in1 = E.vh[1], lev = amt * 5.6f / fm_sqrtf(1.0f + rt * 0.16f);
     float *b = vast_buf;
     uint32_t i, k;
     E.vmod += 0.071f * DT;
@@ -1728,15 +1731,16 @@ static void space(float *L, float *R)
 {
     const shell_t *s = S();
     static float in[2][N], y[8][N], sum[N];
-    float g, c = 0.86f - 0.42f * s->damp - 0.14f * E.depth, rt = s->space * (0.75f + 0.45f * E.depth);
+    const float fs = 0.42f + 0.30f * deeper();
+    float g, c = 0.86f - 0.42f * s->damp - 0.14f * E.depth, rt = s->space * (0.75f + 0.45f * E.depth) * (1.0f + 1.8f * deeper());
     float nd = 1.0f - 0.38f * E.fxk[FX_SPACE] * E.fx, wet = 0.36f + 0.16f * E.depth, dry = 0.62f - 0.12f * E.depth, hl = E.rhl, hr = E.rhr;
-    float *b = ap_buf, fx = E.fx, dfx = fx_step(), ns = (E.mode == SOUND_INVERSE ? 0.15f : 0.10f) + 0.16f * E.fxk[FX_SPACE];
+    float *b = ap_buf, fx = E.fx, dfx = fx_step(), ns = (E.mode == SOUND_INVERSE ? 0.15f : 0.10f) + 0.16f * E.fxk[FX_SPACE] + 0.34f * deeper();
     static float vl[N], vr[N];
     float to = plain(E.fxk[FX_SPACE]), pl = wet_was, dpl = (to - pl) * (1.0f / FN);
     uint32_t i, k;
     wet_was = to;
     for (i = 0; i < N; i++) {
-        float l = near_l[i] * ns + far_l[i] * 0.42f + send_l[i], r = near_r[i] * ns + far_r[i] * 0.42f + send_r[i];
+        float l = near_l[i] * ns + far_l[i] * fs + send_l[i], r = near_r[i] * ns + far_r[i] * fs + send_r[i];
         hl += (l - hl) * 0.07f;                              /* no low end into the room: no mud */
         hr += (r - hr) * 0.07f;
         in[0][i] = (l - hl) * 0.5f;
@@ -1945,6 +1949,72 @@ static void places(void)
 #include "stratus.h"
 #include "adder.h"
 #include "night.h"
+/* DREAM (the owner's: "regenerate and shift like a fever dream and blur together"). One sound becomes another without a silence between: the room gets larger until there is nothing but the
+ * room, what made the sound goes, and while the room is still full of it everything that made it is grown afresh; that comes up through it, and the room draws in again */
+static void dreaming(void)                               /* once a block */
+{
+    me.was = me.g;
+    if (E.want == 2u) {
+        me.t += DT;
+        me.blur = fm_maxf(me.blur, fm_minf(1.0f, me.t * (1.0f / 5.0f)));
+        me.g = fm_minf(me.g, 1.0f - smooth(fm_clampf((me.t - 5.0f) * (1.0f / 3.0f), 0.0f, 1.0f)));
+        if (E.state == RUN && me.t > 8.05f) {
+            E.state = SWAP;                              /* (nobody asks what sounds, now: for a quarter of a second, so that whoever just did is done) */
+            me.left = 44u;
+        }
+        return;
+    }
+    me.t = 0.0f;
+    if (me.g < 1.0f)
+        me.g = fm_minf(1.0f, me.g + DT * (1.0f / 1.6f));
+    else if (me.blur > 0.0f)
+        me.blur = fm_maxf(0.0f, me.blur - DT * (1.0f / 13.0f));
+}
+static void melted(void)
+{
+    const float lev = E.lev, beat = E.beat, tide = E.tide;
+    hush();
+    E.cur ^= 1u;
+    E.mode = E.sound;
+    born();
+    E.lev = fm_minf(lev, 1.0f);                                         /* (as loud as it was: it finds its own level from there) */
+    if (E.ms <= 0.0f)
+        E.ms = TARGET * TARGET;
+    E.beat = beat;
+    E.tide = tide;
+    E.age = 14.0f;                                       /* (it has been going on for a while) */
+    __asm__ volatile("" ::: "memory");
+    me.born = 1u;
+    E.want = 0;
+    E.state = RUN;
+}
+/* The one a turn behind is not seen only. When it is near there is a note under everything, whatever the sound is: hardly a note, a little different in each ear, that comes and goes slower than a breath */
+static volatile float low_to;
+static float low_g, low_ph[2], low_sw;
+static void low(void)
+{
+    const float hz = S()->root * 0.75f, was = low_g;
+    float g = was, d, k;
+    uint32_t i, e;
+    low_g += (low_to - low_g) * (DT / 5.0f);
+    low_sw += DT * 0.073f;
+    low_sw -= fm_floorf(low_sw);
+    k = 0.62f + 0.38f * isin((uint32_t)(low_sw * 65536.0f) << 16);
+    d = (low_g - was) * (1.0f / (float)N2);
+    for (e = 0; e < 2u; e++) {
+        float *o = e ? outr : outl, p = low_ph[e], dp = (hz + (e ? 0.21f : -0.21f)) * (1.0f / (SN_SR * 2.0f));
+        g = was;
+        for (i = 0; i < N2; i++) {
+            const float a = isin((uint32_t)(p * 65536.0f) << 16);
+            g += d;
+            o[i] += g * k * (0.105f * a + 0.030f * a * a * a);
+            p += dp;
+            p -= p >= 1.0f ? 1.0f : 0.0f;
+        }
+        low_ph[e] = p;
+    }
+}
+void snail_dread(float v) { low_to = v; }
 static void block(void)
 {
     uint32_t i;
@@ -1952,10 +2022,18 @@ static void block(void)
     for (i = 0; i < N; i++)
         near_l[i] = near_r[i] = far_l[i] = far_r[i] = 0.0f;
     for (i = 0; i < NFX; i++)
-        E.fxk[i] += ((float)E.fxw[i] * 0.01f - E.fxk[i]) * (DT / 0.5f);
+        E.fxk[i] += (fm_maxf((float)E.fxw[i] * 0.01f, i == FX_SPACE ? me.blur : 0.0f) - E.fxk[i]) * (DT / 0.5f);
+    dreaming();
     over = drift_step();
     clocks();
-    if (E.mode == SOUND_EDEN)
+    if (E.state == SWAP) {
+        for (i = 0; i < N2; i++)
+            air_l[i] = air_r[i] = 0.0f;
+        for (i = 0; i < N; i++)
+            send_l[i] = send_r[i] = 0.0f;
+        if (!me.left || !--me.left)
+            melted();
+    } else if (E.mode == SOUND_EDEN)
         eden();
     else if (E.mode == SOUND_BABEL)
         babel();
@@ -1989,6 +2067,23 @@ static void block(void)
     if (drift > 0.0f)
         lean();
     places();
+    if (me.g < 1.0f || me.was < 1.0f) {
+        const float d = (me.g - me.was) * (1.0f / FN);
+        float g = me.was;
+        for (i = 0; i < N; i++) {
+            g += d;
+            near_l[i] *= g;
+            near_r[i] *= g;
+            far_l[i] *= g;
+            far_r[i] *= g;
+            send_l[i] *= g;
+            send_r[i] *= g;
+            air_l[2u * i] *= g;
+            air_l[2u * i + 1u] *= g;
+            air_r[2u * i] *= g;
+            air_r[2u * i + 1u] *= g;
+        }
+    }
     trail_run();
     /* (the air went into the room at the slow rate; the dry of it goes round, below, with all its breath) */
     space(slow_l, slow_r);
@@ -2010,9 +2105,12 @@ static void block(void)
         outr[i] = y;
     }
     ms *= 0.25f / FN;
-    E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode >= SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
+    if (me.blur <= 0.0f || (E.want != 2u && E.state != SWAP && me.g >= 1.0f))       /* (one becoming another: what is left of it isn't turned up) */
+        E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode >= SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
     want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT ? 0.66f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
     want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT ? 0.9f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    if (low_to > 0.0f || low_g > 0.0005f)
+        low();
     l0 = E.lev;
 #ifdef SNAIL_TOOL
     sn_lev = E.lev;
@@ -2079,7 +2177,7 @@ void snail_play(int on) { E.playing = on != 0; }
 void snail_clean(int on) { E.clean = on != 0; }
 void snail_carry(float k) { E.gain *= k; }
 void snail_sound(int mode) { E.sound = (uint32_t)mode; }
-int snail_sounds(void) { return (int)(E.want ? E.sound : E.mode); }
+int snail_sounds(void) { return (int)(E.want == 1u ? E.sound : E.mode); }
 void snail_fx(uint32_t which, uint32_t v) { E.fxw[which] = v; }
 void snail_speed(uint32_t v) { E.speedw = (int32_t)v - 50; }
 void snail_bpm(uint32_t v) { E.bpmw = v; }
@@ -2097,16 +2195,43 @@ int snail_playing(void) { return (int)E.playing; }
 int snail_asleep(void) { return !E.playing && E.v_vol <= 0.0f; }
 int snail_new(uint32_t seed)
 {
-    if (E.want)
+    if (!snail_ready())
+        return 0;
+    E.want = 0;                                       /* (whatever it was dreaming of becoming) */
+    __asm__ volatile("" ::: "memory");
+    if (E.state == SWAP)
         return 0;
     shell_grow(&shells[E.cur ^ 1u], seed);
     __asm__ volatile("" ::: "memory");
     E.want = 1;
     return 1;
 }
-int snail_ready(void) { return !E.want; }
-uint32_t snail_seed(void) { return shells[E.want ? E.cur ^ 1u : E.cur].seed; }
-const char *snail_name(void) { return shells[E.want ? E.cur ^ 1u : E.cur].name; }
+int snail_ready(void) { return E.want != 1u && E.state != SWAP; }
+int snail_melting(void) { return E.want != 0u || E.state == SWAP || me.g < 1.0f; }
+int snail_melt(uint32_t seed)
+{
+    static const float KIN[7] = {1.0f, 1.125f, 1.2f, 1.3333333f, 1.5f, 1.6666667f, 1.7777778f};
+    const float was = shells[E.cur].root;
+    float best = 9.0f, to = was, r;
+    shell_t *s = &shells[E.cur ^ 1u];
+    uint32_t i;
+    if (snail_melting() || E.state != RUN)
+        return 0;
+    shell_grow(s, seed);
+    for (i = 0; i < 21u; i++) {                       /* its lowest note a near relation of the one before: they are heard together */
+        r = was * KIN[i % 7u] * (i < 7u ? 0.5f : i < 14u ? 1.0f : 2.0f);
+        if (r > 43.0f && r < 66.0f && fm_fabsf(r - s->root) < best) {
+            best = fm_fabsf(r - s->root);
+            to = r;
+        }
+    }
+    s->root = to;
+    __asm__ volatile("" ::: "memory");
+    E.want = 2;
+    return 1;
+}
+uint32_t snail_seed(void) { return shells[E.want == 1u ? E.cur ^ 1u : E.cur].seed; }
+const char *snail_name(void) { return shells[E.want == 1u ? E.cur ^ 1u : E.cur].name; }
 void snail_panic(void)
 {
     E.playing = 0;
@@ -2130,6 +2255,7 @@ void snail_view(view_t *v)
     v->turns = E.mode == SOUND_NIGHT ? one.night.turns : 0u;
     v->pull = E.mode == SOUND_RUNES ? one.runes.pull : 0.0f;
     v->sound = E.mode;
+    v->melted = me.born;
     v->shell = &shells[E.cur];
 }
 
@@ -2156,7 +2282,7 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
     for (i = 0; i < NBLOOM; i++)
         for (j = 0; j < BPART; j++)
             n = put(hz, amp, n, max, &E.bl[i].o[j]);
-    if (E.state == WIPE)                              /* (between two shells nothing sounds, and what each keeps is being cleared) */
+    if (E.state == WIPE || E.state == SWAP)           /* (between two shells nothing sounds, and what each keeps is being cleared) */
         return 0;
     if (E.mode == SOUND_EDEN) {
         for (i = 0; i < NPART * NVO && n < max; i++) {
@@ -2293,10 +2419,10 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
     uint32_t i;
     float f0, f1, df, g, step;
     (void)n;
-    if (E.state == RUN && E.want)
+    if (E.state == RUN && E.want == 1u)
         E.state = DISSOLVE;
     /* where the fade is going: in over four seconds, out over three (stopped) or two and a half (a new shell) */
-    step = E.state == RUN && E.playing ? DT / 4.0f : E.state == DISSOLVE ? -DT / 2.4f : -DT / 3.0f;
+    step = (E.state == RUN || E.state == SWAP) && E.playing ? DT / 4.0f : E.state == DISSOLVE ? -DT / 2.4f : -DT / 3.0f;
     f0 = smooth(E.fade);
     E.fade = fm_clampf(E.fade + step, 0.0f, 1.0f);
     f1 = smooth(E.fade);
@@ -2308,6 +2434,9 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
             __asm__ volatile("" ::: "memory");
             E.want = 0;
             E.wipe = 0;
+            me.born = 0u;
+            me.blur = me.t = 0.0f;
+            me.g = me.was = 1.0f;
             E.state = WIPE;
         } else if (E.state == WIPE && wipe()) {
             born();

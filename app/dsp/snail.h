@@ -69,6 +69,7 @@ typedef struct {                        /* what the eyes need of the ears */
     uint32_t clang;                     /* FATHOM: how many times something has been struck; NIGHT SHIFT: something put down, on another floor */
     uint32_t turns;                     /* NIGHT SHIFT: how many times it has been time for the next room */
     uint32_t sound;
+    uint32_t melted;                    /* DREAM: this shell came up through the one before */
     const shell_t *shell;
 } view_t;
 
@@ -77,6 +78,9 @@ void snail_play(int on);                          /* breathe in / breathe out */
 int snail_playing(void);
 int snail_asleep(void);                           /* 1: stopped and silent */
 int snail_new(uint32_t seed);                     /* main loop: grow a shell; the old one dissolves into it. 0: busy */
+int snail_melt(uint32_t seed);                    /* DREAM: become another, in the sound that was chosen last, with no silence between. 0: not now */
+int snail_melting(void);
+void snail_dread(float v);                        /* 0..1: how near something is (look_dread) */
 int snail_ready(void);                            /* 1: snail_new would be taken now */
 uint32_t snail_seed(void);                        /* the newest shell's */
 const char *snail_name(void);

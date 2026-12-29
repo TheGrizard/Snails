@@ -1,0 +1,281 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The film's director, and the one a turn behind (part of look.c; what they lay over the picture is in film.h) */
+
+/* ------------------------------------------------------------- the film --- */
+static uint32_t film_next(void)                      /* what next: not what there has just been; and some things lead to others */
+{
+    uint32_t n, w = K.world;
+    if (F.back != 99u) {                             /* (it was only a glimpse) */
+        n = F.back;
+        F.back = 99u;
+        return n;
+    }
+    if (MAZY(w) && unit() < 0.35f) n = w == W_MAZE ? W_HOUSE : W_MAZE;             /* (round a corner it is the other) */
+    else if (MAZY(w) && unit() < 0.5f) n = W_WOOD;
+    else if (w == W_SUNKEN && unit() < 0.75f) n = W_WATCH;
+    else if (w == W_ALOFT && unit() < 0.40f) n = W_TILES;
+    else if (w == W_TILES && unit() < 0.35f) n = unit() < 0.5f ? W_MAZE : W_HOUSE;             /* (where it will be hanging on a wall) */
+    else if (w == W_WATCH && unit() < 0.55f) n = unit() < 0.3f ? W_MAZE : unit() < 0.5f ? W_HOUSE : W_LIDS;
+    else {
+        uint32_t k = 0;
+        do
+            n = (rnd() >> 9) % NWORLD;
+        while (++k < 30u && (n == w || n == F.was[0] || n == F.was[1] || n == F.was[2]));
+    }
+    if (n == w)
+        n = (w + 1u) % NWORLD;
+    if (unit() < (w == W_WATCH ? 0.5f : 0.28f) && F.count > 1u)
+        F.back = w;
+    return n;
+}
+static void film_live(int glimpse)
+{
+    F.phase = F_LIVE;
+    F.t = 0.0f;
+    F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
+    if (K.world == W_WATCH)
+        F.left += 10.0f;                             /* (its rooms take their time) */
+}
+static void find_window(void)                        /* in the still, a small light thing not too near its edge */
+{
+    int32_t x, y, best = -1;
+    F.cx = F.cy = 120.0f;
+    for (y = 22; y < 62; y++)
+        for (x = 14; x < 66; x++) {
+            const int32_t here = still.lum[still_at(x, y)] * 4, round_it = still.lum[still_at(x - 3, y)] + still.lum[still_at(x + 3, y)] + still.lum[still_at(x, y - 3)] + still.lum[still_at(x, y + 3)];
+            const int32_t s = here * 2 - round_it - (x > 40 ? x - 40 : 40 - x) / 3;
+            if (s > best) {
+                best = s;
+                F.cx = 3.0f * (float)x + 1.5f;
+                F.cy = 3.0f * (float)y + 1.5f;
+            }
+        }
+    {                                                /* and the middle of it */
+        const int32_t mx = (int32_t)(F.cx * (1.0f / 3.0f)), my = (int32_t)(F.cy * (1.0f / 3.0f)), top = still.lum[still_at(mx, my)];
+        float n = 0.0f, ax = 0.0f, ay = 0.0f;
+        for (y = my - 6; y <= my + 6; y++)
+            for (x = mx - 4; x <= mx + 4; x++)
+                if (still.lum[still_at(x, y)] * 5 >= top * 4) {
+                    n += 1.0f;
+                    ax += (float)x;
+                    ay += (float)y;
+                }
+        if (n > 0.0f) {
+            F.cx = 3.0f * ax / n + 1.5f;
+            F.cy = 3.0f * ay / n + 1.5f;
+        }
+    }
+}
+static void born(uint32_t seed);
+static void film(const view_t *v, float dt)
+{
+    F.t += dt;
+    if (F.phase == F_LIVE) {
+        int now;
+        if (F.linger > 0.0f) {                       /* the last one, still faintly there */
+            F.linger -= dt;
+            ease(&F.g, F.linger > 3.0f ? 0.20f + 0.16f * K.tide : 0.0f, dt * 0.8f);
+            F.zoom += dt * 0.004f;
+        } else
+            F.g = 0.0f;
+        if (!F.on || K.rest > 0.3f || v->vol < 0.9f)
+            return;
+        F.left -= dt * fm_clampf(v->pace, 0.7f, 1.5f);
+        if (F.left > 0.0f)
+            return;
+        /* the cut waits for its moment: in the maze a corner, elsewhere the bottom of a breath; not for ever */
+        now = MAZY(K.world) ? K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along > 0.12f && K.along < 0.45f : K.tide < 0.35f;
+        if (!now && F.left > -14.0f)
+            return;
+        F.next = film_next();
+        F.by = MAZY(K.world) && now ? BY_CORNER : K.world == W_SUNKEN && F.next == W_WATCH ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : BY_MELT;
+        F.side = K.dout == ((K.din + 1) & 3) ? 1.0f : -1.0f;
+        F.g = F.linger = 0.0f;
+        still_begin();
+        F.phase = F_TAKE;
+        return;
+    }
+    if (F.phase == F_TAKE) {
+        if (still.cap)
+            return;
+        F.phase = F_MELT;
+        F.t = F.g = F.pan = F.hole = 0.0f;
+        F.zoom = F.hard = 1.0f;
+        F.cx = F.cy = 120.0f;
+        if (F.by == BY_WINDOW)
+            find_window();
+    }
+    if (F.phase == F_MELT) {                         /* the picture goes a little out of focus: it is only the still now */
+        F.g = soft_(F.t * (F.by == BY_CORNER ? 2.4f : 0.9f));
+        if (F.by == BY_CORNER)
+            F.pan = -F.side * 60.0f * F.t * F.t;
+        else if (F.by == BY_WINDOW)
+            F.zoom = 1.0f + 0.10f * F.t * F.t;
+        if (F.g < 1.0f)
+            return;
+        F.world = F.next;                            /* behind it, the next */
+        F.was[2] = F.was[1];
+        F.was[1] = F.was[0];
+        F.was[0] = K.world;
+        F.count++;
+        born(K.seed);
+        F.phase = F_HOLD;
+        F.frames = 0u;
+        F.left = F.t;                                /* (where its movement had got to) */
+        F.t = 0.0f;
+        return;
+    }
+    if (F.phase == F_HOLD) {
+        F.frames++;
+        if (F.by == BY_WINDOW)
+            F.zoom = 1.0f + 0.10f * (F.left + F.t) * (F.left + F.t);
+        else if (F.by != BY_CORNER)
+            F.zoom = 1.0f + 0.012f * F.t;
+        if (F.t < 9.0f && (F.frames < 3u || (F.world == W_WATCH && (M.watch.first || M.watch.fade > 0.3f)) || (F.world == W_LIDS && F.t < 1.2f)))
+            return;                                  /* (it isn't ready to be seen) */
+        F.phase = F_OUT;
+        F.left += F.t;
+        F.hole = F.zoom;                             /* (kept, from which it grows) */
+        F.t = 0.0f;
+        if (F.by == BY_WINDOW)
+            F.hole = 0.0f;
+        if (F.by == BY_CORNER)
+            F.left = 0.0f;
+    }
+    /* and out of it */
+    if (F.by == BY_CORNER) {
+        const float t = fm_minf(1.0f, F.t * 0.55f);
+        F.pan = -F.side * (22.0f + 240.0f * t * t * (1.6f - 0.6f * t));
+        if (t < 1.0f)
+            return;
+        F.g = 0.0f;
+    } else if (F.by == BY_WINDOW) {
+        const float t = F.left + F.t;
+        F.zoom = (1.0f + 0.10f * t * t) * fm_expf(0.55f * F.t);
+        F.hole = 2.0f * F.zoom - 2.0f + 6.0f * F.t;
+        if (F.hole < 170.0f)
+            return;
+        F.g = 0.0f;
+    } else if (F.by == BY_BACK) {
+        F.zoom = 0.14f + 0.90f * (1.0f - soft_(F.t * 0.22f));
+        F.g = 1.0f - soft_(F.t * 0.35f - 1.05f);
+        if (F.g > 0.0f)
+            return;
+    } else {
+        const float keep_ = !MAZY(K.world) && K.world != W_RAIN && K.world != W_WOOD && K.world != W_SUNKEN && F.back == 99u && (F.count & 1u) ? 0.30f : 0.0f;
+        F.zoom += dt * 0.018f;
+        F.hard = 1.0f - soft_(F.t * 0.7f);
+        F.g = 1.0f - (1.0f - keep_) * soft_(F.t * 0.32f);
+        if (F.t < 3.2f)
+            return;
+        F.g = keep_;
+        F.linger = keep_ > 0.0f ? span_(14.0f, 26.0f) : 0.0f;
+    }
+    if (F.linger <= 0.0f)
+        F.by = BY_MELT;
+    film_live(F.back != 99u);
+}
+
+/* ------------------------------------------------------------ the story --- */
+/* where it might be, in each of the pictures */
+static void lurk(void)
+{
+    const float more = 0.85f + 0.5f * F.p;
+    F.blob = 0u;
+    F.vx = 1.2f * both();
+    F.tall_v = 0.0f;
+    F.x = 120.0f + (unit() < 0.5f ? -1.0f : 1.0f) * span_(30.0f, 82.0f);
+    switch (K.world) {
+    case W_LIDS: F.tall = 300.0f; F.y = 338.0f; break;                                                       /* head and shoulders, behind the lids */
+    case W_TRAILS: F.blob = 1u; F.tall = 78.0f * more; F.y = span_(50.0f, 190.0f); F.vx *= 4.0f; break;           /* it leans over them */
+    case W_SAND: F.tall = 150.0f * more; F.y = 200.0f; break;                                               /* lying under it */
+    case W_HOUSE:
+    case W_MAZE: F.tall = 200.0f; F.y = 262.0f; F.x = 120.0f + 34.0f * both(); F.tall_v = 1.5f; break;           /* thrown from behind us */
+    case W_RAIN: F.blob = 1u; F.tall = 66.0f * more; F.y = span_(60.0f, 190.0f); F.vx *= 4.0f; break;            /* below the paint */
+    case W_WOOD: F.tall = 44.0f * more; F.y = M.wood.hor + 14.0f; F.vx = 0.0f; break;                        /* one tree too many */
+    case W_SUNKEN: F.tall = 52.0f * more; F.y = 196.0f; F.vx *= 0.4f; break;
+    case W_ALOFT: F.blob = 1u; F.tall = 17.0f * more; F.y = span_(130.0f, 200.0f); F.vx *= 1.5f; break;         /* another one, flying as fast as we do */
+    default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
+    }
+}
+static void story(const view_t *v, float dt)
+{
+    const int awake = v->vol > 0.6f && K.rest < 0.3f;
+    if (F.shade <= 0.0f) {
+        F.near_ = F.base = F.p = F.strong = F.tri = 0.0f;
+        F.curl = 0.0f;
+    } else if (awake && !F.over) {
+        F.near_ = fm_minf(1.0f, F.near_ + dt * (0.45f + 0.9f * F.shade) * (1.0f / 1300.0f));
+        ease(&F.p, F.near_ * (0.45f + 0.9f * F.shade), dt * 0.4f);
+        if (F.near_ >= 1.0f)
+            F.over = 1u;                             /* it is here */
+    }
+    F.curl = F.shade > 0.0f ? fm_minf(1.0f, 0.15f + 0.09f * (float)F.deep + 0.6f * F.near_) : 0.0f;
+    ease(&F.dark, F.over ? 1.0f : 0.0f, dt * (F.over ? 0.35f : 2.0f));          /* no more than that: the lights go, slowly */
+    if (F.over == 1u && F.dark > 0.96f)
+        F.over = 2u;
+    if (!awake || F.p < 0.10f)
+        F.to = 0.0f;
+    else {
+        F.wait -= dt;
+        if (F.wait <= 0.0f && F.to > 0.0f) {         /* gone again */
+            F.to = 0.0f;
+            F.wait = span_(45.0f, 90.0f) * (1.15f - 0.75f * F.p);
+        } else if (F.wait <= 0.0f && F.strong < 0.02f) {
+            lurk();
+            F.to = F.tall > 0.0f ? 0.20f + 0.45f * fm_minf(1.0f, F.p) : 0.0f;
+            F.wait = span_(13.0f, 24.0f);
+        }
+    }
+    ease(&F.strong, F.phase == F_LIVE ? F.to * fm_minf(1.0f, K.lit * 1.3f) : 0.0f, dt * (F.phase == F_LIVE ? 0.45f : 3.0f));
+    F.x += F.vx * dt;
+    F.tall += F.tall_v * dt;
+    F.sway += dt * 0.05f;
+    F.sway -= fm_floorf(F.sway);
+    ease(&F.tri, F.p > 0.12f ? fm_minf(1.0f, 0.35f + F.p) : 0.0f, dt * 0.15f);
+}
+/* ------------------------------------------------------------- from app --- */
+void look_leave(void)                                /* REC: a last look at this one */
+{
+    if (K.lit > 0.35f && F.phase == F_LIVE)
+        still_begin();
+}
+void look_story(uint32_t shade, uint32_t near_, uint32_t base)
+{
+    F.shade = (float)shade * 0.01f;
+    if (near_ != LOOK_SAME) {
+        F.near_ = (float)near_ * (1.0f / 255.0f);
+        F.base = (float)base * (1.0f / 255.0f);
+        F.deep = (uint32_t)(int32_t)(F.base * 16.0f);
+        F.wait = 25.0f;
+    }
+}
+void look_deeper(void)                               /* a turn further in; and it is left behind, but not so far as last time */
+{
+    if (F.shade <= 0.0f)
+        return;
+    F.base += (0.62f - F.base) * 0.09f;
+    F.near_ = fm_minf(F.near_, F.base);
+    F.deep++;
+    F.to = 0.0f;
+    F.wait = span_(30.0f, 70.0f);
+}
+uint32_t look_near(uint32_t *base)
+{
+    *base = (uint32_t)(int32_t)(F.base * 255.0f);
+    return (uint32_t)(int32_t)(F.near_ * 255.0f);
+}
+int look_over(void)                                  /* it came, and it is dark: begin again */
+{
+    if (F.over != 2u)
+        return 0;
+    F.over = 3u;                                     /* (dark until there is another) */
+    F.near_ = F.base = F.p = 0.0f;
+    F.deep = 0u;
+    return 1;
+}
+float look_dread(void) { return F.over ? 0.0f : F.shade * fm_clampf((F.p - 0.22f) * 1.3f, 0.0f, 1.0f); }
+#ifdef FILM_LOG
+#include <stdio.h>
+void film_log(int f) { static uint32_t w = 77u, ph = 77u; if (w != K.world || ph != F.phase) { fprintf(stderr, "%d w%u ph%u by%u next%u g%.2f near%.2f p%.2f\n", f, K.world, F.phase, F.by, F.next, (double)F.g, (double)F.near_, (double)F.p); w = K.world; ph = F.phase; } }
+#endif

@@ -36,7 +36,7 @@ static LK_POOL uint8_t fb[LOOK_W * LOOK_W] __attribute__((aligned(4)));         
 #define NCORNER 14u
 #define NPLAN 8                                     /* and how many blocks ahead it is settled where we go */
 typedef struct { float x, y, cx, cy, hue, ph, lit; uint8_t kind, on, near_, n; int8_t at[NCORNER][2]; } lamp_t;
-typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors, part; struct { int16_t under, low, high, rgb[3]; uint8_t punder, phigh, plow; } door[2]; float at[2]; } col_t;            /* a column of wall; and over what doorways it is seen through */
+typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors, part, old; struct { int16_t under, low, high, rgb[3]; uint8_t punder, phigh, plow; } door[2]; float at[2]; } col_t;            /* a column of wall; and over what doorways it is seen through */
 #define DOOR 0.21f                                  /* the top of a doorway, above the eye (the ceiling: 0.5) */
 #define NODD 3u                                     /* things that have no business to be there, at once */
 #define NBOX 9u
@@ -48,6 +48,8 @@ typedef struct { int16_t light[5][3], half; uint8_t ink, edge, doors, part; stru
 #define USNOW 110u                                  /* the drowned city's: what is always coming down */
 #define NTRUNK 72                                   /* the wood's: so many trees at once */
 typedef struct { float x, y, lit, hue; uint8_t n, on, kind, glow; int8_t box[NBOX][7]; int16_t rgb[3], from, to; } odd_t;      /* a thing of boxes: x0 y0 x1 y1, 1/128 of a block; from, to, 1/100 up from the eye; what it is made of */
+typedef struct { int16_t x, y; uint8_t r, lit; } candle_t;      /* 1/8 dots */
+#define NCANDLE 84u
 typedef struct { float x, z, lean, r, tall; uint32_t id; } trunk_t;
 #define NSTROKE 1100u                               /* its boughs and grass */
 typedef struct { int16_t x, y, dx, dy, sag; uint8_t w0, w1, lo, hi, v, pad; } stroke_t;                /* 1/16 dots */
@@ -69,6 +71,8 @@ static LK_POOL union {
         int32_t row[LOOK_W];
         uint16_t flat[376];
         uint8_t bright[LOOK_W];
+        uint32_t old[MZ], ncandle;                                 /* which blocks are the old house */
+        candle_t candle[NCANDLE];
         struct { int32_t cell; uint16_t c[4][3]; } last[LOOK_W / 2];            /* the colours at both ends of the stretch that each other column was in when the band before ended */
     } maze;
     struct { uint8_t dye[DG][DG * 3], keep[DROWS][DG * 3]; int16_t row[2][(RG + 1) * 3]; uint16_t line[LOOK_W];
@@ -86,6 +90,7 @@ static LK_POOL union {
     struct { uint8_t next[LOOK_W], cloud[63][63]; uint16_t lut[256]; float under[LOOK_W], left, side, at, day, open, cx, cy, thick, thick_to, thick_t; int32_t row, top, done; uint32_t fill, white, dark, puff[8];
         struct { float x, y, a, t; } glint[8]; } aloft;
     struct { grid_t g; float p[3], way, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
+    struct { uint8_t tex[64][128], dim[352], glow[352]; uint16_t deep[352], inv[352], lut[2048]; float own[128], soft[128], soft2[128], gone, way, roll, roll_v, wind, hue, speed; uint32_t head; } rush;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
         uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, part; } watch;
 } M;
@@ -120,6 +125,7 @@ static struct {
 } K;
 
 /* ------------------------------------------------------------- small things --- */
+#define MAZY(w_) ((w_) == W_MAZE || (w_) == W_HOUSE)            /* the one, or what it is instead */
 static uint32_t rnd(void)
 {
     uint32_t x = K.rng;
@@ -135,6 +141,13 @@ static float ease(float *v, float to, float k) { return *v += (to - *v) * fm_min
 static float smooth_(float t) { return t * t * (3.0f - 2.0f * t); }
 static int32_t clamp_(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static uint32_t swap(uint32_t c) { return ((c >> 8) | (c << 8)) & 0xFFFFu; }
+
+static inline uint32_t mix565(uint32_t a, uint32_t b, uint32_t t)      /* t 0..32 of b */
+{
+    uint32_t p = (a | a << 16) & 0x07E0F81Fu, q = (b | b << 16) & 0x07E0F81Fu;
+    p = (p + (((q - p) * t) >> 5)) & 0x07E0F81Fu;
+    return (p | p >> 16) & 0xFFFFu;
+}
 
 /* ------------------------------------------------------------------- inks --- */
 /* a ground and two inks, chosen by hand: earth, slate, lichen, bone, rust, chalk */
@@ -224,6 +237,7 @@ static void wipe(void)
         p[i] = 0u;
 }
 
+#include "film.h"
 static float part_hz[96], part_amp[96];              /* what sounds now */
 /* -------------------------------------------------------------- creatures --- */
 static void wander(uint32_t i, float dt, float speed, float edge)
@@ -752,6 +766,28 @@ static float noise(const uint8_t *t, float x, float y)       /* out of a 64 x 64
     b = (float)q[ix & 63] + ((float)q[(ix + 1) & 63] - (float)q[ix & 63]) * fx;
     return (a + (b - a) * fy) * (1.0f / 255.0f);
 }
+/* The maps, that were square-cornered, curl a little more like a shell the further in we are, or the nearer it is ("the shell needs to be subtle though in the maze it could be the lights
+ * become more shell like") */
+static void shelled(lamp_t *t)
+{
+    const float q = F.curl * unit() * 1.35f, turn = unit(), way = unit() < 0.5f ? -1.0f : 1.0f, most = (float)(t->n > 1u ? t->n - 1u : 0u);
+    int8_t was[NCORNER][2];
+    uint32_t i;
+    if (q < 0.08f || t->n < 2u)
+        return;
+    for (i = 0; i < t->n; i++) {
+        was[i][0] = t->at[i][0];
+        was[i][1] = t->at[i][1];
+    }
+    for (i = 0; i < NCORNER; i++) {
+        const float a = (float)i * (1.0f / (float)(NCORNER - 1u)), e = a * most, r = 60.0f * fm_exp2f(-2.6f * (1.0f - a)), g = fm_minf(1.0f, q);
+        const uint32_t k = (uint32_t)(int32_t)fm_minf(e, most - 0.001f);
+        const float f = e - (float)k, x = (float)was[k][0] + (float)(was[k + 1u][0] - was[k][0]) * f, y = (float)was[k][1] + (float)(was[k + 1u][1] - was[k][1]) * f;
+        t->at[i][0] = (int8_t)(int32_t)(x + (r * cosine(turn + way * a * 1.75f) - x) * g);
+        t->at[i][1] = (int8_t)(int32_t)(y + (r * sine(turn + way * a * 1.75f) - y) * g);
+    }
+    t->n = (uint8_t)NCORNER;
+}
 static void lamp_put(uint32_t i, float near_, float far_)              /* it stands somewhere between so near and so far, where we may well come */
 {
     lamp_t *t = &M.maze.lamp[i];
@@ -819,6 +855,7 @@ static void lamp_put(uint32_t i, float near_, float far_)              /* it sta
                 t->at[t->n][0] = (int8_t)(((K.trod[e][0] * 2 - x0 - x1) * 60) / big);
                 t->at[t->n++][1] = (int8_t)(((K.trod[e][1] * 2 - y0 - y1) * 60) / big);
             }
+            shelled(t);
         }
         t->hue = K.hue + (float)i * (1.0f / 6.0f) + 0.05f * both();
         t->ph = unit();
@@ -859,7 +896,7 @@ static void fittings(void)
     int32_t x, y;
     n = n > 4u ? 0u : n;                             /* (the yellow of old lights and old wallpaper, oftener than not) */
     for (k = 0; k < 3u; k++)
-        K.tint[k] = TINT[n][k];
+        F.strip[k] = K.tint[k] = TINT[n][k];
     for (i = 0; i < MZ * MZ; i++) {
         x = (int32_t)(i % MZ);
         y = (int32_t)(i / MZ);
@@ -888,6 +925,8 @@ static void fittings(void)
                 }
         }
 }
+static int over(int32_t x, int32_t y, float z);
+#include "house.h"
 /* the next few turnings are settled before we get to them: at the far end of the plan, where the way divides, it goes to the side the last
  * notes were on, and as a moth would towards what light there is */
 static void plan_on(void)
@@ -900,8 +939,21 @@ static void plan_on(void)
         if (i < NPLAN - 1)
             d = K.plan[i];
     }
+    era_on(x, y, d);
     if ((!(x & 1) || !(y & 1)) && !AT(x + DX[d], y + DY[d])) {        /* (turns only in rooms, so that its maps have square corners) */
         K.plan[NPLAN - 1] = d;
+        return;
+    }
+    if (F.ring) {                                    /* (the owner's: "you keep turning right and the rooms keep changing". Every second room, right; if there is no way there is one now) */
+        const int32_t w = (d + (F.leg++ & 1u ? 1 : 0)) & 3;
+        F.ring--;
+        AT(x + DX[w], y + DY[w]) = 0u;
+        M.maze.sill[((uint32_t)y & (MZ - 1u)) * MZ + ((uint32_t)x & (MZ - 1u))] = 0u;
+        {
+            uint8_t *q = &M.maze.sill[((uint32_t)(y + DY[w]) & (MZ - 1u)) * MZ + ((uint32_t)(x + DX[w]) & (MZ - 1u))];
+            *q = !*q && (rnd() >> 9) % 5u < 3u ? (w & 1 ? (AT(x + DX[w] - 1, y + DY[w]) && AT(x + DX[w] + 1, y + DY[w]) ? 1u : 0u) : (AT(x + DX[w], y - 1) && AT(x + DX[w], y + 1) ? 2u : 0u)) : 0u;
+        }
+        K.plan[NPLAN - 1] = w;
         return;
     }
     for (i = -1; i <= 1; i++)
@@ -980,6 +1032,7 @@ static void maze_born(void)
         M.maze.map[i] = M.maze.map[i] == 1u;
     bake();
     fittings();
+    era_born();
     K.bx = K.by = 1;
     for (d = 0; d < 3u && AT(1 + DX[d], 1 + DY[d]); d++)
         ;
@@ -1137,6 +1190,8 @@ static void odd_put(uint32_t i)
     a = (rnd() >> 9) & 1u;                           /* which corner of the room */
     b = (rnd() >> 9) & 1u;
     t->kind = (uint8_t)((rnd() >> 9) % 8u);
+    if ((rnd() >> 9) % 9u ? OLD(x, y) : !OLD(x, y))           /* (one in nine is in the wrong house) */
+        t->kind = (uint8_t)(8u + t->kind);
     t->x = (float)x + (a ? 0.79f : 0.21f);
     t->y = (float)y + (b ? 0.79f : 0.21f);
     t->hue = unit();
@@ -1144,7 +1199,75 @@ static void odd_put(uint32_t i)
     t->glow = 0u;
     t->n = 0u;
 #define BOX(ax, ay, bx, by, h0, h1, of) do { int8_t *q = o[t->n++]; q[0] = (int8_t)(ax); q[1] = (int8_t)(ay); q[2] = (int8_t)(bx); q[3] = (int8_t)(by); q[4] = (int8_t)(h0); q[5] = (int8_t)(h1); q[6] = (int8_t)(of); } while (0)
-    if (t->kind < 2u || t->kind == 5u) {             /* a chair, facing the corner; or standing on the ceiling; or three, one on another */
+    if (t->kind == 9u || t->kind == 14u) {           /* (what hangs on a wall needs one) */
+        if (!AT(x + (a ? 1 : -1), y))
+            t->kind = 8u;
+    }
+    if (t->kind == 8u || t->kind == 13u) {           /* a suit of armour, and nobody in it */
+        BOX(-13, -10, 13, 10, -50, -45, 1);
+        BOX(-7, -3, -1, 4, -45, -13, 3);
+        BOX(1, -3, 7, 4, -45, -13, 3);
+        BOX(-9, -5, 9, 6, -13, 14, 3);
+        BOX(-14, -4, -9, 4, -12, 13, 3);
+        BOX(9, -4, 14, 4, -12, 13, 3);
+        BOX(-5, -5, 5, 6, 15, 28, 3);
+        BOX(-5, b ? -6 : 6, 5, b ? -5 : 7, 20, 22, 2);
+        BOX(16, -1, 18, 1, -45, 40, 1);
+    } else if (t->kind == 9u || t->kind == 14u) {    /* a stag's head, on the wall */
+        int32_t s = a ? 1 : -1;
+#define BOX_(p, ay, q, by, h0, h1, of) BOX(s > 0 ? (p) : -(q), ay, s > 0 ? (q) : -(p), by, h0, h1, of)
+        BOX_(23, -9, 26, 9, 0, 24, 1);
+        BOX_(12, -4, 23, 4, 4, 17, 5);
+        BOX_(3, -3, 13, 3, 5, 12, 5);
+        BOX_(2, -2, 4, 2, 7, 11, 2);
+        BOX_(15, -7, 17, -5, 16, 34, 6);
+        BOX_(15, 5, 17, 7, 16, 34, 6);
+        BOX_(9, -13, 16, -11, 25, 28, 6);
+        BOX_(9, 11, 16, 13, 25, 28, 6);
+        BOX_(15, -14, 17, 14, 24, 26, 6);
+#undef BOX_
+    } else if (t->kind == 10u) {                     /* a long clock */
+        BOX(-10, -7, 10, 7, -50, -30, 1);
+        BOX(-7, -5, 7, 5, -30, 8, 0);
+        BOX(-10, -7, 10, 7, 8, 30, 0);
+        BOX(-6, -5, 6, 5, 30, 35, 1);
+        BOX(-7, -8, 7, 8, 11, 26, 6);
+        BOX(-1, -9, 1, 9, 18, 25, 2);
+        BOX(-4, -6, 4, 6, -26, 4, 2);
+        BOX(-2, -7, 2, 7, -20, -15, 6);
+    } else if (t->kind == 11u) {                     /* a bear, stuffed, on its hind legs */
+        int32_t s = b ? -1 : 1;
+        BOX(-13, -12, 13, 12, -50, -46, 1);
+        BOX(-9, -5, -1, 6, -46, -24, 5);
+        BOX(1, -5, 9, 6, -46, -24, 5);
+        BOX(-11, -8, 11, 8, -24, 10, 5);
+        BOX(-15, s > 0 ? -16 : 3, -10, s > 0 ? -3 : 16, -2, 6, 5);
+        BOX(10, s > 0 ? -16 : 3, 15, s > 0 ? -3 : 16, 2, 10, 5);
+        BOX(-7, -7, 7, 7, 10, 25, 5);
+        BOX(-3, s > 0 ? -13 : 6, 3, s > 0 ? -6 : 13, 12, 18, 1);
+        BOX(-8, -2, 8, 2, 23, 28, 5);
+    } else if (t->kind == 12u) {                     /* a chair that was somebody's: high in the back */
+        int32_t s = b ? -1 : 1;
+        BOX(-12, -11, 12, 11, -32, -27, 0);
+        BOX(-12, s > 0 ? 8 : -11, 12, s > 0 ? 11 : -8, -27, 14, 0);
+        BOX(-8, s > 0 ? 7 : -8, 8, s > 0 ? 8 : -7, -20, 6, 1);
+        BOX(-12, -11, -9, 11, -17, -14, 1);
+        BOX(9, -11, 12, 11, -17, -14, 1);
+        BOX(-12, -11, -9, -8, -50, -14, 1);
+        BOX(9, -11, 12, -8, -50, -14, 1);
+        BOX(-12, 8, 12, 11, -50, -47, 1);
+        BOX(-3, s > 0 ? 8 : -11, 3, s > 0 ? 11 : -8, 14, 20, 0);
+    } else if (t->kind == 15u) {                     /* a fox under glass */
+        BOX(-19, -10, 19, 10, -50, -22, 0);
+        BOX(-20, -11, 20, 11, -22, -19, 1);
+        BOX(-10, -3, 9, 3, -14, -6, 7);
+        BOX(-9, -2, -7, 2, -19, -14, 2);
+        BOX(6, -2, 8, 2, -19, -14, 2);
+        BOX(8, -3, 14, 3, -9, -2, 7);
+        BOX(14, -1, 18, 1, -8, -5, 2);
+        BOX(-18, -1, -10, 1, -10, -6, 7);
+        BOX(-19, -10, 19, 10, 2, 4, 1);
+    } else if (t->kind < 2u || t->kind == 5u) {      /* a chair, facing the corner; or standing on the ceiling; or three, one on another */
         int32_t up_, m = t->kind == 5u ? 3 : 1, j, s = b ? -1 : 1;
         for (j = 0; j < m; j++) {
             up_ = -50 + j * 17;
@@ -1188,7 +1311,120 @@ static void odd_put(uint32_t i)
         BOX(-13, -2, 13, 2, -11, 13, 3);
     }
 #undef BOX
+    /* now and then it is one we have passed before; every time it is not quite as it was */
+    if (F.same_ok && F.met && (rnd() >> 9) % 4u == 0u) {
+        const float x_ = t->x, y_ = t->y;
+        *t = F.same;
+        t->x = x_;
+        t->y = y_;
+        k = (rnd() >> 9) % (F.same.n ? F.same.n : 1u);
+        if (F.met++ % 3u == 2u && F.same.n > 3u) {   /* a piece less */
+            F.same.n--;
+            for (n = 0; n < 7u; n++)
+                F.same.box[k][n] = F.same.box[F.same.n][n];
+        } else
+            F.same.hue += 0.09f;
+    } else if (!F.met || (rnd() >> 9) % 7u == 0u) {
+        F.same = *t;
+        F.same_ok = 1u;
+        F.met = 1u;
+    }
     t->on = 1u;
+}
+/* A picture on a wall, at the end of a stretch, where we turn: whatever we saw last ("you could see the triangle picture on the wall of the maze") */
+static void picture_put(void)
+{
+    int32_t x = K.bx, y = K.by, d = K.dout, i;
+    uint32_t k;
+    for (i = 0; i < NPLAN - 1; i++) {
+        x += DX[d];
+        y += DY[d];
+        if (K.plan[i] != d) {
+            if (i >= 3 && AT(x + DX[d], y + DY[d])) {
+                const float px_ = (float)x + 0.5f + 0.5f * (float)DX[d], py_ = (float)y + 0.5f + 0.5f * (float)DY[d];
+                for (k = 0; k < NPLACE; k++)
+                    if (M.maze.lamp[k].on && fm_fabsf(round_(M.maze.lamp[k].x - px_)) + fm_fabsf(round_(M.maze.lamp[k].y - py_)) < 0.8f)
+                        return;
+                F.pic = 1;
+                F.pic_x = x & (MZ - 1);
+                F.pic_y = y & (MZ - 1);
+                F.pic_d = d;
+                F.pic_lit = 0.0f;
+                return;
+            }
+            d = K.plan[i];
+        }
+    }
+}
+static void picture_on(float dt)
+{
+    if (F.ring_t > 0.0f && (F.ring_t -= dt) <= 0.0f) {           /* and stretches where every way is right */
+        F.ring = 14u + (rnd() >> 9) % 14u;
+        F.leg = 1u;
+        F.ring_t = span_(70.0f, 130.0f);
+    }
+    if (F.pic < 0) {
+        F.pic_t -= dt;
+        if (F.pic_t <= 0.0f && still.ok && !MAZY(still.world) && F.phase == F_LIVE)
+            picture_put();
+        return;
+    }
+    {
+        const float dx = round_((float)F.pic_x + 0.5f - K.mx), dy = round_((float)F.pic_y + 0.5f - K.my), r = dx * dx + dy * dy;
+        ease(&F.pic_lit, still.ok ? 1.0f : 0.0f, dt * 0.7f);
+        if (r > 60.0f || (r > 6.0f && K.din != F.pic_d && dx * (float)DX[K.din] + dy * (float)DY[K.din] < 0.0f) || (!still.ok && F.pic_lit < 0.03f)) {
+            F.pic = -1;
+            F.pic_t = span_(18.0f, 45.0f);
+        }
+    }
+}
+#define PIC 0.29f                                    /* half as wide as it is; so much of a block */
+/* where in it this column of wall is: 0 not at all */
+static uint8_t picture_at(float px, float py, int32_t side)
+{
+    float off, u;
+    if (F.pic < 0 || side != (F.pic_d & 1))
+        return 0u;
+    off = side ? round_(py - (float)F.pic_y - 0.5f - 0.5f * (float)DY[F.pic_d]) : round_(px - (float)F.pic_x - 0.5f - 0.5f * (float)DX[F.pic_d]);
+    u = -round_(px - (float)F.pic_x - 0.5f) * (float)DY[F.pic_d] + round_(py - (float)F.pic_y - 0.5f) * (float)DX[F.pic_d];
+    if (fm_fabsf(off) > 0.05f || fm_fabsf(u) >= PIC)
+        return 0u;
+    return (uint8_t)(1 + (int32_t)((u + PIC) * (253.0f / (2.0f * PIC))));
+}
+static void picture_band(uint16_t *px, int32_t y0, int32_t rows)     /* (its colours the right way round still) */
+{
+    int32_t x, y;
+    if (F.pic < 0)
+        return;
+    for (x = 0; x < W; x++) {
+        float s, top, u, l;
+        int32_t a, b;
+        uint32_t k;
+        if (!F.pu[x])
+            continue;
+        s = K.foc / M.maze.z[x];
+        top = 119.5f - (0.05f + PIC) * s;
+        a = clamp_((int32_t)top, y0, y0 + rows);
+        b = clamp_((int32_t)(top + 2.0f * PIC * s), y0, y0 + rows);
+        u = (float)(F.pu[x] - 1u) * (1.0f / 253.0f);
+        l = F.pic_lit * fm_clampf(1.15f * fm_expf(-0.17f * M.maze.z[x]), 0.0f, 1.0f);
+        for (y = a; y < b; y++) {
+            const float v = ((float)y + 0.5f - top) / (2.0f * PIC * s), in = fm_minf(fm_minf(u, 1.0f - u), fm_minf(v, 1.0f - v));
+            uint32_t c, m;
+            uint16_t *p = &px[(y - y0) * W + x];
+            if (v < 0.0f)
+                continue;
+            for (k = 0; k < M.maze.col[x].doors; k++)
+                if (119 - y >= M.maze.col[x].door[k].under && 119 - y < M.maze.col[x].door[k].high)
+                    break;
+            if (k < M.maze.col[x].doors)
+                continue;
+            c = in < 0.045f ? 0u : still_dot((u - 0.045f) * (1.0f / 0.91f), (v - 0.045f) * (1.0f / 0.91f));       /* (in a black frame) */
+            m = (uint32_t)(int32_t)(32.0f * l * fm_minf(1.0f, in * 90.0f));
+            c = mix565(0u, c, (uint32_t)(int32_t)(32.0f * fm_minf(1.0f, 0.30f + 0.75f * l)));
+            *p = (uint16_t)mix565(*p, c, m);
+        }
+    }
 }
 /* what falls on a place: from each lamp that can see it, how far off it is squared (across the floor only), or -1 */
 static void seen_from(float x, float y, float *d2)
@@ -1451,6 +1687,12 @@ static void maze(const view_t *v, float dt)
         ease(&K.blur, 1.0f / (1.0f + 380.0f * sw * sw + 0.5f * fm_maxf(v->pace - 1.0f, 0.0f)), dt * 9.0f);
     }
     K.tilt -= fm_floorf(K.tilt);
+    {
+        static const float CANDLE[3] = {1.0f, 0.70f, 0.36f};
+        const uint32_t old_ = OLD((int32_t)K.mx, (int32_t)K.my);
+        for (i = 0; i < 3u; i++)
+            ease(&K.tint[i], old_ ? CANDLE[i] : F.strip[i], dt * 0.6f);
+    }
     K.hue += dt * 0.0045f;
     c = fm_cosf(K.tilt * 6.2831853f);
     s = fm_sinf(K.tilt * 6.2831853f);
@@ -1468,6 +1710,7 @@ static void maze(const view_t *v, float dt)
     K.wash = K.calm < 0.45f ? smooth_(K.calm * (1.0f / 0.45f)) : fm_expf(-(K.calm - 0.45f) * 0.95f);
     neon(K.washed, cw);
     ways();
+    picture_on(dt);
     /* the lamps: each comes up slowly when it has been put somewhere, breathes, and goes slowly round the colours */
     for (i = 0; i < NPLACE; i++) {
         lamp_t *l = &M.maze.lamp[i];
@@ -1500,9 +1743,24 @@ static void maze(const view_t *v, float dt)
         d = fm_maxf(reach(K.mx, K.my, rx, ry, &side, &u, &which), 0.05f);
         px = K.mx + d * rx;
         py = K.my + d * ry;
+        F.pu[x] = picture_at(px, py, side);
+        F.oldu[x] = 0u;
+        if (side ? OLD((int32_t)fm_floorf(px), (int32_t)fm_floorf(py - (ry > 0.0f ? 0.5f : -0.5f))) : OLD((int32_t)fm_floorf(px - (rx > 0.0f ? 0.5f : -0.5f)), (int32_t)fm_floorf(py))) {
+            F.oldu[x] = (uint8_t)(1 + (int32_t)(253.0f * u));
+            F.oldw[x] = (uint8_t)which;
+        }
         o->doors = (uint8_t)K.ndoor;
         for (k = 0; k < K.ndoor; k++) {
-            float e = fm_maxf(K.dr[k][0], 0.06f), f = foc / e, g = 620.0f / (1.0f + 1.6f * e * e) * dark, hi_ = fm_minf(0.5f * f, 2000.0f), un_ = fm_minf(DOOR * foc / fm_maxf(K.dr[k][1], 0.07f), 2000.0f), lo_ = fm_minf(DOOR * f, 2000.0f);
+            float e = fm_maxf(K.dr[k][0], 0.06f), f = foc / e, g = 620.0f / (1.0f + 1.6f * e * e) * dark, hi_ = fm_minf(0.5f * f, 2000.0f), un_, lo_, door = DOOR;
+            const float ax = K.mx + 0.5f * (K.dr[k][0] + K.dr[k][1]) * rx, ay = K.my + 0.5f * (K.dr[k][0] + K.dr[k][1]) * ry;
+            const uint32_t old_ = OLD((int32_t)fm_floorf(ax), (int32_t)fm_floorf(ay));
+            if (old_) {                              /* (the flat pointed arch they liked: from its middle hardly down, then all at once) */
+                const float across_ = M.maze.sill[((uint32_t)(int32_t)fm_floorf(ay) & (MZ - 1u)) * MZ + ((uint32_t)(int32_t)fm_floorf(ax) & (MZ - 1u))] == 1u ? ax : ay, o1 = fm_minf(1.0f, fm_fabsf(across_ - fm_floorf(across_) - 0.5f) * 2.0f), o3 = o1 * o1 * o1;
+                door = 0.315f - 0.070f * o1 - 0.16f * o3 * o3 * o1;
+            }
+            o->old = (uint8_t)(k ? o->old | old_ << 1 : old_);
+            un_ = fm_minf(door * foc / fm_maxf(K.dr[k][1], 0.07f), 2000.0f);
+            lo_ = fm_minf(door * f, 2000.0f);
             o->door[k].high = (int16_t)(int32_t)hi_;
             o->door[k].low = (int16_t)(int32_t)lo_;
             o->door[k].under = (int16_t)(int32_t)un_;
@@ -1735,6 +1993,7 @@ static void maze(const view_t *v, float dt)
         t->from = (int16_t)clamp_((int32_t)(z - 0.62f * w), 0, W);
         t->to = (int16_t)clamp_((int32_t)(z + 0.62f * w) + 1, 0, W);
     }
+    candles(c, s, foc, dark);
     /* the neon itself */
     for (i = 0; i < NPLACE; i++) {
         const lamp_t *l = &M.maze.lamp[i];
@@ -1761,7 +2020,7 @@ static void maze(const view_t *v, float dt)
     }
     /* Somebody, always just ahead. As we come round a corner they are already most of the way round the next: a smudge at the edge of the wall,
      * and their shadow along the floor, which goes after them. They are put there while that corner is still out of sight */
-    K.who += dt;
+    K.who = F.shade > 0.0f || K.there ? K.who + dt : -1.0f;
     if (K.who > 0.0f && !K.there && K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along < 0.45f) {
         int32_t bx = K.bx, by = K.by, d = K.dout;
         for (i = 0; i < NPLAN - 1u; i++) {
@@ -1831,12 +2090,6 @@ static inline int32_t noise8(int32_t wx, int32_t wy)       /* the smoke's own pa
     return ((w[jx] * (16 - ux) + w[kx] * ux) * (16 - uy) + (w2[jx] * (16 - ux) + w2[kx] * ux) * uy) >> 8;
 }
 /* one column of an odd thing: the box nearest first, by how far off its near side is and its far; its front, and its top or its underside */
-static inline uint32_t mix565(uint32_t a, uint32_t b, uint32_t t)      /* t 0..32 of b */
-{
-    uint32_t p = (a | a << 16) & 0x07E0F81Fu, q = (b | b << 16) & 0x07E0F81Fu;
-    p = (p + (((q - p) * t) >> 5)) & 0x07E0F81Fu;
-    return (p | p >> 16) & 0xFFFFu;
-}
 static void odd_draw(uint16_t *px, int32_t x, int32_t y0, int32_t rows, const odd_t *t, float cam, const uint16_t *flat)
 {
     float rx = K.cs - K.sn * cam, ry = K.sn + K.cs * cam, ox = round_(K.mx - t->x), oy = round_(K.my - t->y), ix = 1.0f / (fm_fabsf(rx) < 1e-4f ? 1e-4f : rx), iy = 1.0f / (fm_fabsf(ry) < 1e-4f ? 1e-4f : ry), in[NBOX], out[NBOX];
@@ -1861,7 +2114,9 @@ static void odd_draw(uint16_t *px, int32_t x, int32_t y0, int32_t rows, const od
         float h1_ = 120.0f - (float)b[5] * 0.01f * n_, h0_ = 120.0f - (float)b[4] * 0.01f * n_, g1_ = 120.0f - (float)b[5] * 0.01f * f_, g0_ = 120.0f - (float)b[4] * 0.01f * f_, a_ = fm_clampf(fm_minf(g1_, h1_), -900.0f, 900.0f), z_ = fm_clampf(fm_maxf(g0_, h0_), -900.0f, 900.0f);
         int32_t h1 = (int32_t)(h1_ + 1000.0f) - 1000, h0 = (int32_t)(h0_ + 1000.0f) - 1000, y, a, z, first = (int32_t)(a_ + 1000.0f) - 1000, last = (int32_t)(z_ + 1000.0f) - 1000;       /* (the dots it begins and ends in are only partly it) */
         uint32_t b0 = (uint32_t)(int32_t)(32.0f * ((float)(first + 1) - a_)), b1 = (uint32_t)(int32_t)(32.0f * (z_ - (float)last)), on;
-        static const uint8_t MADE[5] = {200, 120, 60, 235, 255};
+        static const uint8_t MADE[8] = {200, 120, 60, 235, 255, 150, 250, 215};
+        static const uint8_t OF[8][3] = {{250, 172, 112}, {235, 160, 110}, {230, 225, 235}, {225, 240, 255}, {255, 255, 255}, {235, 175, 125}, {255, 242, 205}, {255, 140, 70}};
+        const uint8_t *of = t->kind >= 8u ? OF[b[6]] : OF[4];
         int32_t made = MADE[b[6]], front = in[order[j]] > 0.0f ? made : made * 3 >> 2;
         a = first - y0;
         z = last + 1 - y0;
@@ -1872,7 +2127,7 @@ static void odd_draw(uint16_t *px, int32_t x, int32_t y0, int32_t rows, const od
             const int16_t *g = M.maze.air[up_ >> 3][x >> 3];
             v = v * flat[top >> 4] >> 8;
             for (c = 0; c < 3; c++)
-                c3[c] = (t->rgb[c] * v + g[c] * 110) * (GAIN / 4) / 64 - BLACK;
+                c3[c] = ((t->rgb[c] * v >> 8) * of[c] + g[c] * 110) * (GAIN / 4) / 64 - BLACK;
             if (b[6] == 4 && yy >= h1 && yy < h0) {                          /* (a screen: a pale light of its own, lines across it) */
                 int32_t s_ = (int32_t)(K.lit * (float)((yy & 3) == 0 ? 150 : 205));
                 c3[0] = s_ * 2300;
@@ -1938,6 +2193,7 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
     uint8_t *bright = M.maze.bright;
     int32_t tint[3], x, n, i, hor = 120, r = (int32_t)rows, y0 = (int32_t)y0_;
     int32_t ink = 70 + (int32_t)(95.0f * (1.0f - K.blur));                    /* (the lines are fainter while we turn: they go by fast) */
+    const uint32_t beams = (uint32_t)(int32_t)(32.0f * fm_clampf(1.25f * K.blur - 0.15f, 0.0f, 1.0f));
     int32_t mx = (int32_t)(K.mx * 262144.0f), my = (int32_t)(K.my * 262144.0f);
     struct { int32_t x, y, line, by; } soft[30];     /* overhead: how many parts of a block one dot covers there, each way, and the same for the thin lines */
     for (n = 0; n < 3; n++)
@@ -2018,21 +2274,40 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
                     g += (uint32_t)dg;
                 }
             else {                                   /* less: where it is damp, or the lines between the tiles */
-                uint32_t less = ((uint32_t)(a[0][0] - a[1][0]) << 16 | (uint32_t)(a[0][2] - a[1][2])) >> 4 & 0x0FFF0FFFu, lg = (uint32_t)(a[0][1] - a[1][1]) >> 4;
+                int32_t le[3];
+                uint32_t less, lg;
+                for (k = 0; k < 3; k++) {            /* (never more than there is, anywhere along it: in the dark it went round past nothing, to yellow and blue sparks) */
+                    const int32_t least = (a[0][k] < b[0][k] ? a[0][k] : b[0][k]) - 16;
+                    le[k] = a[0][k] - a[1][k];
+                    le[k] = le[k] > least ? least : le[k];
+                    le[k] = le[k] < 0 ? 0 : le[k] >> 4;
+                }
+                less = (uint32_t)le[0] << 16 | (uint32_t)le[2];
+                lg = (uint32_t)le[1];
                 if (below)                           /* carpet, and where it is damp */
                     for (k = 0; k < m; k += 2, p += 2 * W) {
-                        int32_t z = row[i + k] >> 2, wet = (noise8((mx + (rx * z >> 2)) >> 2, (my + (ry * z >> 2)) >> 2) - (int32_t)POOL) * 2 + 8;
+                        const int32_t z = row[i + k] >> 2, wx = mx + (rx * z >> 2), wy = my + (ry * z >> 2);
+                        int32_t wet = (noise8(wx >> 2, wy >> 2) - (int32_t)POOL) * 2 + 8;
                         uint32_t v, w;
+                        const uint32_t old_ = M.maze.old[(uint32_t)(wy >> 18) & (MZ - 1u)] >> ((uint32_t)(wx >> 18) & (MZ - 1u)) & 1u;
+                        if (old_ && z < 5 * 1024) {  /* boards, each a shade of its own, and the gaps between them */
+                            const uint32_t b_ = (uint32_t)wy >> 15, in = (uint32_t)wy & 32767u;
+                            wet = (wet < 0 ? 0 : wet) + (int32_t)((b_ * 2654435769u + (((uint32_t)wx + b_ * 90000u) >> 19) * 40503u) >> 30) * 2 + (in < 2600u ? 6 : 0);
+                        }
                         wet = wet < 0 ? 0 : wet > 16 ? 16 : wet;
                         w = g - lg * (uint32_t)wet;
                         GRAIN_
                         v = rb - less * (uint32_t)wet + lo * 65535u + 2047u;
                         p[0] = DOT(v, w);
+                        if (old_)
+                            p[0] = (uint16_t)made_of(p[0], 29u, 21u, 16u);
                         if (k + 1 < m) {
                             GRAIN_
                             v = rb - less * (uint32_t)wet + d + lo * 65535u + 2047u;
                             w += (uint32_t)dg;
                             p[W] = DOT(v, w);
+                            if (old_)
+                                p[W] = (uint16_t)made_of(p[W], 29u, 21u, 16u);
                         } else
                             p -= W;
                         rb += 2u * d;
@@ -2042,6 +2317,35 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
                     for (k = 0; k < m; k++, p += W) {
                         int32_t z = row[i + k] >> 2, wx = mx + (rx * z >> 2), wy = my + (ry * z >> 2), e, f, shine = 0;
                         uint32_t v = rb, w = g;
+                        if (M.maze.old[(uint32_t)(wy >> 18) & (MZ - 1u)] >> ((uint32_t)(wx >> 18) & (MZ - 1u)) & 1u) {               /* beams, and plaster between them; round the candles, the light of them */
+                            const uint32_t in = (uint32_t)wx & 65535u, thick = (uint32_t)wy & 262143u;
+                            const uint32_t beam = thick < 26000u || thick > 236000u ? 2u : in < 21000u ? (in < 3200u ? 3u : 1u) : 0u;
+                            if ((wx >> 18) & (wy >> 18) & 1 && M.maze.panel[(uint32_t)((wy >> 19) & (MZ / 2 - 1)) * (MZ / 2) + (uint32_t)((wx >> 19) & (MZ / 2 - 1))]) {
+                                e = ((wx & 262143) - 131072) >> 9;
+                                f = ((wy & 262143) - 131072) >> 9;
+                                e = 65536 - (e * e + f * f);
+                                shine = e <= 0 ? 0 : (e >> 8) * (e >> 8) >> 10;
+                                shine = shine * bright[i + k] >> 9;
+                            }
+                            if (shine) {
+                                int32_t c0 = (int32_t)(v >> 16) + shine * tint[0] * 3, c1 = (int32_t)w + shine * tint[1] * 3, c2 = (int32_t)(v & 65535u) + shine * tint[2] * 3;
+                                v = (uint32_t)(c0 > 63472 ? 63472 : c0) << 16 | (uint32_t)(c2 > 63472 ? 63472 : c2);
+                                w = (uint32_t)(c1 > 63472 ? 63472 : c1);
+                            }
+                            GRAIN_
+                            v += lo * 65535u + 2047u;
+                            v = DOT(v, w);
+                            if (z > 6 * 1024)
+                                v = made_of(v, 22u, 17u, 14u);
+                            else {                   /* (right overhead, and while we turn, they are hardly darker than what is between them: they go by fast) */
+                                const uint32_t t_ = beam ? beams * (z < 1700 ? z < 900 ? 0u : (uint32_t)(z - 900) >> 2 : 200u) / 200u : 0u;        /* 0..32 */
+                                v = !beam ? made_of(v, 25u + (beams >> 3) * 7u / 4u, 21u + (beams >> 3) * 7u / 4u, 17u + (beams >> 3) * 6u / 4u) : beam == 3u ? made_of(v, 25u - (t_ * 18u >> 5), 21u - (t_ * 16u >> 5), 17u - (t_ * 13u >> 5)) : made_of(v, 25u - (t_ * 12u >> 5), 21u - (t_ * 12u >> 5), 17u - (t_ * 10u >> 5));
+                            }
+                            *p = (uint16_t)v;
+                            rb += d;
+                            g += (uint32_t)dg;
+                            continue;
+                        }
                         if ((wx >> 18) & (wy >> 18) & 1 && (shine = M.maze.panel[(uint32_t)((wy >> 19) & (MZ / 2 - 1)) * (MZ / 2) + (uint32_t)((wx >> 19) & (MZ / 2 - 1))]) != 0) {
                             e = (wx >> 2 & 65535) - 32768;                 /* (from the middle of it) */
                             f = (wy >> 2 & 65535) - 32768;
@@ -2089,6 +2393,7 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
             M.maze.last[x >> 1].c[3][i] = (uint16_t)b[1][i];
         }
     }
+    old_walls(px, y0, r);
     for (i = 0; i < r; i++) {                        /* what is between two columns is between them */
         uint16_t *p = px + i * W;
         uint32_t a = p[0], c;
@@ -2171,6 +2476,8 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
                 v += lo * 65535u + 2047u;
                 w = (uint32_t)(c0[1] + c1[1] * (int32_t)f);
                 v = DOT(v, w);
+                if (o->old >> n & 1u)                /* oak round it, plaster over it, and a beam along the top */
+                    v = up_ < low + 1 + (high * 3 >> 5) ? made_of(v, 14u, 9u, 6u) : up_ > high - (high * 3 >> 5) ? made_of(v, 9u, 6u, 5u) : made_of(v, 32u, 29u, 24u);
                 if (up_ == high)
                     v = mix565(*p, mix565(v, 0u, 20u), (uint32_t)ph);
                 else if (up_ == under && under < low)
@@ -2189,6 +2496,8 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
             }
         }
     }
+    picture_band(px, (int32_t)y0, r);
+    candle_band(px, y0, r);
     for (n = 0; n < (int32_t)NODD; n++)
         for (x = M.maze.odd[n].from; x < M.maze.odd[n].to; x++)
             odd_draw(px, x, y0, r, &M.maze.odd[n], ((float)x + 0.5f - WF * 0.5f) / K.foc, flat);
@@ -2552,6 +2861,8 @@ static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 #include "aloft.h"
 #include "tiles.h"
 #include "watch.h"
+#include "rush.h"
+#include "story.h"
 /* ----------------------------------------------------------------- outside --- */
 uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's favourite) */
 {
@@ -2564,17 +2875,36 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
         return W_TILES;
     if ((seed * 668265263u >> 12) % 7u == 0u)
         return W_WATCH;
+    if ((seed * 1103515245u >> 12) % 11u == 0u)
+        return W_RUSH;
+    if (DEAL[((seed * 2654435769u) >> 13) & 15u] == W_MAZE && seed >> 9 & 1u)
+        return W_HOUSE;
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
 }
-void look_pick(int world) { K.pick = world; }
 
+static uint32_t wanted(uint32_t seed) { return F.on || F.stay ? F.world : K.pick >= 0 ? (uint32_t)K.pick : look_world(seed); }
 static void born(uint32_t seed)
 {
-    K.fresh = 3.0f;
     uint32_t i;
+    if (F.on && K.world == W_WATCH && K.seed == seed)
+        watch_keep();
+    if (K.seed != seed) {
+        F.kept.ok = 0u;
+        F.over = 0u;
+        F.phase = F_LIVE;
+        F.count = F.ring = F.met = 0u;
+        F.g = F.linger = F.strong = F.to = 0.0f;
+        F.back = F.was[0] = F.was[1] = F.was[2] = 99u;
+        F.world = look_world(seed);
+        F.stay = 0u;
+        F.left = 45.0f;
+    }
+    K.fresh = 3.0f;
     K.seed = seed;
-    K.world = K.pick >= 0 ? (uint32_t)K.pick : look_world(seed);
-    K.rng = seed * 747796405u | 1u;
+    K.world = wanted(seed);
+    K.rng = (seed * 747796405u ^ F.count * 2654435769u) | 1u;
+    F.pic = -1;
+    F.pic_t = 14.0f;
     for (i = 0; i < 4u; i++)
         rnd();
     K.inks = (rnd() >> 9) % NINK;
@@ -2594,27 +2924,45 @@ static void born(uint32_t seed)
     wipe();
     if (K.world == W_SAND) sand_born();
     else if (K.world == W_LIDS) lids_born();
-    else if (K.world == W_MAZE) maze_born();
+    else if (MAZY(K.world)) maze_born();
     else if (K.world == W_RAIN) rain_born();
     else if (K.world == W_WOOD) wood_born();
     else if (K.world == W_SUNKEN) sunken_born();
     else if (K.world == W_ALOFT) aloft_born();
     else if (K.world == W_TILES) tiles_born();
     else if (K.world == W_WATCH) watch_born();
-    if (K.world != W_MAZE)                           /* (the drowned city says where its own are, each frame) */
+    else if (K.world == W_RUSH) rush_born();
+    if (!MAZY(K.world))                           /* (the drowned city says where its own are, each frame) */
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
 }
-void look_init(void) { K.seed = 0; K.rng = 1u; }   /* (the pick is set by then, and kept) */
+void look_init(void)
+{
+    K.seed = 0;
+    K.rng = 1u;
+    F.back = 99u;
+    F.pic = -1;
+    if (F.shade <= 0.0f && F.near_ <= 0.0f && !F.ring_t)
+        F.ring_t = 40.0f;
+}   /* (the pick is set by then, and kept) */
 
 void look_frame(const view_t *v, float dt)
 {
-    float still = 1.0f - v->vol, slow, go;
-    uint32_t want = K.pick >= 0 ? (uint32_t)K.pick : look_world(v->shell->seed), change;
+    float quiet = 1.0f - v->vol, slow, go;
+    uint32_t want, change;
     dt = fm_minf(dt, 0.12f);
+    still_on();
+    want = wanted(v->shell->seed);
     ease(&K.rest, snail_playing() ? 0.0f : 1.0f, dt * 2.2f);
     if (v->shell->seed != K.seed && (K.rest + v->vol < 0.05f || !K.seed))        /* another shell: taken up in the dark */
         born(v->shell->seed);
+    else if (v->shell->seed != K.seed && v->vol > 0.5f && snail_playing() && v->melted) {           /* (it became another while it sounded: the picture stays what it is) */
+        K.seed = v->shell->seed;
+        if (!F.on) {
+            F.world = K.world;
+            F.stay = 1u;
+        }
+    }
     change = K.seed == v->shell->seed && want != K.world;      /* another picture chosen: this one goes dark first */
     if (change && K.lit < 0.02f)
         born(K.seed);
@@ -2625,20 +2973,25 @@ void look_frame(const view_t *v, float dt)
     go = K.fresh > 0.0f ? fm_maxf(go, 0.6f) : go < 0.06f ? 0.0f : go;
     ease(&K.tide, v->tide * v->vol, dt * 5.0f * go);
     /* light: with the sound; asleep, a third of it */
-    ease(&K.lit, change ? 0.0f : (v->vol * (0.86f + 0.14f * K.tide) + 0.26f * still * K.rest) * (1.0f - 0.12f * v->depth), dt * (change ? 5.0f : 1.8f));
+    ease(&K.lit, change ? 0.0f : (v->vol * (0.86f + 0.14f * K.tide) + 0.26f * quiet * K.rest) * (1.0f - 0.12f * v->depth) * (1.0f - F.dark), dt * (change ? 5.0f : 1.8f));
     slow = dt * go;
     K.t += slow;
+    if (K.seed == v->shell->seed) {
+        film(v, slow);
+        story(v, slow);
+    }
     if (go <= 0.0f)
         {}
     else if (K.world == W_TRAILS) trails(v, slow);
     else if (K.world == W_SAND) sand(v, slow);
-    else if (K.world == W_MAZE) maze(v, slow);
+    else if (MAZY(K.world)) maze(v, slow);
     else if (K.world == W_RAIN) rain(v, slow);
     else if (K.world == W_WOOD) wood(v, slow);
     else if (K.world == W_SUNKEN) sunken(v, slow);
     else if (K.world == W_ALOFT) aloft(v, slow);
     else if (K.world == W_TILES) tiles(v, slow);
     else if (K.world == W_WATCH) watch(v, slow);
+    else if (K.world == W_RUSH) rush(v, slow);
     else lids(v, slow);
     inks_on(slow * fm_clampf(v->pace, 0.5f, 2.0f));
     ink();
@@ -2652,10 +3005,10 @@ static void inked(uint16_t *px, const uint8_t *p, uint32_t n)        /* (eight a
         px[4] = t[p[4]]; px[5] = t[p[5]]; px[6] = t[p[6]]; px[7] = t[p[7]];
     }
 }
-void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
+static void world_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
     const uint8_t *p = fb + y0 * LOOK_W, *e = p + rows * LOOK_W;
-    if (K.world == W_MAZE) {
+    if (MAZY(K.world)) {
         for (; rows; y0 += 30u, rows -= 30u, px += 30u * W)
             maze_band(px, y0, 30u);
         return;
@@ -2666,6 +3019,10 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
     if (K.world == W_WATCH) {
         watch_band(px, (int32_t)y0, (int32_t)rows);
+        return;
+    }
+    if (K.world == W_RUSH) {
+        rush_band(px, (int32_t)y0, (int32_t)rows);
         return;
     }
     if (K.world == W_TILES) {
@@ -2691,4 +3048,29 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     if (K.world == W_SAND)
         sand_band((int32_t)y0, (int32_t)rows);
     inked(px, p, (uint32_t)(e - p));
+}
+void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
+{
+    if (F.phase != F_HOLD || F.by == BY_CORNER)      /* (wholly behind the still, it needn't be drawn) */
+        world_band(px, y0, rows);
+    shadow_over(px, (int32_t)y0, (int32_t)rows);
+    if (still.cap)
+        still_take(px, (int32_t)y0, (int32_t)rows);
+    if (still.ok && F.g > 0.02f && (F.phase != F_LIVE || F.linger > 0.0f))
+        still_over(px, (int32_t)y0, (int32_t)rows);
+}
+void look_pick(int world)
+{
+    const uint32_t on = world == LOOK_FILM;
+    if (on && !F.on) {                               /* it begins with whatever is there */
+        F.world = K.seed ? K.world : W_LIDS;
+        F.back = 99u;
+        F.left = K.seed ? 6.0f : 45.0f;
+        F.phase = F_LIVE;
+    }
+    F.on = on;
+    F.stay = 0u;
+    if (!on)
+        F.phase = F_LIVE, F.linger = 0.0f;
+    K.pick = on ? -1 : world;
 }

@@ -951,6 +951,20 @@ static void next_room(void)
     room_light();
 }
 /* ------------------------------------------------------------------- the picture --- */
+/* gone from for a while (the film): the rooms are as they were left. Or nearly */
+static void watch_keep(void)
+{
+    uint32_t i;
+    if (V_.turns < NROOM && V_.now > 5u)
+        return;
+    for (i = 0; i < NROOM; i++)
+        F.kept.room[i] = V_.room[i];
+    F.kept.turns = V_.turns;
+    F.kept.come = V_.come;
+    F.kept.wait = V_.wait;
+    F.kept.tone = V_.tone;
+    F.kept.ok = 1u;
+}
 static void watch_born(void)
 {
     uint32_t i;
@@ -961,6 +975,15 @@ static void watch_born(void)
     V_.first = 1u;
     sizes();
     rooms_new();
+    if (F.kept.ok) {
+        for (i = 0; i < NROOM; i++)
+            V_.room[i] = F.kept.room[i];
+        V_.turns = F.kept.turns;
+        V_.come = F.kept.come;
+        V_.wait = F.kept.wait;
+        V_.tone = F.kept.tone;
+        V_.owed = 2u;                                /* (while nobody was looking) */
+    }
     next_room();
     V_.left = 0.0f;
     V_.heard = 0xFFFFFFFFu;
@@ -999,12 +1022,12 @@ static void watch(const view_t *v, float dt)
         V_.pull = fm_minf(V_.pull + 0.10f, 0.7f);
     ease(&V_.pull, 0.0f, dt * 0.9f);
     /* the next room, a few hundred dots of it: it is to be there in about seven seconds */
-    n = (int32_t)(57600.0f * dt * pace * (V_.first ? 0.36f : 0.145f)) + 1;
+    n = (int32_t)(57600.0f * dt * pace * (F.phase == F_HOLD && V_.first ? 0.9f : V_.first ? 0.36f : 0.145f)) + 1;
     for (; n > 0 && V_.at < W * W; n--, V_.at++)
         keep((uint32_t)V_.at, wdot(V_.at % W, V_.at / W));
     V_.left -= dt * pace;
     if (V_.at >= W * W && V_.fade <= 0.0f && (v->sound == SOUND_NIGHT && !V_.first ? v->turns != V_.told : V_.left <= 0.0f)) {
-        V_.fade = V_.first ? 3.0f : 4.2f;            /* it is time: one becomes the other */
+        V_.fade = F.phase == F_HOLD ? 0.5f : V_.first ? 3.0f : 4.2f;            /* it is time: one becomes the other */
         V_.told = v->turns;
         V_.first = 0u;
     }

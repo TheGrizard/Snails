@@ -48,7 +48,7 @@ for f in ("snail", "look", "trip"):
         w = ln.split()
         if w and w[0].startswith(".pool"): pool += int(w[1])
         if w and (w[0].startswith(".bss") or w[0].startswith(".data")): ram += int(w[1])
-pool += 41544
+pool += 41544 - 8160          # (the words over the picture are faded a third at a time now)
 ram += 18752
 print(f"memory, estimated: pool {pool} of 344064 (8192 kept spare), RAM {ram} of 98304")
 if pool > 344064 - 8192 or ram > 98304 - 1024:

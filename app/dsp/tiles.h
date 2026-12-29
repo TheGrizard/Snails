@@ -207,6 +207,18 @@ static void tiles_row(uint16_t *o, float y)
         }
     }
 }
+/* One of them is always black. The others turn, mix and cancel; it doesn't. It is a little bigger than it was */
+static void tile_dark(uint16_t *o, float y)
+{
+    const float n = F.p > 0.72f ? 4.0f : F.p > 0.36f ? 2.0f : 1.0f, t = (y + T_.oy) * (1.0f / (20.0f * 0.8660254f)) - 7.0f;
+    const float xl = 20.0f * 1.0f + 70.0f - T_.ox + 10.0f * t, xr = xl + 20.0f * (n - t);
+    const uint32_t m = (uint32_t)(int32_t)(32.0f * fm_minf(1.0f, F.tri * 1.2f));
+    int32_t x;
+    if (t < 0.0f || t >= n || !m)
+        return;
+    for (x = xl < 0.0f ? 0 : (int32_t)(xl + 0.5f); x < W && (float)x + 0.5f < xr; x++)
+        o[x] = (uint16_t)mix565(o[x], 0u, m);
+}
 static void tiles_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t y, x;
@@ -214,6 +226,10 @@ static void tiles_band(uint16_t *px, int32_t y0, int32_t rows)
         uint16_t *b = T_.row;
         tiles_row(px, (float)y + 0.25f);             /* (twice, half a dot apart, and what is between: the level edges are as clean as the leaning ones) */
         tiles_row(b, (float)y + 0.75f);
+        if (F.tri > 0.03f) {
+            tile_dark(px, (float)y + 0.25f);
+            tile_dark(b, (float)y + 0.75f);
+        }
         for (x = 0; x < W; x++) {
             uint32_t p = px[x], q = b[x];
             px[x] = (uint16_t)swap((p & q) + (((p ^ q) & 0xF7DEu) >> 1));

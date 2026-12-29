@@ -11,6 +11,14 @@ static uint16_t px[LOOK_W * LOOK_W];
 static uint32_t rgba[LOOK_W * LOOK_W];
 static view_t v;
 EX(start) void start(uint32_t seed) { snail_init(seed); look_init(); }   /* pick, sound and fx first */
+EX(melt) int melt(uint32_t seed) { return snail_melt(seed); }
+EX(melting) int melting(void) { return snail_melting(); }
+EX(sounds) int sounds(void) { return snail_sounds(); }
+EX(story) void story_(uint32_t shade, uint32_t n) { look_story(shade, n, n < 158u ? n : 158u); }
+EX(shade) void shade(uint32_t s) { look_story(s, LOOK_SAME, 0u); }
+EX(leave) void leave(void) { look_leave(); look_deeper(); }
+EX(over) int over(void) { return look_over(); }
+EX(near) uint32_t near_(void) { uint32_t b; return look_near(&b); }
 EX(play) void play(int on) { snail_play(on); }
 EX(grow) int grow(uint32_t seed) { return snail_new(seed); }
 EX(pick) void pick(int w) { look_pick(w); }
@@ -34,6 +42,7 @@ EX(render) float *render(void)                    /* 256 frames, left and right 
 EX(draw) uint32_t *draw(float dt)
 {
     uint32_t i;
+    snail_dread(look_dread());
     snail_view(&v);
     look_frame(&v, dt);
     look_band(px, 0, LOOK_W);

@@ -39,10 +39,11 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <p id="now">Headphones on, lie back, press play.</p>
   <div class="keys"><button id="rec">Rec</button><button id="play">Play</button></div>
   <form id="set">
-    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="0">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="3">Maze</option><option value="4">Rain</option><option value="5">Wood</option><option value="6">Sunken</option><option value="7">Aloft</option><option value="8">Tiles</option><option value="9">Watch</option></select></label>
-    <label class="two">Sound<select id="sound"><option value="-1">Rec picks</option><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option><option value="6">Fathom</option><option value="7">Stratus</option><option value="8">Adder</option><option value="9">Night shift</option></select></label>
+    <label class="two">Picture<select id="picture"><option value="-1">Rec picks</option><option value="0">Lids</option><option value="1">Trails</option><option value="2">Sand</option><option value="3">Maze</option><option value="4">Rain</option><option value="5">Wood</option><option value="6">Sunken</option><option value="7">Aloft</option><option value="8">Tiles</option><option value="9">Watch</option><option value="10">Rush</option><option value="11">House</option><option value="-2">Film</option></select></label>
+    <label class="two">Sound<select id="sound"><option value="-1">Rec picks</option><option value="0">Drone</option><option value="1">Inverse</option><option value="2">Eden</option><option value="3">Babel</option><option value="4">Runes</option><option value="5">Liminal</option><option value="6">Fathom</option><option value="7">Stratus</option><option value="8">Adder</option><option value="9">Night shift</option><option value="-2">Dream</option></select></label>
     <label class="two"><span id="bpm">Speed: free</span><input id="speed" type="range" min="29" max="150" step="1" value="29" aria-describedby="bpm"></label>
     <label class="two">Drift<input id="drift" type="range" min="0" max="100" step="5" value="0"></label>
+    <label class="two">Shadow<input id="shadow" type="range" min="0" max="100" step="5" value="40"></label>
     <label>Space<input id="space" type="range" min="0" max="100" value="0"></label>
     <label>Size<input id="size" type="range" min="0" max="100" value="60"></label>
     <label>Tape<input id="tape" type="range" min="0" max="100" value="0"></label>
@@ -72,6 +73,7 @@ function chunk(n) {
 }
 function feed() {
   if (!ctx || ctx.state !== 'running') return;
+  dream();
   const ahead = document.hidden ? 4 : 0.45;                    /* (a page in the background is woken once a second) */
   if (at < ctx.currentTime + 0.02) at = ctx.currentTime + 0.06;
   while (at < ctx.currentTime + ahead) {
@@ -79,6 +81,18 @@ function feed() {
     const n = Math.round(ctx.sampleRate * 0.1), s = ctx.createBufferSource();
     s.buffer = chunk(n); s.connect(ctx.destination); s.start(at); at += n / ctx.sampleRate;
   }
+}
+/* DREAM: every so often it becomes another; and when it has come, the first one again */
+function dream() {
+  const now = performance.now();
+  if (x.over()) { want = home; fresh = true; seen = worldOf(want); last = soundOf(want); }
+  if (+$('sound').value !== -2 || !on || want) { dreamAt = 0; return; }
+  if (x.melting()) return;
+  if (!dreamAt) { dreamAt = now + 35000 + Math.random() * 45000; return; }
+  if (now < dreamAt) return;
+  let to; do to = Math.floor(Math.random() * 10); while (to === 3 || was.includes(to) || to === x.sounds());
+  x.sound(to);
+  if (x.melt(seed())) { was = [x.sounds(), ...was].slice(0, 3); dreamAt = 0; }
 }
 function wake() {
   if (!ctx) {
@@ -94,21 +108,23 @@ function set(p) {
   if (p) $('name').textContent = text(x.name());
 }
 $('play').onclick = () => { if (!x) return; wake(); set(!on); feed(); };
-$('rec').onclick = () => { if (!x) return; wake(); let n = 0; do want = seed(); while (n++ < 40 && ((worldOf(want) === seen && (seen !== 0 || Math.random() < .5)) || (+$('sound').value < 0 && soundOf(want) === soundOf(x.seed() >>> 0)))); seen = worldOf(want); fresh = true; last = soundOf(want); set(true); feed(); };
+$('rec').onclick = () => { if (!x) return; wake(); x.leave(); dreamAt = 0; let n = 0; do want = seed(); while (n++ < 40 && ((worldOf(want) === seen && (seen !== 0 || Math.random() < .5)) || (+$('sound').value < 0 && soundOf(want) === soundOf(x.seed() >>> 0)))); seen = worldOf(want); fresh = true; last = soundOf(want); set(true); feed(); };
 
 /* the pages of the FM-1: GLO (picture, sound) and FX. Remembered in this browser */
-const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain', 'speed', 'drift'];
-const keep = () => { try { localStorage.setItem('snails8', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
-try { (JSON.parse(localStorage.getItem('snails8')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
+const IDS = ['picture', 'sound', 'space', 'size', 'tape', 'grain', 'speed', 'drift', 'shadow'];
+let home = 0, near = 0, dreamAt = 0, was = [];
+const keep = () => { try { localStorage.setItem('snails20', JSON.stringify(IDS.map(i => $(i).value))); } catch (e) {} };
+try { (JSON.parse(localStorage.getItem('snails20')) || []).forEach((v, k) => { if (IDS[k]) $(IDS[k]).value = v; }); } catch (e) {}
 const soundOf = s => +$('sound').value < 0 ? x.own(s) : +$('sound').value;                 /* at Rec picks, each track has a sound of its own */
 const HOME = { 5: 3, 6: 6, 7: 7, 8: 8, 9: 9 }, worldOf = s => HOME[soundOf(s)] ?? x.world(s);                /* (Liminal is always in the maze, Fathom in the drowned city, Stratus in the air, left to Rec) */
-const apply = (s = want || x.seed() >>> 0) => { x.pick(+$('picture').value < 0 ? HOME[soundOf(s)] ?? -1 : +$('picture').value); x.sound(soundOf(s)); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); { const b = +$('speed').value; x.bpm(b < 30 ? 0 : b); $('bpm').textContent = b < 30 ? 'Speed: free' : 'Speed: ' + b + ' bpm'; } x.drift(+$('drift').value); };
+const apply = (s = want || x.seed() >>> 0) => { x.pick(+$('picture').value === -2 ? -2 : +$('picture').value < 0 ? HOME[soundOf(s)] ?? -1 : +$('picture').value); x.sound(soundOf(s)); IDS.slice(2, 6).forEach((i, k) => x.fx(k, +$(i).value)); { const b = +$('speed').value; x.bpm(b < 30 ? 0 : b); $('bpm').textContent = b < 30 ? 'Speed: free' : 'Speed: ' + b + ' bpm'; } x.drift(+$('drift').value); };
 const rollFx = s => { const v = x.roll(s, soundOf(s)) >>> 0; IDS.slice(2, 6).forEach((i, k) => { $(i).value = v >>> 8 * k & 255; }); keep(); apply(s); };      /* REC rolls the effects too */
 let last = null, waiting = null;
 $('set').onsubmit = e => e.preventDefault();
 $('set').oninput = e => {
   keep();
   if (!x) return;
+  if (e.target.id === 'shadow') { x.shade(+$('shadow').value); return; }
   if (e.target.id === 'sound') {                               /* Babel has effects of its own, fully wet; the others' wait */
     const n = soundOf(x.seed() >>> 0), ids = IDS.slice(2, 6);
     if ((n === 3) !== (last === 3)) {
@@ -136,7 +152,7 @@ function draw(t) {
     else if (!on && ctx) $('now').textContent = 'Asleep';
   }
 }
-WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = worldOf(s); last = soundOf(s); apply(s); x.start(s); } requestAnimationFrame(draw); },
+WebAssembly.instantiate(bytes).then(r => { x = r.instance.exports; { const s = seed(); seen = worldOf(s); last = soundOf(s); apply(s); home = s; x.story(+$('shadow').value, 0); x.start(s); } requestAnimationFrame(draw); },
   () => { $('now').textContent = 'This browser can’t run the sound engine. Try Safari or Chrome, up to date.'; });
 }
 </script>

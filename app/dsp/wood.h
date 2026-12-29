@@ -475,7 +475,7 @@ static void wood(const view_t *v, float dt)
     for (j = 0; j < WG * WG; j++)
         M.wood.thin[j] = 0u;
     K.w_whoz = 99.0f;
-    K.w_who += dt * fm_clampf(v->pace, 0.7f, 1.4f);
+    K.w_who = F.shade > 0.0f || K.w_who > 0.0f ? K.w_who + dt * fm_clampf(v->pace, 0.7f, 1.4f) : -1.0f;
     if (K.w_who > 0.0f && K.w_who - dt * 2.0f <= 0.0f) {         /* only where the path bends */
         i = 6;
         if (fm_fabsf(ph[i + 4] - ph[3]) < 0.36f)
@@ -721,11 +721,11 @@ static void wood_band(int32_t top, int32_t rows)
         }
         /* the wood's floor: short ones across, few. Every four dots, and straight between */
         {
-            int32_t A = q16(across), dA = q16(dadx), X = (int32_t)(along * 1024.0f), dX = (int32_t)(dsdx * 1024.0f), F = q16(along * f + 8.0f), dF = q16(dsdx * f), df = (int32_t)(per2 / f * 256.0f), gf = (int32_t)(tt * 256.0f), calm = 46 + (int32_t)(42.0f * fm_clampf((away - 1.2f) * 0.8f, 0.0f, 1.0f)), v0 = -512, m0 = 0;
+            int32_t A = q16(across), dA = q16(dadx), X = (int32_t)(along * 1024.0f), dX = (int32_t)(dsdx * 1024.0f), aF = q16(along * f + 8.0f), dF = q16(dsdx * f), df = (int32_t)(per2 / f * 256.0f), gf = (int32_t)(tt * 256.0f), calm = 46 + (int32_t)(42.0f * fm_clampf((away - 1.2f) * 0.8f, 0.0f, 1.0f)), v0 = -512, m0 = 0;
             for (i = 0; i <= W; i += 4) {
                 int32_t v = -512, mm = 0;
                 if (i < xl || i >= xr) {
-                    int32_t a4 = A + dA * i, x4 = X + dX * i, l = F + dF * i + (rough(a4 * 11 >> 16, x4 * 6 >> 10) - 128) * 393, id = near_id(l), b;
+                    int32_t a4 = A + dA * i, x4 = X + dX * i, l = aF + dF * i + (rough(a4 * 11 >> 16, x4 * 6 >> 10) - 128) * 393, id = near_id(l), b;
                     b = rough((a4 >> 8) * 42 / 256 + (int32_t)(mixed((uint32_t)id << shift) & 127u), (int32_t)((uint32_t)id << shift >> 8) * 13) - 138;
                     if (b > 0) {
                         int32_t w = (b * 11 > 461 ? 461 : b * 11) * lit[i >= W ? WG - 1 : i >> 2] >> 8;
