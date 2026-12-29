@@ -97,7 +97,7 @@ static LK_POOL union {
         struct acar { float x, y, turn, v, a, to; } car[14]; uint32_t night; } aloft;
     struct { grid_t g; float p[3], way, white, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
     struct { uint8_t tex[64][128], dim[352], glow[352]; uint16_t deep[352], inv[352], lut[2048]; float own[128], soft[128], soft2[128], gone, way, roll, roll_v, wind, hue, speed; uint32_t head; } rush;
-    struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row; } tube;
+    struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row, even; } tube;
     struct { uint8_t tex[64 * 64], rk[LOOK_W], door[LOOK_W]; float rz[LOOK_W], cz[LOOK_W], up[LOOK_W], mote[30][3]; uint16_t gx[2][LOOK_W], gy[2][LOOK_W], ca[LOOK_W], ra[LOOK_W], lut[64]; int32_t cu[LOOK_W], ru[LOOK_W];
         float lw, h, e, s, slope, bend, bend_to, bx, by, turn_t, left, dim, way, last, foot, len, t, fear, wide; uint32_t room, heard, odd, kind, grain; } hole;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;

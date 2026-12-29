@@ -2,8 +2,8 @@
 /* TUBE (part of look.c): an underground station, in wax crayon on black paper. (The owner's: "a tube train drawn in crayon"; then "less obviously London in colours, maybe instead a muted train
  * and platform colours and instead of people have coloured footprints entering and leaving the trains building up and overlapping and fading"; and "snails in the maps or details on the pictures
  * and have them shift and change".) A train comes, its doors open, it goes. Nobody is ever seen: only where they have just trodden, every one of them in a colour of their own. Their prints lie
- * over one another, and wear away. It is all drawn again every frame, and with a new hand five times a second, so it trembles as a drawn film does (its lines do; the wax itself
- * hardly: that flickered).
+ * over one another, and wear away. It is all drawn again every frame, and with a new hand five times a second, so it trembles as a drawn film does (its lines do; the wax lies
+ * still).
  *   What is on the wall over the line is only seen between trains; and while a train is in front of it something is changed. The map of the line curls, a little more each time, into a shell.
  *   One set of prints has no colour. They don't wear away, and they don't go to the train */
 #define B_ M.tube
@@ -26,8 +26,10 @@ static uint32_t tdice(uint32_t n) { return (rnd() >> 9) % n; }
 static inline void wax(int32_t x, int32_t y, uint32_t c, int32_t ox, uint32_t light)       /* one dot of it: there is only wax where the paper stands up. light: how lightly, 0..7 */
 {
     if ((uint32_t)x < LOOK_W && (uint32_t)y < LOOK_W) {
-        const uint32_t v = B_.tooth[(((uint32_t)y + B_.hand) & 63u) << 6 | (((uint32_t)(x - ox) - B_.hand) & 63u)];
-        if (v > light)
+        const uint32_t v = B_.tooth[((uint32_t)y & 63u) << 6 | ((uint32_t)(x - ox) & 63u)];
+        if (B_.even && (!light || v > light))
+            fb[y * W + x] = (uint8_t)(c << 3 | 6u);
+        else if (v > light)
             fb[y * W + x] = (uint8_t)(c << 3 | (v - light > 7u ? 7u : v - light));
     }
 }
@@ -40,9 +42,17 @@ static void span_of(float xa, float xb, int32_t y, uint32_t c, int32_t ox, uint3
     uint32_t u;
     if (y < 0 || y >= W || a >= b)
         return;
-    t = B_.tooth + ((((uint32_t)y + B_.hand) & 63u) << 6);
+    t = B_.tooth + (((uint32_t)y & 63u) << 6);
     p = fb + y * W + a;
-    u = (uint32_t)(a - ox) - B_.hand;
+    u = (uint32_t)(a - ox);
+    if (B_.even) {                                   /* the train: hardly any grain, and what there is goes with it. (The owner's: "there's a weird moving texture over the top please remove") */
+        for (; a < b; a++, p++, u++) {
+            const uint32_t v = t[u & 63u];
+            if (!light || v > light)
+                *p = (uint8_t)(c << 3 | ((v > 9u ? 9u : v) * (8u - B_.even) + 6u * B_.even + 4u > 63u ? 7u : ((v > 9u ? 9u : v) * (8u - B_.even) + 6u * B_.even + 4u) >> 3));
+        }
+        return;
+    }
     for (; a < b; a++, p++, u++) {
         const uint32_t v = t[u & 63u];
         if (v > light)
@@ -376,14 +386,15 @@ static void tube_train(void)
     uint32_t i;
     if (x0 > WF || x1 < 0.0f)
         return;
-    block_(x0 + 8.0f, 47.0f, x1, 54.0f, C_ROOF, 0.0f, 0u);
-    block_(x0, 53.0f, x1, 132.0f, C_BODY, 0.0f, 0u);
-    block_(x0, 132.0f, x1, 160.0f, C_BAND, 0.0f, 0u);
-    block_(x0 + 4.0f, 160.0f, x1, 168.0f, C_GLASS, 0.0f, 0u);
-    block_(x0, 53.0f, x1, 58.0f, C_BAND, 0.0f, 0u);
+    B_.even = 6u + (uint32_t)(int32_t)(2.0f * fast);
+    block_(x0 + 8.0f, 47.0f, x1, 54.0f, C_ROOF, x0, 0u);
+    block_(x0, 53.0f, x1, 132.0f, C_BODY, x0, 0u);
+    block_(x0, 132.0f, x1, 160.0f, C_BAND, x0, 0u);
+    block_(x0 + 4.0f, 160.0f, x1, 168.0f, C_GLASS, x0, 0u);
+    block_(x0, 53.0f, x1, 58.0f, C_BAND, x0, 0u);
     if (fast > 0.02f)
         for (k = 0; k < 7; k++)
-            line_(fm_maxf(x0, -4.0f), 66.0f + 9.0f * (float)k, fm_minf(x1, WF + 4.0f), 66.0f + 9.0f * (float)k, 3.0f, k & 1 ? C_ROOF : C_BAND, 0.0f, 6u - (uint32_t)(int32_t)(5.0f * fast));
+            line_(fm_maxf(x0, -4.0f), 66.0f + 9.0f * (float)k, fm_minf(x1, WF + 4.0f), 66.0f + 9.0f * (float)k, 3.0f, k & 1 ? C_ROOF : C_BAND, x0, 6u - (uint32_t)(int32_t)(5.0f * fast));
     if (thin >= 7u)
         return;
     for (k = 0; k < 6; k++) {                        /* a pair of doors, and the windows after it */
@@ -392,28 +403,28 @@ static void tube_train(void)
             continue;
         for (i = 0; i < 2u; i++) {
             const float w = a + 39.5f * (float)i;
-            block_(w, 72.0f, w + 35.0f, 112.0f, C_GLASS, 0.0f, thin);
-            block_(w + 2.0f, 74.0f, w + 33.0f, 110.0f, C_INSIDE, 0.0f, thin + 1u);
+            block_(w, 72.0f, w + 35.0f, 112.0f, C_GLASS, x0, thin);
+            block_(w + 2.0f, 74.0f, w + 33.0f, 110.0f, C_INSIDE, x0, thin);
         }
-        block_(d - 19.0f, 62.0f, d + 19.0f, 158.0f, C_PAPER, 0.0f, thin);            /* what is behind them */
-        block_(d - 18.0f, 63.0f, d + 18.0f, 158.0f, C_INSIDE, 0.0f, thin + 1u);
-        line_(d - 6.0f, 64.0f, d - 6.0f, 156.0f, 2.0f, C_DOOR, 0.0f, thin + 1u);
+        block_(d - 19.0f, 62.0f, d + 19.0f, 158.0f, C_PAPER, x0, thin);            /* what is behind them */
+        block_(d - 18.0f, 63.0f, d + 18.0f, 158.0f, C_INSIDE, x0, thin);
+        line_(d - 6.0f, 64.0f, d - 6.0f, 156.0f, 2.0f, C_DOOR, x0, thin + 1u);
     }
     for (k = 0; k < 6; k++) {
         const float d = x0 + 55.0f + DOORS * (float)k, a = d + 26.0f;
         if (d < -140.0f || d > WF + 30.0f)
             continue;
         for (i = 0; i < 2u; i++)                     /* (the lights are on, and nobody is in there) */
-            line_(a + 39.5f * (float)i, 112.0f, a + 39.5f * (float)i + 35.0f, 112.0f, 2.0f, C_ROOF, 0.0f, thin);
+            line_(a + 39.5f * (float)i, 112.0f, a + 39.5f * (float)i + 35.0f, 112.0f, 2.0f, C_ROOF, x0, thin);
         for (i = 0; i < 2u; i++) {                   /* the doors */
             const float e = i ? d + o : d - 18.0f - o;
-            block_(e, 62.0f, e + 18.0f, 158.0f, C_BAND, 0.0f, thin);
-            block_(e + 4.0f, 72.0f, e + 14.0f, 112.0f, C_GLASS, 0.0f, thin);
+            block_(e, 62.0f, e + 18.0f, 158.0f, C_BAND, x0, thin);
+            block_(e + 4.0f, 72.0f, e + 14.0f, 112.0f, C_GLASS, x0, thin);
         }
-        line_(d - 20.0f, 60.0f, d + 20.0f, 60.0f, 2.0f, C_BAND, 0.0f, thin);
+        line_(d - 20.0f, 60.0f, d + 20.0f, 60.0f, 2.0f, C_BAND, x0, thin);
     }
     if (x0 > -40.0f)                                 /* its face */
-        block_(x0, 66.0f, x0 + 9.0f, 150.0f, C_BAND, 0.0f, 0u);
+        block_(x0, 66.0f, x0 + 9.0f, 150.0f, C_BAND, x0, 0u);
 }
 /* -------------------------------------------------------------- all of it --- */
 static void tube_changes(void)                       /* while nobody can see the wall */
@@ -571,6 +582,7 @@ static void station(const view_t *v, float dt)
     if (B_.x > 0.0f || B_.x < -480.0f)
         tube_wall();
     tube_train();
+    B_.even = 0u;
     for (y = (int32_t)EDGE; y < W; y++)                                             /* the platform */
         for (x = 0; x < W; x++)                      /* (hardly any grain in it: it is what is on it that is to be seen) */
             fb[y * W + x] = (uint8_t)(C_FLOOR << 3 | (4u + (B_.tooth[((uint32_t)y & 63u) << 6 | ((uint32_t)x & 63u)] >> 2)));
