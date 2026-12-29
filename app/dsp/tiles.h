@@ -63,6 +63,7 @@ static void tiles(const view_t *v, float dt)
     T_.p[1] = smooth_(fm_clampf(((float)(T_.g.turns & 1u) + way) * 0.5f * 1.06f, 0.0f, 1.0f));
     T_.p[2] = smooth_(((float)(T_.g.turns & 3u) + way) * 0.25f);
     T_.way = way;
+    T_.white = v->sound == SOUND_ADDER ? 20.0f : 13.0f;                /* (another sound may have far more to say) */
     /* the colours are the shell's own, and REC's to change (the owner's); left alone for a minute and a half or so they become others, over a quarter of a minute */
     T_.hold -= dt * v->pace;
     if (T_.hold <= 0.0f) {
@@ -89,8 +90,17 @@ static void tiles(const view_t *v, float dt)
     T_.ox = 34.0f * sine(T_.px);
     T_.oy = 26.0f * sine(T_.py);
     for (i = 0; i < NLIT; i++) {
-        T_.age[i] = T_.seen[i] != T_.g.lit[i].n ? 0.0f : T_.age[i] + dt;
-        T_.seen[i] = T_.g.lit[i].n;
+        const tlit_t *l = &T_.g.lit[i];
+        T_.age[i] += dt;
+        if (T_.seen[i] == l->n)
+            continue;
+        T_.seen[i] = l->n;
+        for (k = 0; k < NLIT; k++) {                 /* (never one just where another is still bright: a hundred bows a second had it blinking) */
+            const uint32_t dx = (uint32_t)(l->x - T_.g.lit[k].x + 2) & (TILE_L0 - 1u), dy = (uint32_t)(l->y - T_.g.lit[k].y + 1) & (TILE_L0 - 1u);
+            if (T_.age[k] < 1.1f && dx < 5u && dy < 3u)
+                break;
+        }
+        T_.age[i] = k < NLIT ? 9.0f : 0.0f;
     }
 }
 static inline void turns_to(int32_t x, uint32_t v)           /* from here on (24.8), so much more */
@@ -196,7 +206,7 @@ static void tiles_row(uint16_t *o, float y)
             if (a > 2.4f || l->y != ((uint32_t)j & (TILE_L0 - 1u)))
                 continue;
             a = (a < 0.16f ? smooth_(a * (1.0f / 0.16f)) : fm_expf(-(a - 0.16f) * 1.9f)) * (float)l->vel * (1.0f / 255.0f);
-            t = (int32_t)(a * 25.0f + 0.5f);
+            t = (int32_t)(a * T_.white + 0.5f);
             i = (int32_t)(-base * (1.0f / 20.0f)) - 2;
             i += (int32_t)((uint32_t)(l->x - i) & (TILE_L0 - 1u));
             xl = base + 20.0f * (float)i + 10.0f * v + (l->up ? 20.0f * (1.0f - v) : 0.0f);

@@ -85,7 +85,7 @@ static LK_POOL union {
         uint32_t hues, weed, nseg, npane, nlamp, nweed; int32_t big, tower_ok, bx0, bx1; } sunk;
     struct { uint8_t next[LOOK_W], cloud[63][63]; uint16_t lut[256]; float under[LOOK_W], left, side, at, day, open, cx, cy, thick, thick_to, thick_t; int32_t row, top, done; uint32_t fill, white, dark, puff[8];
         struct { float x, y, a, t; } glint[8]; } aloft;
-    struct { grid_t g; float p[3], way, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
+    struct { grid_t g; float p[3], way, white, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, fade, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
         uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, part; } watch;
 } M;
@@ -2018,7 +2018,16 @@ static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
                     g += (uint32_t)dg;
                 }
             else {                                   /* less: where it is damp, or the lines between the tiles */
-                uint32_t less = ((uint32_t)(a[0][0] - a[1][0]) << 16 | (uint32_t)(a[0][2] - a[1][2])) >> 4 & 0x0FFF0FFFu, lg = (uint32_t)(a[0][1] - a[1][1]) >> 4;
+                int32_t le[3];
+                uint32_t less, lg;
+                for (k = 0; k < 3; k++) {            /* (never more than there is, anywhere along it: in the dark it went round past nothing, to yellow and blue sparks) */
+                    const int32_t least = (a[0][k] < b[0][k] ? a[0][k] : b[0][k]) - 16;
+                    le[k] = a[0][k] - a[1][k];
+                    le[k] = le[k] > least ? least : le[k];
+                    le[k] = le[k] < 0 ? 0 : le[k] >> 4;
+                }
+                less = (uint32_t)le[0] << 16 | (uint32_t)le[2];
+                lg = (uint32_t)le[1];
                 if (below)                           /* carpet, and where it is damp */
                     for (k = 0; k < m; k += 2, p += 2 * W) {
                         int32_t z = row[i + k] >> 2, wet = (noise8((mx + (rx * z >> 2)) >> 2, (my + (ry * z >> 2)) >> 2) - (int32_t)POOL) * 2 + 8;
