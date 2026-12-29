@@ -2,6 +2,8 @@
 /* Snails: the sound. Eight organs round one breath and one beat (snail.h). Everything slow is worked out once a block
  * (172 times a second) and glided through it. Every tone here lives under 3 kHz, so they are made at 11 kHz, the air at
  * 22, and both brought up to the FM-1's 44.1 at the end: a quarter of the work, none of the sound; nothing in here ever starts or stops sharply. */
+/* a function by itself. (Everything that is only called from one place ends up in one place; past 128 KB the FM-1's compiler can't jump across it, and gives up) */
+#define OWN_FN __attribute__((noinline))
 #include "snail.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
@@ -1271,7 +1273,7 @@ static void at_ear(uint32_t e, float lg, float amp)
     bead(hz, amp * (0.34f + 0.66f * E.tide) * span(0.82f, 1.0f) * fm_minf(1.0f, 330.0f / hz + 0.35f), 0.010f + 0.012f * E.depth, t,
          E.I.ratio[e], E.I.idx[e] * morph, e ? 1.0f : -1.0f, 0.05f, 0.0f, tick_at, 0.0f);
 }
-static void inverse(void)
+static OWN_FN void inverse(void)
 {
     const shell_t *s = S();
     int32_t n = (int32_t)s->ndeg, k;
@@ -1577,7 +1579,7 @@ static void drain(void)                           /* TAPE or GRAIN past 60: what
         air_r[2u * i + 1u] *= g;
     }
 }
-static void trail_run(void)
+static OWN_FN void trail_run(void)
 {
     static const float RATE[6] = {-1.0f, 0.5f, 1.0f, -0.5f, 2.0f, 0.5f};
     uint32_t g, i, w = E.tr_w;
@@ -1674,7 +1676,7 @@ static struct { float t, blur, g, was; uint32_t left, born; } me = {0.0f, 0.0f, 
 static float deeper(void) { return E.want == 2u || E.state == SWAP || me.g < 1.0f ? me.blur : me.blur * me.blur; }
 /* The vast: what the room gives back goes on into four far longer mirrors, all slowly moving, so it swells up after the
  * sound instead of following it, for eight seconds to most of a minute (SIZE). */
-static void vast(const float *il, const float *ir, float *L, float *R, float amt)
+static OWN_FN void vast(const float *il, const float *ir, float *L, float *R, float amt)
 {
     static float y[4][N];
     float rt = 8.0f * fm_exp2f(2.5f * fm_maxf(E.fxk[FX_SIZE], 0.95f * me.blur)), in0 = E.vh[0], in1 = E.vh[1], lev = amt * 5.6f / fm_sqrtf(1.0f + rt * 0.16f);
@@ -1731,7 +1733,7 @@ static void vast(const float *il, const float *ir, float *L, float *R, float amt
         R[i] += (y[1][i] - y[3][i] + 0.5f * y[2][i]) * lev;
     }
 }
-static void space(float *L, float *R)
+static OWN_FN void space(float *L, float *R)
 {
     const shell_t *s = S();
     static float in[2][N], y[8][N], sum[N];
@@ -1874,7 +1876,7 @@ void snail_place(uint32_t i, float side, float front, float dist)
 }
 typedef struct { uint32_t ph, ph2, late_l, late_r; float l, r, f, side, front, dist, on, lp[2], t; } place_t;
 static place_t stood[NPLACE];
-static void places(void)
+static OWN_FN void places(void)
 {
     static const int8_t STEP[NPLACE] = {0, 4, 2, 7, 5, 9};
     uint32_t i, k, heard = 0;
@@ -1996,7 +1998,7 @@ static void melted(void)
 /* The one a turn behind is not seen only. When it is near there is a note under everything, whatever the sound is: hardly a note, a little different in each ear, that comes and goes slower than a breath */
 static volatile float low_to;
 static float low_g, low_ph[2], low_sw;
-static void low(void)
+static OWN_FN void low(void)
 {
     const float hz = S()->root * 0.75f, was = low_g;
     float g = was, d, k;

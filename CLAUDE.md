@@ -113,6 +113,7 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - To release: give the owner https://github.com/TheGrizard/Snails/releases/new?tag=vX.Y, pre-release unticked, then check both workflows.
 - v0.1's release has no files: its build refused `__asm__ volatile("" : : : "memory")` (only `"" ::: "memory"` is allowed). It compiled and
   fitted (image 114 KB, pool 238 of 336 KB). run_tests.sh now runs the build's own source rules. First installable release: v0.2.
+- The device's compiler gives up on a function past 128 KB ("imm out of range (imm17m2)", 2.0's first try): every engine and picture is OWN_FN (noinline), and run_tests.sh measures. A trial build that publishes nothing: `gh api -X POST repos/TheGrizard/Snails/actions/workflows/release.yml/dispatches -f ref=BRANCH`; do that before he publishes. Test builds: tag vX.Y-test1, pre-release ticked (own installer at /test/).
 - Settings carry a version: migrate, never lose. The owner is a musician, not a programmer: plain words.
 - When the sound changes, rebuild `web/index.html` (web/build.sh) so he can hear it in a browser.
 - Not yet measured on an FM-1 (ask him for HOME's numbers): Eden's, Babel's, Runes', Liminal's, Fathom's, Stratus', Adder's and Night shift's CPU; FRAMES and DRAWING for anything but MAZE (v1.0: 23; 9 28 7), SUNKEN, ALOFT and WATCH above all; how bright LIGHTS' steps look, MIDI with real gear, how the low end sits on its speaker.

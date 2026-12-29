@@ -477,7 +477,7 @@ static void tube_born(void)
             enter();
     }
 }
-static void station(const view_t *v, float dt)
+static OWN_FN void station(const view_t *v, float dt)
 {
     const float pace = fm_clampf(v->pace, 0.7f, 1.6f), step = dt * pace;
     uint32_t i, k;

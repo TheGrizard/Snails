@@ -41,7 +41,7 @@ static void void_born(void)
         V_.mote[i][2] = 0.5f + 3.5f * unit();
     }
 }
-static void void_(const view_t *v, float dt)
+static OWN_FN void void_(const view_t *v, float dt)
 {
     static const float WIDE[4] = {0.75f, 13.0f, 0.86f, 0.44f}, HIGH[4] = {0.95f, 11.0f, 1.25f, 0.30f}, EYE_[4] = {1.50f, 1.60f, 1.60f, 0.40f}, STEP[4] = {0.70f, 0.72f, TREAD, 0.34f}, LAST[4] = {32.0f, 44.0f, 80.0f, 27.0f};
     const float slow_ = dt * (1.0f / 5.0f);
@@ -202,7 +202,7 @@ static void void_(const view_t *v, float dt)
     }
     V_.grain = rnd();
 }
-static void void_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void void_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y;
     uint32_t g = V_.grain ^ (uint32_t)y0 * 2654435761u, n;

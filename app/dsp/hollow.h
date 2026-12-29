@@ -73,7 +73,7 @@ static void hollow_born(void)
     for (i = 0; i < NLONG; i++)
         Q.v[i].t = 99.0f;
 }
-static void hollow(void)
+static OWN_FN void hollow(void)
 {
     static const float SIZE[4] = {0.34f, 1.0f, 0.60f, 0.0f}, AT[NAIR] = {0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f}, OPEN[NAIR] = {0.62f, 0.46f, 0.24f, 0.10f, 0.03f, 0.0f}, SHUT[NAIR] = {0.0f, 0.10f, 0.22f, 0.40f, 0.20f, 0.11f};
     const float dt = DT * E.rate;

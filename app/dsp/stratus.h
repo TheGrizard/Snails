@@ -77,7 +77,7 @@ static void stratus_born(void)
     Q.change_t = span(70.0f, 120.0f);
     Q.cut = 0.4f;
 }
-static void stratus(void)
+static OWN_FN void stratus(void)
 {
     const shell_t *s = S();
     float dt = DT * E.rate, x;

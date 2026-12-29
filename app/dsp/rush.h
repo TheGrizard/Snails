@@ -66,7 +66,7 @@ static void rush_born(void)
         R_.glow[i] = (uint8_t)(int32_t)(96.0f * fm_expf(-s * s * (1.0f / 5.0f)) + 30.0f * fm_expf(-s * (1.0f / 13.0f)));
     }
 }
-static void rush(const view_t *v, float dt)
+static OWN_FN void rush(const view_t *v, float dt)
 {
     /* colours: a wall of them, that slides along */
     static const uint8_t RCOL[8][3] = {{255, 60, 40}, {255, 150, 30}, {250, 90, 170}, {130, 60, 255}, {40, 100, 255}, {30, 210, 230}, {40, 220, 120}, {230, 50, 110}};
@@ -96,7 +96,7 @@ static void rush(const view_t *v, float dt)
         }
     }
 }
-static void rush_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void rush_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     const int32_t c = (int32_t)(cosine(R_.roll) * 65536.0f), s = (int32_t)(sine(R_.roll) * 65536.0f), wind = (int32_t)(R_.wind * 256.0f);
     const uint32_t scroll = (R_.head << 8) + (uint32_t)(int32_t)(R_.way * 256.0f) - (63u << 8);

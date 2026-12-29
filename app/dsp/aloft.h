@@ -314,7 +314,7 @@ static void aspot(uint16_t *px, int32_t y0, int32_t rows, float x, float y, uint
         }
 }
 static float aday(float from, float to, float x) { return smooth_(fm_clampf((x - from) / (to - from), 0.0f, 1.0f)); }
-static void aloft(const view_t *v, float dt)
+static OWN_FN void aloft(const view_t *v, float dt)
 {
     float speed = fm_clampf(7.5f * (0.35f + 0.65f * v->pace), 3.5f, 13.0f), sun, low, night, amb[3], lamp[3], haze[3], d;
     uint32_t i, j, n;
@@ -433,7 +433,7 @@ static void aloft(const view_t *v, float dt)
             A.glint[i].a = A.glint[i].t > 2.6f || A.glint[i].y > 235.0f ? 0.0f : 1.0f;
         }
 }
-static void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y, k;
     const uint32_t soft = A.night * 3u / 2u;

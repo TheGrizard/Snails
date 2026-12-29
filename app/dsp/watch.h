@@ -999,7 +999,7 @@ static void keep(uint32_t i, uint32_t v)             /* six bits of it */
     else if (k == 2u) { p[1] = (uint8_t)((p[1] & 15u) | v << 4); p[2] = (uint8_t)((p[2] & 0xFCu) | v >> 4); }
     else p[2] = (uint8_t)((p[2] & 3u) | v << 2);
 }
-static void watch(const view_t *v, float dt)
+static OWN_FN void watch(const view_t *v, float dt)
 {
     static const uint8_t TONE[3][6] = {{5, 9, 8, 196, 216, 190}, {5, 7, 11, 186, 202, 222}, {9, 8, 6, 214, 206, 186}};
     const float pace = fm_clampf(v->pace, 0.6f, 1.6f);
@@ -1075,7 +1075,7 @@ static void watch(const view_t *v, float dt)
     V_.roll -= fm_floorf(V_.roll);
     V_.grain = rnd();
 }
-static void watch_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void watch_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t y, x;
     uint32_t g = V_.grain ^ (uint32_t)y0 * 2654435761u;

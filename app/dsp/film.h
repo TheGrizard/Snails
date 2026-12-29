@@ -35,7 +35,7 @@ static LK_POOL struct {
 
 /* ------------------------------------------------------------- the still --- */
 static uint32_t shade_of(uint32_t c) { return ((c >> 11) * 10u + (c >> 5 & 63u) * 10u + (c & 31u) * 4u) >> 5; }        /* how light a colour is, 0..33 */
-static void still_colours(void)                      /* sixteen, out of four hundred dots: each time the one that is least like any there is; then each the middle of those nearest it */
+static OWN_FN void still_colours(void)                      /* sixteen, out of four hundred dots: each time the one that is least like any there is; then each the middle of those nearest it */
 {
     const uint16_t *s = still.some;
     int32_t c[16][3], sum[16][4];
@@ -87,7 +87,7 @@ static void still_colours(void)                      /* sixteen, out of four hun
     }
 }
 /* a band of the picture, as it goes by: first some of its dots, to choose the colours by; then, the next time, all of it */
-static void still_take(const uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void still_take(const uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y;
     if (still.cap == 1u) {
@@ -155,7 +155,7 @@ static uint32_t still_dot(float u, float v)          /* its colour at a place, 0
 /* Laid over a band. g: how much of it, 0..1; hard: all of it alike, or (0) only where it is light. About cx, cy it is zoom times as large, and pan to one side. By a corner the next is
  * seen past an edge that goes by; by a window, through a hole; going back, it is the still that is in the hole, and gets small */
 static float soft_(float t) { return smooth_(fm_clampf(t, 0.0f, 1.0f)); }
-static void still_over(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
 {
     uint32_t t[16], i, spread[SW + 1], w[SW + 1];
     uint8_t hx[LOOK_W], edge[LOOK_W];                /* across: how much of the still there is, 0..32; and the dark where a wall ends */

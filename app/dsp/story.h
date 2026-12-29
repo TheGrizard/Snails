@@ -74,7 +74,7 @@ static void find_window(void)                        /* in the still, a small li
     }
 }
 static void born(uint32_t seed);
-static void film(const view_t *v, float dt)
+static OWN_FN void film(const view_t *v, float dt)
 {
     F.t += dt;
     if (F.phase == F_LIVE) {
@@ -213,7 +213,7 @@ static void lurk(void)
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
     }
 }
-static void story(const view_t *v, float dt)
+static OWN_FN void story(const view_t *v, float dt)
 {
     const int awake = v->vol > 0.6f && K.rest < 0.3f;
     if (F.shade <= 0.0f) {

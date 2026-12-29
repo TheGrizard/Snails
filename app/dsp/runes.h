@@ -622,7 +622,7 @@ static void runes_born(void)
     R.tip = 0.6f;
     scene(DUST);
 }
-static void runes(void)
+static OWN_FN void runes(void)
 {
     uint32_t i, k;
     int32_t top = top_step();
