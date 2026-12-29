@@ -54,7 +54,7 @@ static void tiles_born(void)
         T_.seen[i] = 255u;
     }
 }
-static void tiles(const view_t *v, float dt)
+static OWN_FN void tiles(const view_t *v, float dt)
 {
     uint32_t i, k;
     float f, way;
@@ -217,7 +217,7 @@ static void tiles_row(uint16_t *o, float y)
         }
     }
 }
-static void tiles_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void tiles_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t y, x;
     for (y = y0; y < y0 + rows; y++, px += W) {

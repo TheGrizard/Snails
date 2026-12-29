@@ -708,7 +708,7 @@ static void uthings(int32_t y0, int32_t y1)
         }
     }
 }
-static void sunken(const view_t *v, float dt)
+static OWN_FN void sunken(const view_t *v, float dt)
 {
     static const float DIM[4] = {0.66f, 0.85f, 0.75f, 1.15f};
     float pale[200], c, s, pace = fm_clampf(0.4f + 0.6f * v->pace, 0.55f, 1.7f), side = 9.0f, light = K.lit;
@@ -834,7 +834,7 @@ static void uflake(uint16_t *px, int32_t x, int32_t y, int32_t rows, uint32_t a)
     if (y >= 0 && y < rows)
         px[y * W + x] = (uint16_t)swap(mix565(swap(px[y * W + x]), 0xC69Au, a));
 }
-static void sunken_band(uint16_t *px, int32_t y0, int32_t rows)
+static OWN_FN void sunken_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     const uint16_t *p = U.t;
     int32_t x, y;

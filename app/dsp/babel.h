@@ -243,7 +243,7 @@ static void babel_born(void)
     phrase(&B.phrase, 3u);
     act_to(TALK);
 }
-static void babel(void)
+static OWN_FN void babel(void)
 {
     static float y[N2];
     const shell_t *s = S();

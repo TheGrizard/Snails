@@ -157,7 +157,7 @@ static void fathom_born(void)
     for (i = 0; i < N; i++)
         send_l[i] = send_r[i] = 0.0f;
 }
-static void fathom(void)
+static OWN_FN void fathom(void)
 {
     const shell_t *s = S();
     float dt = DT * E.rate, el[N], er[N], deep_l[N], deep_r[N], x, y, cut;

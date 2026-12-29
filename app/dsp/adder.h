@@ -155,7 +155,7 @@ static void adder_step(uint32_t sub)
         atone(low, 0.0f, faded(5u, sub ? 0.19f : 0.25f), 0.5f, 0.022f, sub ? 0.7f : 1.3f, 2u);
     }
 }
-static void adder(void)
+static OWN_FN void adder(void)
 {
     uint32_t i, n;
     float x, cut;

@@ -374,7 +374,7 @@ static void sky(int32_t u0, int32_t u1)
         }
     }
 }
-static void wood(const view_t *v, float dt)
+static OWN_FN void wood(const view_t *v, float dt)
 {
     mark_t q;
     trunk_t *t = M.wood.t;
@@ -588,7 +588,7 @@ static void wood(const view_t *v, float dt)
     }
 }
 /* so many rows of it, from this one, into the first rows of fb. (A band at a time, while the one before is sent to the screen) */
-static void wood_band(int32_t top, int32_t rows)
+static OWN_FN void wood_band(int32_t top, int32_t rows)
 {
     const trunk_t *t = M.wood.t;
     const float *px = M.wood.px, *pz = M.wood.pz, *ph = M.wood.ph, foc = 132.0f, hor = M.wood.hor, moon = M.wood.moon, tan_ = M.wood.tan_;

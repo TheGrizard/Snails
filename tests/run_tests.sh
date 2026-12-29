@@ -31,6 +31,20 @@ for f in sorted(pathlib.Path("app").rglob("*.[ch]")):
             if m: print(f"FAIL: {f}:{no}: {m.group(0)!r} breaks the FM-1 build's rule {name}"); bad = 1
 sys.exit(bad)
 PY
+echo "== no function past what the FM-1's compiler can jump across"
+if command -v clang > /dev/null; then
+    for f in snail look; do
+        clang --target=armv7m-none-eabi -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -O2 -ffreestanding -nostdlibinc -Wno-everything -Ibase/include -c app/dsp/$f.c -o /tmp/sn_$f.o || { echo "FAIL: $f won't build for a small chip"; fail=1; }
+        python3 - /tmp/sn_$f.o <<'PY' || fail=1
+import subprocess, sys
+r = [l.split() for l in subprocess.run(["nm", "-S", sys.argv[1]], capture_output=True, text=True).stdout.splitlines()]
+n, name = max((int(p[1], 16), p[3]) for p in r if len(p) == 4 and p[2] in "tT")
+print(f"the biggest: {name}, {n} bytes")
+# (v1.1's block() was 146 KB here and built; 2.0's, 172 KB, didn't: "imm out of range")
+sys.exit("FAIL: too long a function: make a part of it OWN_FN" if n > 90000 else 0)
+PY
+    done
+fi
 if command -v clang > /dev/null; then
     for f in app/dsp/*.c; do
         clang -ffreestanding -nostdlibinc -fsyntax-only -Wno-everything -Ibase/include "$f" || { echo "FAIL: $f won't build freestanding"; fail=1; }

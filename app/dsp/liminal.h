@@ -196,7 +196,7 @@ static void liminal_born(void)
     for (i = 0; i < N; i++)
         send_l[i] = send_r[i] = 0.0f;
 }
-static void liminal(void)
+static OWN_FN void liminal(void)
 {
     static float bus[N2];
     uint32_t i, v;

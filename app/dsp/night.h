@@ -182,7 +182,7 @@ static void night_round(void)
         return;
     }
 }
-static void night(void)
+static OWN_FN void night(void)
 {
     const float dt = DT * E.rate, root = S()->root * fm_exp2f(Q.key);
     float tl[N], tr[N], x, cut, wow, still_to;

@@ -565,7 +565,7 @@ static void drums(float *L, float *R)                      /* timpani: one skin,
     for (m = 0; m < 4u; m++)
         D.drum[m] = fm_flush(D.drum[m]);
 }
-static void eden(void)
+static OWN_FN void eden(void)
 {
     static float cl[N2], cr[N2];
     const shell_t *s = S();

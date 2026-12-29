@@ -13,6 +13,8 @@
  *   TILES   triangles that mix and cancel (tiles.h)
  *   WATCH   six rooms, a camera in each (watch.h)
  * All but the maze, the rain, the sea and the ground in flat inks on the dark, those four in full colour. Nothing strobes, and the beat is never shown in time (docs/SCIENCE.md). */
+/* a function by itself. (Everything that is only called from one place ends up in one place; past 128 KB the FM-1's compiler can't jump across it, and gives up) */
+#define OWN_FN __attribute__((noinline))
 #include "look.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
@@ -304,7 +306,7 @@ static void cap_on(uint32_t i, float w, uint32_t second)
             }
         }
 }
-static void trails(const view_t *v, float dt)
+static OWN_FN void trails(const view_t *v, float dt)
 {
     float *hz = part_hz, *amp = part_amp;
     float each[NSNAIL], full[NSNAIL], beat = 0.5f + 0.5f * cosine(K.t * v->beat);
@@ -402,7 +404,7 @@ static void sand_born(void)
     K.blow[0] = 0.0f;
     K.out = 0.0f;
 }
-static void sand(const view_t *v, float dt)
+static OWN_FN void sand(const view_t *v, float dt)
 {
     float *amp = part_amp, cx[NLOOP], cy[NLOOP], big[NLOOP];
     uint32_t n = snail_partials(part_hz, amp, 96), i, e;
@@ -610,7 +612,7 @@ static float face_now(uint32_t k, part_t *p)
     }
     return up_ * up_ * (3.0f - 2.0f * up_) * (1.0f - off * off * off) * (0.88f - 0.20f * K.face[k].veil);
 }
-static void lids(const view_t *v, float dt)
+static OWN_FN void lids(const view_t *v, float dt)
 {
     static part_t part[2][NFEAT];
     float show[2], lx, ly, spread[2];
@@ -1434,7 +1436,7 @@ static void flats(void)                              /* the floor, and overhead:
                 M.maze.lie[i][j][n] = (uint16_t)c[n];
         }
 }
-static void maze(const view_t *v, float dt)
+static OWN_FN void maze(const view_t *v, float dt)
 {
     mark_t q;
     float c, s, wide, foc, col[NPLACE][3], cw[3], dark = K.lit;
@@ -1930,7 +1932,7 @@ static void dim(uint16_t *px, int32_t r, int32_t x, int32_t y, uint32_t t)      
     if (y >= 0 && y < r)
         px[y * W + x] = (uint16_t)mix565(px[y * W + x], 0u, t);
 }
-static void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
+static OWN_FN void maze_band(uint16_t *px, uint32_t y0_, uint32_t rows)
 {
     uint32_t gr = 0x5bd1e995u + y0_, lo;
     int32_t *row = M.maze.row;                       /* how far off the floor is in each row: 20.12 */
@@ -2431,7 +2433,7 @@ static void rain_stir(float dt)
             M.rain.keep[(k + DROWS / 2) % DROWS][x] = M.rain.dye[k < DG ? k : DG - 1][x];
     }
 }
-static void rain(const view_t *v, float dt)
+static OWN_FN void rain(const view_t *v, float dt)
 {
     mark_t m;
     uint32_t i, n;
@@ -2513,7 +2515,7 @@ static void rain_row(int16_t *o, int32_t cy, int32_t bright, const uint8_t *own)
     o[1] = o[-2];
     o[2] = o[-1];
 }
-static void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
+static OWN_FN void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 {
     int32_t x, y, have = -9, bright = (int32_t)(K.lit * 200.0f);
     const uint8_t *own = PAINT[hue_of(1u)];
@@ -2577,7 +2579,7 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
 }
 void look_pick(int world) { K.pick = world; }
 
-static void born(uint32_t seed)
+static OWN_FN void born(uint32_t seed)
 {
     K.fresh = 3.0f;
     uint32_t i;
