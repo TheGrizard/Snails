@@ -787,7 +787,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
     for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 30u; i++)
     {                                            /* (towards black: the same as blend, for a third of the work. The page took a third as long as the maze under it) */
         uint32_t c = swap16(px[i]);
-        c = (((c | c << 16) & 0x07E0F81Fu) * (32u - a) + 0x02008010u) >> 5 & 0x07C0F81Fu;           /* (to the nearest, and green no finer than the others: greys were green under it) */
+        c = (((c | c << 16) & 0x07E0F81Fu) * (32u - a) + (16u << 21 | 16u << 11 | 16u)) >> 5 & 0x07C0F81Fu;           /* (to the nearest, and green no finer than the others: greys were green under it) */
         px[i] = (uint16_t)swap16((c | c >> 16) & 0xFFFFu);
     }
     if (ui.shown == PG_USB) {
