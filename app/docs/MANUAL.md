@@ -63,20 +63,19 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: **AUTO** (all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse; from MANSION you walk round a corner into MAZE), REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE or VOID.
+- **K1, PICTURE**: **AUTO** (all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse; from MANSION you walk round a corner into MAZE), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID or LIFT.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: **AUTO** (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift) or HOLLOW. Where either is at AUTO, **REC** takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.
+- **K3, SOUND**: **AUTO** (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift), HOLLOW or LIFT. Where either is at AUTO, **REC** takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
 Press GLO again for **LIGHTS**: K1, how bright the keys and the buttons are, down to OFF. The buttons that open something are steady; the keys spread out and get
 brighter as the breath goes in, and dim as it goes out. (PLAY's green light breathes with the keys: it has no steady middle.)
 
-And **SHADOW**, K2. Something is a turn behind you, in whatever picture you are in. The longer you stay the nearer it is, and there is a very low note that is only there when it is near. REC takes you a turn further in and leaves it
-behind, though never quite as far as the last time. Snails remembers how near it was, even switched off. If it ever comes, nothing jumps out at you: the lights go down, and you are back where you began. K2 says how much of all this there
-is. At OFF there is none, and nothing is behind you: choose that for plain meditating, or if you frighten easily.
+Something is a turn behind you, in whatever picture you are in. The longer you stay the nearer it is; REC leaves it behind for a while. If it ever comes, nothing jumps out at you: the lights go down, and you are back
+where you began.
 
 LIDS, TRAILS, SAND and WOOD change colour as you watch: every half a minute or so they melt into other inks.
 
@@ -114,27 +113,27 @@ As a knot tightens, the corridors of the MAZE stretch away.
 melody that means well. The shell writes it, and has it played on to a tape that has been going round for thirty years. All
 you hear is what comes through the walls: more when a door opens, less when it shuts. It sticks, and plays one bar over and over. It stops in the
 middle, and there is next to nothing, a strip light perhaps; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and
-stops. A telephone rings, a long way off, and nobody answers it. With PICTURE at REC PICKS you are always in the MAZE, and there the tune has a
+stops. A telephone rings, a long way off, and nobody answers it. With both at AUTO you are mostly in the MAZE, and there the tune has a
 place: you walk towards it, and away.
 
 **FATHOM** is the bottom of the sea. A drone lies under everything, dark, each of its voices let up over a quarter of a minute and let down again, with a true
 binaural beat beneath. Over it, a long way off, things are struck: a hull, a pipe, a hatch that bounces, a chain running out. Nothing has an edge; the water
 keeps it. Each blow is heard again off the bottom and off the surface, and sometimes something answers from the other side. In between, metal leans on metal
-and creaks, and now and then something very large goes past, purring. With PICTURE at REC PICKS you are always in the city, SUNKEN, and there each blow comes from the
+and creaks, and now and then something very large goes past, purring. With both at AUTO you are mostly in the city, SUNKEN, and there each blow comes from the
 tower the light comes from. With another sound on, SUNKEN's rings are set off by its notes.
 
 **STRATUS** is a sound bath. Seven bowls, tuned to the shell; they are rubbed, hardly ever struck, so one takes some seconds to begin to sing and half a minute to stop.
 The sound goes round each bowl's rim, and so round your head, and the one that leads gives each ear its own note, a true binaural beat. A bowl is taken up as the breath
 goes in and let go of as it goes out. About once a minute there is a large soft gong: nothing at first, then the low of it, then the rest, opening upward.
-With PICTURE at REC PICKS you are ALOFT.
+With both at AUTO you are mostly ALOFT.
 
-**ADDER** plays the picture called TILES, and with PICTURE at REC PICKS that is what you see. The screen is tiled with flat triangles at three sizes, one over another. There
+**ADDER** plays the picture called TILES, and with both at AUTO that is mostly what you see. The screen is tiled with flat triangles at three sizes, one over another. There
 is one rule: at each turn every triangle folds what it has out over its three sides into the three beside it. Two colours make a third; two the same cancel. A few tiles go to
 pieces, fill the screen with lace, are several copies of themselves half way, and at the sixteenth turn are home again, with one thing about them changed. A reader goes across
 them, eight steps to a turn, and where it meets a tile that tile sounds and lights up: its colour is the instrument (wood, soft reeds, or small and bright), its height the note. The largest
 tiles choose the chord. Every REC has its own colours: there are 24 sets, and all of them come before any does again. A turn is one bar of four beats (two bars past 125 BPM). With another sound on, its notes land on the tiles and light them.
 
-**NIGHT SHIFT** is what you would hear in the room where the cameras are watched, and with PICTURE at REC PICKS you see them: WATCH. Dark drones, slightly too loud for themselves, and the static of the
+**NIGHT SHIFT** is what you would hear in the room where the cameras are watched, and with both at AUTO you see them, mostly: WATCH. Dark drones, slightly too loud for themselves, and the static of the
 screens, which comes up a little as one room becomes the next. Now and again there is music a long way down a corridor: LIMINAL's old piano, or a slow waltz that plays by itself, and each time
 it comes round a note of it may have moved or gone, until there is hardly any left; the time after that it is whole again. Somebody walks about upstairs, in socks. Now and then something is put
 down, a long way off.

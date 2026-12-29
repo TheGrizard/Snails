@@ -1,4 +1,15 @@
 # Snails: MIDI. ARP twice; K1 CLOCK, K2 NOTES OUT, K3 the channels
+wait 300
+# (one picture and one sound: LIDS and DRONE. AUTO has a script of its own)
+tap GLO
+wait 200
+turn K1 1
+turn K3 1
+wait 200
+tap GLO
+wait 100
+tap GLO
+wait 200
 wait 6000
 expect notes 0
 expect midi_out 0

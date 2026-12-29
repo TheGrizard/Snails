@@ -30,7 +30,7 @@ int main(void)
             seen[K.world]++;
             if ((F.phase == F_HOLD && was != F_HOLD) || (F.phase == F_DARK && was != F_DARK)) { ways[F.by]++; cuts++; }
             if (F.by == BY_WALK && F.t < 0.01f && F.phase == F_LIVE) ways[BY_WALK]++;
-            if (f % (23 * 50) == 23 * 49) look_next(seed == 6 ? (int)(f / 3 % NWORLD) : -1);
+            if (f % (23 * 50) == 23 * 49) { if (seed & 1) look_want((int)(f / 3 % NWORLD)); look_next(); }
             was = F.phase;
             pics += F.pic >= 0;
             if (MAZY(K.world)) kinds |= 1u << OLD((int32_t)K.mx, (int32_t)K.my);

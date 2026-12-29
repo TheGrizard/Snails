@@ -71,6 +71,9 @@ lines of a flow past a disc. Somebody is a patch where cuts are narrower: tall a
 6.5 s, only where the path bends enough, with its shadow away from the moon; every 13 to 26 s at most. Trunks within three units close up, black, as they
 pass: white cuts going by there flickered.
 
+*Lift* (lift.h): the lift is drawn once, light and dark only, a byte a dot; then only the number, the doors and what is behind them are worked out, each floor asked for a dot at a time. The sound
+(muzak.h) leads: going, stopping, its doors opening, open, shutting.
+
 *Rush* (rush.h) works out one dot in four, and the rest are between them; the lights that go by are lines, over that. *What stands in MANSION* (round.h) is some twenty pieces a thing, each two balls
 and what is stretched over them, drawn in the order they are away from us, each dot lit by which way it faces.
 
@@ -94,7 +97,7 @@ round N to the 16th is 1: everything comes home; N to the 8th is nine terms, thr
 as the places along a row where the colour turns into another, 2 rows to a dot row, the dot it does so in shared: the cheapest picture there is after WATCH, 3.4 million a frame. Four colours, 24 sets, any of the four the ground: REC deals the next, so none comes twice before all have been; a shell left alone for a minute and a half takes the next by itself. Flashes at most 2.5 a second at any tempo (past 125 BPM a turn is two bars, for that; and no note lights a tile beside one that is still lit).
 
 *Watch* (watch.h): fb is the place that is seen; the next one is worked out meanwhile, some 350 dots a frame, and kept in 43 KB at six bits a dot. Each is two lines of sight into one of six rooms (PLACE: its size, camera, door, window, floor, walls) of up to twelve things made
-of boxes, balls, standing drums and a leaning rail (THING, 141 in all), and from what each meets two lines to every light: soft shadows. When the time comes one is turned into the other over 4 s. The camera has a faint light of its own, all there is when the lamps are out. What is loose stands on one of thirteen
+of boxes, balls, standing drums and a leaning rail (THING, 141 in all), and from what each meets two lines to every light: soft shadows. When the time comes the one is put in the other's place at once. The camera has a faint light of its own, all there is when the lamps are out. What is loose stands on one of thirteen
 spots a room (SPOT), and is moved between them. What changes is decided when a room is begun; how odd it may be goes by how many have been seen (6 to 54). A figure, seven visits (WAY), from the 20th room on; six rooms after the last all is reset. 5.7 million a frame, 3.9 of them before the bands; flashes at most 1 a second.
 
 *The film* (film.h, story.h). There is memory for one picture at a time, so of the one that is left a still is kept: 80 x 80 dots in sixteen colours of its own (chosen from 400 of its dots, each time the one least like any chosen, then
@@ -115,7 +118,7 @@ the nearer. The torch is two bells, across times down. 3 million a frame. *Hollo
 Outlines are redrawn by another hand 4.5 times a second; the wax lies still, and the train has hardly any grain, which goes with it. A train going faster than 34 dots a second is only stripes.
 
 Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle
-level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread; with LIGHTS from 45 those well inside go up to the middle level, and from 75
+level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread; with LIGHTS from 20 those inside go up to the middle level, and from 55
 the innermost to all the lamp has.
 
 **Dream** (GLO, SOUND; snail.c, dreaming). Over 5 s SPACE goes to 100 and SIZE nearly so, then what makes the sound fades (3 s); with only the reverb left, everything that makes a sound is grown again from another seed, its lowest note moved to

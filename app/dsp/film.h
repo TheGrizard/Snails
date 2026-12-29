@@ -18,7 +18,7 @@ enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK };
 enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK };
 static LK_POOL struct {
     /* the film */
-    uint32_t on, stay, now, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
+    uint32_t on, stay, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
     float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */
     float shade, near_, base, p, dark, wait, strong, to, x, y, vx, tall, tall_v, sway, tri;

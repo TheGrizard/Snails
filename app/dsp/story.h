@@ -5,6 +5,12 @@
 static uint32_t film_next(void)                      /* what next: not what there has just been; and some things lead to others */
 {
     uint32_t n, w = K.world;
+    n = F.want;
+    F.want = 0u;
+    if (n && n - 1u != w) {                          /* (what is heard has a picture of its own) */
+        F.back = 99u;
+        return n - 1u;
+    }
     if (F.back != 99u) {                             /* (it was only a glimpse) */
         n = F.back;
         F.back = 99u;
@@ -39,6 +45,8 @@ static void film_live(int glimpse)
     F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
     if (K.world == W_VOID && !glimpse)
         F.left += 40.0f;                             /* (it is long. That is what it is) */
+    if (K.world == W_LIFT && !glimpse)
+        F.left += 20.0f;                             /* (two floors at least) */
     if (K.world == W_WATCH || K.world == W_TUBE)
         F.left += 14.0f;                             /* (its rooms take their time; so does a train) */
     if (K.world == W_RUSH)
@@ -100,8 +108,8 @@ static OWN_FN void film(const view_t *v, float dt)
         if (F.left > 0.0f && !F.now)
             return;
         /* the cut waits for its moment: in the maze a corner, elsewhere the bottom of a breath; not for ever */
-        now = MAZY(K.world) ? K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along > 0.12f && K.along < 0.45f : K.tide < 0.35f;
-        if (!now && F.left > -14.0f && !F.now)
+        now = MAZY(K.world) ? K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along > 0.12f && K.along < 0.45f : K.world == W_LIFT ? M.lift.ph == 3u && M.lift.t > 1.5f : K.tide < 0.35f;
+        if (!now && F.left > (K.world == W_LIFT ? -30.0f : -14.0f) && !F.now)
             return;
         F.next = film_next();
         if (MAZY(K.world) && MAZY(F.next)) {         /* the same building: we only walk on, and round some corner before long it is the other one (era_on) */
@@ -113,7 +121,7 @@ static OWN_FN void film(const view_t *v, float dt)
             F.left += glimpse ? 0.0f : 25.0f;
             return;
         }
-        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : unit() < 0.35f ? BY_DARK : BY_MELT;
+        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || K.world == W_LIFT || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : unit() < 0.35f ? BY_DARK : BY_MELT;
         F.g = F.linger = 0.0f;
         F.now = 0u;
         still_begin();
@@ -153,6 +161,8 @@ static OWN_FN void film(const view_t *v, float dt)
             const int doors = M.tube.open > 0.5f;
             F.cx = doors ? unit() < 0.5f ? 55.0f : 185.0f : M.tube.x > 200.0f || M.tube.x < -600.0f ? unit() < 0.5f ? 151.0f : 213.0f : 81.0f;
             F.cy = doors ? 70.0f : 58.0f;
+        } else if (F.by == BY_WINDOW && K.world == W_LIFT) {                 /* out, on to whatever floor it is */
+            F.cy = 137.0f;
         } else if (F.by == BY_WINDOW && K.world != W_RUSH)
             find_window();
     }
@@ -233,6 +243,7 @@ static void lurk(void)
     case W_WOOD: F.tall = 44.0f * more; F.y = M.wood.hor + 14.0f; F.vx = 0.0f; break;                        /* one tree too many */
     case W_SUNKEN: F.tall = 52.0f * more; F.y = 196.0f; F.vx *= 0.4f; break;
     case W_ALOFT: F.blob = 1u; F.tall = 17.0f * more; F.y = span_(130.0f, 200.0f); F.vx *= 1.5f; break;         /* another one, flying as fast as we do */
+    case W_LIFT: F.tall = 128.0f; F.y = 226.0f; F.x = 120.0f + (unit() < 0.5f ? -1.0f : 1.0f) * span_(20.0f, 44.0f); F.vx *= 0.2f; break;              /* in the steel of the doors: standing behind us */
     case W_VOID: F.tall = 150.0f; F.y = 226.0f; F.x = 120.0f - 46.0f * (M.hole.bend >= 0.0f ? 1.0f : -1.0f) + 12.0f * both(); F.vx *= 0.3f; break;               /* on the wall the stair goes round */
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
     }
@@ -274,15 +285,12 @@ static OWN_FN void story(const view_t *v, float dt)
     ease(&F.tri, F.p > 0.12f ? fm_minf(1.0f, 0.35f + F.p) : 0.0f, dt * 0.15f);
 }
 /* ------------------------------------------------------------- from app --- */
-void look_next(int world)                            /* REC, where it is AUTO: the next one now; or, where only the sound is AUTO, that one */
+void look_next(void)                                 /* REC, where PICTURE is AUTO: the next one now */
 {
     if (F.on)
         F.now = 1u;
-    else if (world >= 0) {
-        F.world = (uint32_t)world;
-        F.stay = 1u;
-    }
 }
+void look_want(int world) { F.want = world >= 0 && F.on ? (uint32_t)world + 1u : 0u; }
 void look_leave(void)                                /* REC: a last look at this one */
 {
     if (K.lit > 0.35f && F.phase == F_LIVE)

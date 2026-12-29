@@ -5,27 +5,24 @@ wait 9000
 tap GLO
 wait 300
 expect page 2
-turn K1 -1
 expect picture 15
+expect dream 1
 turn K1 -1
+turn K3 -1
 expect picture 15
+expect dream 1
 wait 200
 shot auto1.png
 turn K1 1
-expect picture 0
+expect picture 1
 turn K1 -1
 expect picture 15
+turn K3 1
+expect dream 0
+expect sound 0
 turn K3 -1
-wait 300
-expect picks 1
-wait 9000
-turn K3 -1
-wait 300
 expect dream 1
-turn K3 -1
-wait 300
-expect dream 1
-shot auto2.png
+wait 12000
 tap GLO
 wait 100
 tap GLO
@@ -68,8 +65,6 @@ expect vol 100
 expect picture 15
 # PICTURE alone at AUTO: REC still doesn't stop it
 tap GLO
-wait 300
-turn K3 1
 wait 300
 turn K3 1
 wait 12000

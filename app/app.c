@@ -16,7 +16,7 @@ typedef struct {
     uint8_t fx[4];                       /* SPACE, SIZE, TAPE, GRAIN: 0..100 */
     uint8_t speed, drift;                /* GLO: SPEED 0 (FREE: the shell as it was grown) or 30..150 beats a minute; DRIFT 0..100 */
     uint8_t clock, notes, chan;          /* MIDI (ARP, again): CLOCK_*; NOTES OUT 0 1; its first channel, 0..13 */
-    uint8_t lights, shadow, near_;       /* GLO, again: the keys' and buttons' light, 0..100; how much of the story there is, 0..100. And how near it had got, 0..255 */
+    uint8_t lights, shadow, near_;       /* GLO, again: the keys' and buttons' light, 0..100; (test 1 had a knob for how much of the story there is: not read). And how near it had got, 0..255 */
     uint32_t home;                       /* the shell it began with, and goes back to; 0: the next one is */
 } settings_t;
 _Static_assert(sizeof(settings_t) == 32, "the settings' size: what is saved stays readable");
@@ -40,15 +40,15 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI, PG_GLO2 };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW"};
-/* PICTURE's choices, in the owner's order; the first leaves it to REC */
-#define NPICTURE 16
-static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO"};
-static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, W_VOID, LOOK_FILM};
-/* (the numbers are what is stored, and stay. The knob's order: AUTO, REC PICKS, and then each: the owner's, "I want film and dream to be the first of each modes and call them something more obvious like auto") */
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW", "LIFT"};
+/* PICTURE's choices, in the owner's order. (0 was REC PICKS: "let's remove rec picks I don't think we need it if auto is playing and you can press rec to move to the next scene") */
+#define NPICTURE 17
+static const char *const PICTURE[NPICTURE] = {"", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO", "LIFT"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, W_VOID, LOOK_FILM, W_LIFT};
+/* (the numbers are what is stored, and stay. The knob's order: AUTO, and then each: the owner's, "I want film and dream to be the first of each modes and call them something more obvious like auto") */
 #define P_AUTO 15u
-static int32_t knob_of(uint32_t p) { return p == P_AUTO ? 0 : p < P_AUTO ? (int32_t)p + 1 : (int32_t)p; }
-static uint32_t picture_at(int32_t k) { return k == 0 ? P_AUTO : k <= (int32_t)P_AUTO ? (uint32_t)k - 1u : (uint32_t)k; }
+static int32_t knob_of(uint32_t p) { return p == P_AUTO ? 0 : p < P_AUTO ? (int32_t)p : (int32_t)p - 1; }
+static uint32_t picture_at(int32_t k) { return k == 0 ? P_AUTO : k < (int32_t)P_AUTO ? (uint32_t)k : (uint32_t)k + 1u; }
 #define WORD_H 26u
 #define WORD_S 9u                                   /* (so many rows at a time: a third of the memory) */
 static PLAT_POOL uint16_t behind[240u * WORD_S];   /* the picture under the words, to fade them over it */
@@ -228,16 +228,18 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
     return mix32(ui.seeds) | 1u;
 }
 
-/* SOUND at REC PICKS: each shell has one of its own (the owner's: "for sound can I get rec picks too") */
-#define SOUND_PICKS 255u                 /* (a number no sound will ever have: it is what is stored) */
-#define SOUND_DREAM 254u                 /* (nor this: it never stays one) */
-static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : s == SOUND_DREAM ? "AUTO" : "REC PICKS"; }
+/* SOUND at AUTO: it goes on, by itself or by REC, from one to another (dream) */
+#define SOUND_PICKS 255u                 /* (what was REC PICKS: AUTO, now) */
+#define SOUND_DREAM 254u                 /* (a number no sound will ever have: it is what is stored) */
+static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : "AUTO"; }
 static uint32_t sound_of(uint32_t seed) { return set.sound < NSOUND ? set.sound : shell_sound(seed); }
-static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
+static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : sound == SOUND_LIFT ? W_LIFT : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
 static uint32_t world_of(uint32_t seed) { return belongs(sound_of(seed)) >= 0 ? (uint32_t)belongs(sound_of(seed)) : look_world(seed); }
-static void ways(uint32_t seed)          /* the picture and the sound that shell is to have */
+static void ways(uint32_t seed)          /* the picture and the sound that shell is to have. (Some belong together: where both are AUTO, the one brings the other) */
 {
-    look_pick(!set.picture ? belongs(sound_of(seed)) : WORLD[set.picture]);
+    look_pick(WORLD[set.picture]);
+    if (set.picture == P_AUTO && set.sound == SOUND_DREAM)
+        look_want(belongs(sound_of(seed)));
     snail_sound((int)sound_of(seed));
 }
 static void chosen(uint32_t seed)        /* GLO's and FX's settings, to the picture and the sound */
@@ -249,6 +251,7 @@ static void chosen(uint32_t seed)        /* GLO's and FX's settings, to the pict
     snail_bpm(set.speed);
     snail_drift(set.drift);
 }
+#define STORY 40u                        /* of 100 */
 static void usb_set(void) { plat_usb_audio_full(set.usb_full & 1u); snail_clean(set.usb_full >> 1 & 1u); }
 
 void app_init(void)
@@ -266,8 +269,8 @@ void app_init(void)
         set.version = 2u;
     }
     if (set.version < 3u || set.picture >= NPICTURE || (set.sound >= NSOUND && set.sound != SOUND_PICKS && set.sound != SOUND_DREAM)) {   /* new, or from before GLO and FX: the rest kept */
-        set.picture = 0u;
-        set.sound = SOUND_DRONE;
+        set.picture = P_AUTO;
+        set.sound = SOUND_DREAM;
         for (i = 0; i < NFX; i++)
             set.fx[i] = i == FX_SIZE ? 60u : 0u;
         set.version = 3u;
@@ -282,7 +285,7 @@ void app_init(void)
     }
     if (set.version < 5u) {                                              /* from before GRAIN was a thing of its own, and FUR (4) went */
         if (set.picture > 3u)
-            set.picture = 0u;
+            set.picture = P_AUTO;
         if (!set.fx[FX_TAPE])
             set.fx[FX_GRAIN] = 0u;                                       /* (it did nothing then: so it does nothing now, until it is turned) */
         set.version = 5u;
@@ -299,10 +302,14 @@ void app_init(void)
         set.home = 0u;
         set.version = 7u;
     }
+    if (!set.picture)                                                    /* from when there was REC PICKS */
+        set.picture = P_AUTO;
+    if (set.sound == SOUND_PICKS)
+        set.sound = SOUND_DREAM;
     for (i = 0; i < NFX; i++)
         set.fx[i] = set.fx[i] > 100u ? 100u : set.fx[i];
     usb_set();
-    look_story(set.shadow, set.near_, set.near_ < 158u ? set.near_ : 158u);
+    look_story(STORY, set.near_, set.near_ < 158u ? set.near_ : 158u);
     ui.seeds = set.seed;
     for (i = 0; i < 16u && id; i++)
         ui.seeds = ui.seeds * 31u + id[i];
@@ -376,7 +383,7 @@ static void go_on(void)
             ui.saved = 0;
         }
     }
-    look_next(set.picture ? -1 : (int)world_of(seed));
+    look_next();
 }
 static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
 /* USB AUDIO, knob for knob as on the siblings: K1 OUTPUT, K3 CONTROL, K4 GAIN (FIXED's alone) */
@@ -413,18 +420,18 @@ static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
 {
     const char *say = 0;
     int32_t p = knob_of(set.picture) + k1;
-    p = (int32_t)picture_at(p < 0 ? 0 : p > NPICTURE - 1 ? NPICTURE - 1 : p);
+    p = (int32_t)picture_at(p < 0 ? 0 : p > NPICTURE - 2 ? NPICTURE - 2 : p);
     if (k1 && p != (int32_t)set.picture) {
         set.picture = (uint8_t)p;
         chosen(ui.want ? ui.want_seed : snail_seed());
         ui.saved = 0;
         say = PICTURE[p];
     }
-    p = (set.sound == SOUND_DREAM ? 0 : set.sound == SOUND_PICKS ? 1 : (int32_t)set.sound + 2) + k3;         /* (AUTO, REC PICKS, and each) */
-    if (k3 && p >= 0 && p <= (int32_t)NSOUND + 1) {
+    p = (set.sound == SOUND_DREAM ? 0 : (int32_t)set.sound + 1) + k3;    /* (AUTO, and each) */
+    if (k3 && p >= 0 && p <= (int32_t)NSOUND) {
         const uint32_t seed = ui.want ? ui.want_seed : snail_seed(), was = sound_of(seed);
         uint32_t is;
-        p = !p ? (int32_t)SOUND_DREAM : p == 1 ? (int32_t)SOUND_PICKS : p - 2;
+        p = !p ? (int32_t)SOUND_DREAM : p - 1;
         set.sound = (uint8_t)p;
         is = sound_of(seed);
         if (is != was && (is == SOUND_BABEL || was == SOUND_BABEL)) {      /* BABEL comes with effects of its own, fully wet; the others' wait */
@@ -528,21 +535,14 @@ static void measure(uint32_t now)
 }
 /* A page's button opens it, and shuts it; HOME shuts any. Off a page the knobs are read and let go, so a turn made
  * earlier never lands here */
-/* GLO, again: K1 LIGHTS, how bright the keys and the buttons are (the owner's); 0, none of them. K2 SHADOW: how much of what runs through the pictures there is; 0, none, and it is forgotten */
-static void light_input(int32_t k1, int32_t k2)
+/* GLO, again: K1 LIGHTS, how bright the keys and the buttons are (the owner's); 0, none of them. (There was a SHADOW beside it: "I don't want the shadow menu it's confusing really want ui to be easy". How much
+ * of the story there is is settled, then: STORY) */
+static void light_input(int32_t k1)
 {
-    int32_t w = (int32_t)set.shadow + k2 * 5;
-
     int32_t v = (int32_t)set.lights + k1 * 5;
     v = v < 0 ? 0 : v > 100 ? 100 : v;
     if (v != (int32_t)set.lights) {
         set.lights = (uint8_t)v;
-        ui.saved = 0;
-    }
-    w = w < 0 ? 0 : w > 100 ? 100 : w;
-    if (w != (int32_t)set.shadow) {
-        set.shadow = (uint8_t)w;
-        look_story(set.shadow, LOOK_SAME, 0u);
         ui.saved = 0;
     }
 }
@@ -589,7 +589,7 @@ static void page_input(uint32_t down)
     else if (ui.page == PG_GLO)
         say = glo_input(way(k[0]), k[1], way(k[2]), k[3]);
     else if (ui.page == PG_GLO2)
-        light_input(k[0], k[1]);
+        light_input(k[0]);
     else if (ui.page == PG_MIDI)
         say = midi_input(way(k[0]), way(k[1]), way(k[2]));
     else if (ui.page == PG_FX)
@@ -662,6 +662,10 @@ static void dream(uint32_t now)
         was[2] = was[1];
         was[1] = was[0];
         was[0] = to;
+        if (belongs(to) >= 0) {                      /* (and the picture that belongs to it, if that may choose too) */
+            look_want(belongs(to));
+            look_next();
+        }
         at = 0u;
         ui.saved = 0;
     }
@@ -693,9 +697,10 @@ static void lights(const view_t *v)
     float still = 1.0f - v->vol, own = 0.5f - 0.5f * fm_cosf(FM_TWO_PI * ui.t), tide = v->tide * v->vol + own * still * 0.35f;
     int32_t k, r = (int32_t)(tide * 13.6f), dim;
     uint32_t keys = 0u, half_ = 0u, full = 0u, menu = 1u << B_REC | 1u << B_ARP | 1u << B_GLO | 1u << B_FX | (snail_playing() ? 0u : 1u << B_PLAY);
-    /* (the lamps have a faint light, that can be any strength up to a 24th of all they have; then an eighth; then all. The owner's: "the board leds aren't very bright". So from 45 the keys well behind the
-     * edge of what has spread are at the eighth, and from 75 the ones deep inside it at all they have: each goes up through the three as the breath comes in) */
-    const int32_t to_half = set.lights < 45u ? 99 : 5 - (int32_t)(set.lights - 45u) / 14, to_full = set.lights < 75u ? 99 : 10 - (int32_t)(set.lights - 75u) / 5;
+    /* (the lamps have a faint light, that can be any strength up to a 24th of all they have; then an eighth, which is what the menu's buttons have; then all. The owner's, twice: "the keys not the edit menu
+     * buttons are not very bright". So from 20 only the edge of what has spread is faint, and what is inside it is as bright as the buttons; from 55 the middle of it goes on to all there is, more of it the
+     * further LIGHTS is up: each key goes up through the three as the breath comes in, and down again) */
+    const int32_t to_half = set.lights < 20u ? 99 : 1, to_full = set.lights < 55u ? 99 : 9 - (int32_t)(set.lights - 55u) / 8;
     for (k = 0; k < NKEYS; k++) {
         const int32_t in = r - (k > 13 ? k - 13 : 13 - k);
         keys |= in >= 0 ? 1u << k : 0u;
@@ -816,7 +821,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
             number(n, all - in);
             text(186, top + 27, &FONT_XS, n, val);
         } else
-            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
+            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_LIFT ? "MIND THE DOORS" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
         text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         text(126, top + 50, &FONT_XS, "SOUND", lab);
@@ -830,18 +835,13 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
             cv_rect(x, top + 90, is * 44 / 100, 3, val);
         }
     } else if (ui.shown == PG_GLO2) {
-        text(6, top + 4, &FONT_B, "GLOBAL 2", val);
-        text(6, top + 27, &FONT_XS, set.shadow ? "SOMETHING IS A TURN BEHIND" : "NOTHING IS BEHIND YOU", lab);
-        text(10, top + 50, &FONT_XS, "LIGHTS", lab);
+        text(6, top + 4, &FONT_B, "LIGHTS", val);
+        text(6, top + 27, &FONT_XS, "THE KEYS AND THE BUTTONS", lab);
+        text(10, top + 50, &FONT_XS, "HOW BRIGHT", lab);
         number(n, set.lights);
         page_text(10, top + 64, 54, set.lights ? n : "OFF", val);
         cv_rect(10, top + 90, 44, 3, dim);
         cv_rect(10, top + 90, (int32_t)set.lights * 44 / 100, 3, val);
-        text(68, top + 50, &FONT_XS, "SHADOW", lab);
-        number(n, set.shadow);
-        page_text(68, top + 64, 54, set.shadow ? n : "OFF", val);
-        cv_rect(68, top + 90, 44, 3, dim);
-        cv_rect(68, top + 90, (int32_t)set.shadow * 44 / 100, 3, val);
     } else if (ui.shown == PG_MIDI) {
         text(6, top + 4, &FONT_B, "MIDI", val);
         text(6, top + 27, &FONT_XS, set.clock == CLOCK_IN ? (mid.hz > 0.0f ? "FOLLOWING A CLOCK" : "WAITING FOR A CLOCK") : set.clock == CLOCK_OUT ? "SENDING ITS CLOCK BY USB" : "ITS OWN TIME", lab);
@@ -991,9 +991,7 @@ int app_expect(const char *what, int *got)          /* the simulator's checks */
     else if (!strcmp(what, "picture")) *got = set.picture;
     else if (!strcmp(what, "sound")) *got = snail_sounds();
     else if (!strcmp(what, "lights")) *got = (int)set.lights;
-    else if (!strcmp(what, "shadow")) *got = (int)set.shadow;
     else if (!strcmp(what, "dream")) *got = set.sound == SOUND_DREAM;
-    else if (!strcmp(what, "picks")) *got = set.sound == SOUND_PICKS;
     else if (!strcmp(what, "another")) {         /* another sound than when it was last asked */
         static int heard = -1;
         *got = snail_sounds() != heard && (uint32_t)snail_sounds() == sound_of(snail_seed());
