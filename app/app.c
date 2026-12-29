@@ -42,9 +42,9 @@ enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings 
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
 static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
-#define NPICTURE 14
-static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "HOUSE", "FILM"};
-static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, LOOK_FILM};
+#define NPICTURE 15
+static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "HOUSE", "TUBE", "FILM"};
+static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, LOOK_FILM};
 #define WORD_H 26u
 #define WORD_S 9u                                   /* (so many rows at a time: a third of the memory) */
 static PLAT_POOL uint16_t behind[240u * WORD_S];   /* the picture under the words, to fade them over it */

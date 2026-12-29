@@ -101,12 +101,17 @@ static void still_take(const uint16_t *px, int32_t y0, int32_t rows)
             if (y % 3 == 1)
                 for (x = 0; x < SW; x++) {
                     const uint16_t *q = px + (y - y0) * W + x * 3;
-                    const uint32_t a = swap(q[0]), b = swap(q[1]), d = swap(q[2]);
-                    const int32_t r = (int32_t)((a >> 11) + (b >> 11) + (d >> 11)), g = (int32_t)((a >> 5 & 63u) + (b >> 5 & 63u) + (d >> 5 & 63u)), l = (int32_t)((a & 31u) + (b & 31u) + (d & 31u));
+                    int32_t r = 0, g = 0, l = 0, i;
                     uint32_t k, least = 0xFFFFFFFFu, at = 0u;
                     uint8_t *o = &still.p[(y / 3 * SW + x) >> 1];
+                    for (i = 0; i < 9; i++) {        /* (the middle of nine dots: what is only grain is gone) */
+                        const uint32_t a = swap(q[(i / 3 - 1) * W + i % 3]);
+                        r += (int32_t)(a >> 11);
+                        g += (int32_t)(a >> 5 & 63u);
+                        l += (int32_t)(a & 31u);
+                    }
                     for (k = 0; k < 16u; k++) {
-                        const int32_t e = (r - 3 * (int32_t)(still.pal[k] >> 11)) * 2, f = g - 3 * (int32_t)(still.pal[k] >> 5 & 63u), h = (l - 3 * (int32_t)(still.pal[k] & 31u)) * 2;
+                        const int32_t e = (r - 9 * (int32_t)(still.pal[k] >> 11)) * 2, f = g - 9 * (int32_t)(still.pal[k] >> 5 & 63u), h = (l - 9 * (int32_t)(still.pal[k] & 31u)) * 2;
                         const uint32_t v = (uint32_t)(e * e + 2 * f * f + h * h);
                         if (v < least) {
                             least = v;
@@ -156,7 +161,11 @@ static void still_over(uint16_t *px, int32_t y0, int32_t rows)
     uint8_t hx[LOOK_W], edge[LOOK_W];                /* across: how much of the still there is, 0..32; and the dark where a wall ends */
     const float big = 1.0f / (3.0f * F.zoom), away = soft_((F.zoom - 1.0f) * 0.6f), mx = F.by == BY_WINDOW ? F.cx + (120.0f - F.cx) * away : F.cx, my = F.by == BY_WINDOW ? F.cy + (120.0f - F.cy) * away : F.cy;
     const int32_t du = (int32_t)(big * 65536.0f), u0 = (int32_t)((F.cx * (1.0f / 3.0f) + (0.5f - mx - F.pan) * big - 0.5f) * 65536.0f);
+    const uint32_t lit = F.by == BY_WINDOW ? (uint32_t)(int32_t)(32.0f - 25.0f * soft_((F.zoom - 1.6f) * 0.16f)) : 32u;           /* (going in, what is round the window is left in the dark) */
+    uint16_t pal[16];
     int32_t x, y;
+    for (i = 0; i < 16u; i++)
+        pal[i] = (uint16_t)mix565(0u, still.pal[i], lit);
     for (i = 0; i < 16u; i++)
         t[i] = (uint32_t)(int32_t)(255.0f * fm_clampf(F.g * (F.hard + (1.0f - F.hard) * fm_minf(1.0f, (float)still.lum[i] * (1.0f / 15.0f))), 0.0f, 1.0f));
     for (x = 0; x < W; x++) {
@@ -187,7 +196,7 @@ static void still_over(uint16_t *px, int32_t y0, int32_t rows)
         jy = clamp_(iy + 1, 0, SW - 1);
         iy = clamp_(iy, 0, SW - 1);
         for (x = 0; x < SW; x++) {                   /* between two of its rows; then along it */
-            const uint32_t a = still_at(x, iy), b = still_at(x, jy), p = (still.pal[a] | (uint32_t)still.pal[a] << 16) & 0x07E0F81Fu, r = (still.pal[b] | (uint32_t)still.pal[b] << 16) & 0x07E0F81Fu;
+            const uint32_t a = still_at(x, iy), b = still_at(x, jy), p = (pal[a] | (uint32_t)pal[a] << 16) & 0x07E0F81Fu, r = (pal[b] | (uint32_t)pal[b] << 16) & 0x07E0F81Fu;
             spread[x] = (p + (((r - p) * f) >> 5)) & 0x07E0F81Fu;
             w[x] = (t[a] * (32u - f) + t[b] * f) >> 5;
         }

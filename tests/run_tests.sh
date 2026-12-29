@@ -58,6 +58,9 @@ PY
 echo "== the sound engine"
 cc -O2 -std=gnu11 -ffp-contract=off -DSNAIL_TOOL -Ibase/include -o tests/dsp_test tests/dsp_test.c app/dsp/trip.c -lm
 tests/dsp_test || fail=1
+echo "== the pictures, one into another"
+cc -O1 -g -std=gnu11 -ffp-contract=off -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=undefined -DSNAIL_TOOL -Ibase/include -o tests/film_test tests/film_test.c app/dsp/snail.c app/dsp/trip.c -lm
+tests/film_test || fail=1
 for t in app/tests/*.txt; do
     echo "== $t"
     log="$out/$(basename "$t" .txt).log"

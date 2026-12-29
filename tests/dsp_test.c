@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static int fails;
 #define CHECK(ok, ...) do { if (!(ok)) { fails++; printf("FAIL "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 static int32_t lr[512];
@@ -528,6 +529,43 @@ int main(void)
         }
         printf("SPACE and TAPE at 100: none of it dry; at 60, or OUTPUT CLEAN: all of it\n");
         snail_clean(0);
+        for (i = 0; i < NFX; i++) snail_fx(i, 0);
+    }
+    /* DREAM: one sound becomes another inside the reverb, with no silence between; its lowest note a relation of the last one's; and REC can cut in */
+    {
+        double low_ = 0, worst = 0;
+        float was = 0;
+        snail_fx(FX_SPACE, 30); snail_fx(FX_SIZE, 60);
+        snail_sound(SOUND_DRONE); snail_init(9); snail_play(1);
+        for (i = 0; i < 172 * 20; i++) snail_render(lr, 256, 1.0e6f);
+        for (seed = 0; seed < 2 * NSOUND; seed++) {
+            const float root = S()->root;
+            float r;
+            double e = 0, least = 0;
+            snail_sound((int)((seed * 3 + 1) % NSOUND));
+            CHECK(snail_melt(seed * 977 + 5), "it wouldn't become another");
+            for (i = 0; i < 172 * 32; i++) {
+                snail_render(lr, 256, 1.0e6f);
+                for (k = 0; k < 512; k += 2) { double x = lr[k] / 1.0e6; CHECK(x == x && fabs(x) < 1.0, "past full scale"); e += x * x; if (fabs(x - (double)was) > worst) worst = fabs(x - (double)was); was = (float)x; }
+                if (i % 172 == 171) { e = 10 * log10(e / (172 * 256) + 1e-12); if (i < 172 * 16 && e < least) least = e; e = 0; }
+            }
+            r = S()->root / root;
+            CHECK(!snail_melting() && snail_sounds() == (int)((seed * 3 + 1) % NSOUND), "it is still becoming");
+            CHECK(least > -52, "a hole of %.0f dB on the way to %s", least, NAME[(seed * 3 + 1) % NSOUND]);
+            CHECK(r > 0.6f && r < 1.55f, "no relation: %.3f", (double)r);
+            if (least < low_) low_ = least;
+        }
+        snail_sound(SOUND_EDEN); snail_melt(77);
+        for (i = 0; i < 172 * 3; i++) snail_render(lr, 256, 1.0e6f);
+        CHECK(snail_ready() && snail_new(78), "REC has to wait for a dream");
+        for (i = 0; i < 172 * 9; i++) snail_render(lr, 256, 1.0e6f);
+        CHECK(snail_seed() == 78 && snail_ready() && !snail_melting() && E.v_vol > 0.9f, "REC in the middle of a dream");
+        snail_dread(1.0f);
+        for (i = 0; i < 172 * 20; i++) { snail_render(lr, 256, 1.0e6f); for (k = 0; k < 512; k++) CHECK(abs(lr[k]) < 1000000, "the low note goes past full scale"); }
+        snail_dread(0.0f);
+        for (i = 0; i < 172 * 60; i++) snail_render(lr, 256, 1.0e6f);
+        CHECK(low_g < 0.0005f, "the low note stays");
+        printf("DREAM: twenty of them, the quietest second on the way %.0f dB, the biggest step between samples %.3f\n", low_, worst);
         for (i = 0; i < NFX; i++) snail_fx(i, 0);
     }
     /* GRAIN does something by itself (it once didn't): what it adds, against the plain sound; and at 100 none of the plain is left */

@@ -4,3 +4,4 @@ tests/dsp_test
 __pycache__/
 *.pyc
 .DS_Store
+tests/film_test

@@ -63,16 +63,20 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES or WATCH.
+- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, HOUSE or TUBE. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER or NIGHT (night shift). The shell you are on dissolves into its other self.
+- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER or NIGHT (night shift). The last, **DREAM**, never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
 Press GLO again for **LIGHTS**: K1, how bright the keys and the buttons are, down to OFF. The buttons that open something are steady; the keys spread out and get
 brighter as the breath goes in, and dim as it goes out. (PLAY's green light breathes with the keys: it has no steady middle.)
+
+And **SHADOW**, K2. Something is a turn behind you, in whatever picture you are in. The longer you stay the nearer it is, and there is a very low note that is only there when it is near. REC takes you a turn further in and leaves it
+behind, though never quite as far as the last time. Snails remembers how near it was, even switched off. If it ever comes, nothing jumps out at you: the lights go down, and you are back where you began. K2 says how much of all this there
+is. At OFF there is none, and nothing is behind you: choose that for plain meditating, or if you frighten easily.
 
 LIDS, TRAILS, SAND and WOOD change colour as you watch: every half a minute or so they melt into other inks.
 
@@ -134,6 +138,15 @@ tiles choose the chord. Every REC has its own colours: there are 24 sets, and al
 screens, which comes up a little as one room becomes the next. Now and again there is music a long way down a corridor: LIMINAL's old piano, or a slow waltz that plays by itself, and each time
 it comes round a note of it may have moved or gone, until there is hardly any left; the time after that it is whole again. Somebody walks about upstairs, in socks. Now and then something is put
 down, a long way off.
+
+### MAZE and HOUSE
+
+They are one place. MAZE is an empty office, HOUSE an old panelled hall with candles, suits of armour and stuffed animals. In both there are stretches where every turning is to the right, and each time round the rooms have become the
+other's. A picture on a wall is of the last place you were in. Things you have passed come back, not quite as they were.
+
+### TUBE
+
+An underground station, in wax crayon. A train comes every half a minute or so; people get off and people get on. While it stands there something on the wall behind it is changed.
 
 ### WATCH, the memory game
 

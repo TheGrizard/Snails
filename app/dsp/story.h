@@ -10,7 +10,9 @@ static uint32_t film_next(void)                      /* what next: not what ther
         F.back = 99u;
         return n;
     }
-    if (MAZY(w) && unit() < 0.35f) n = w == W_MAZE ? W_HOUSE : W_MAZE;             /* (round a corner it is the other) */
+    if (w != W_RUSH && F.was[0] != W_RUSH && F.was[1] != W_RUSH && F.count && unit() < 0.16f) n = W_RUSH;          /* (very fast, to somewhere else) */
+    else if (w == W_TUBE && unit() < 0.5f) n = unit() < 0.5f ? W_HOUSE : W_MAZE;
+    else if (MAZY(w) && unit() < 0.35f) n = w == W_MAZE ? W_HOUSE : W_MAZE;             /* (round a corner it is the other) */
     else if (MAZY(w) && unit() < 0.5f) n = W_WOOD;
     else if (w == W_SUNKEN && unit() < 0.75f) n = W_WATCH;
     else if (w == W_ALOFT && unit() < 0.40f) n = W_TILES;
@@ -24,7 +26,7 @@ static uint32_t film_next(void)                      /* what next: not what ther
     }
     if (n == w)
         n = (w + 1u) % NWORLD;
-    if (unit() < (w == W_WATCH ? 0.5f : 0.28f) && F.count > 1u)
+    if (unit() < (w == W_WATCH ? 0.5f : 0.28f) && F.count > 1u && w != W_RUSH && n != W_RUSH && w != W_TUBE)
         F.back = w;
     return n;
 }
@@ -33,8 +35,10 @@ static void film_live(int glimpse)
     F.phase = F_LIVE;
     F.t = 0.0f;
     F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
-    if (K.world == W_WATCH)
-        F.left += 10.0f;                             /* (its rooms take their time) */
+    if (K.world == W_WATCH || K.world == W_TUBE)
+        F.left += 14.0f;                             /* (its rooms take their time; so does a train) */
+    if (K.world == W_RUSH)
+        F.left = span_(15.0f, 24.0f);
 }
 static void find_window(void)                        /* in the still, a small light thing not too near its edge */
 {
@@ -88,7 +92,7 @@ static void film(const view_t *v, float dt)
         if (!now && F.left > -14.0f)
             return;
         F.next = film_next();
-        F.by = MAZY(K.world) && now ? BY_CORNER : K.world == W_SUNKEN && F.next == W_WATCH ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : BY_MELT;
+        F.by = MAZY(K.world) && now ? BY_CORNER : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE ? BY_WINDOW : F.next == W_WATCH && unit() < 0.7f ? BY_BACK : BY_MELT;
         F.side = K.dout == ((K.din + 1) & 3) ? 1.0f : -1.0f;
         F.g = F.linger = 0.0f;
         still_begin();
@@ -102,7 +106,11 @@ static void film(const view_t *v, float dt)
         F.t = F.g = F.pan = F.hole = 0.0f;
         F.zoom = F.hard = 1.0f;
         F.cx = F.cy = 120.0f;
-        if (F.by == BY_WINDOW)
+        if (F.by == BY_WINDOW && K.world == W_TUBE) {            /* in at the doors, if they are open; or into the map, or a poster */
+            const int doors = M.tube.open > 0.5f;
+            F.cx = doors ? unit() < 0.5f ? 55.0f : 185.0f : M.tube.x > 200.0f || M.tube.x < -600.0f ? unit() < 0.5f ? 151.0f : 213.0f : 81.0f;
+            F.cy = doors ? 108.0f : 92.0f;
+        } else if (F.by == BY_WINDOW && K.world != W_RUSH)
             find_window();
     }
     if (F.phase == F_MELT) {                         /* the picture goes a little out of focus: it is only the still now */
@@ -275,7 +283,3 @@ int look_over(void)                                  /* it came, and it is dark:
     return 1;
 }
 float look_dread(void) { return F.over ? 0.0f : F.shade * fm_clampf((F.p - 0.22f) * 1.3f, 0.0f, 1.0f); }
-#ifdef FILM_LOG
-#include <stdio.h>
-void film_log(int f) { static uint32_t w = 77u, ph = 77u; if (w != K.world || ph != F.phase) { fprintf(stderr, "%d w%u ph%u by%u next%u g%.2f near%.2f p%.2f\n", f, K.world, F.phase, F.by, F.next, (double)F.g, (double)F.near_, (double)F.p); w = K.world; ph = F.phase; } }
-#endif

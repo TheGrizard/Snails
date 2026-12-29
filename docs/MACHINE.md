@@ -88,14 +88,31 @@ is in. The colour of the 256 is worked out each frame for the time of day, round
 *Tiles* (tiles.h; the tiles themselves are the sound's, grid.h). Three lattices of triangles, 16, 8 and 4 each way and going round, sides 20, 80 and 320 dots; each tile two bits, added by
 exclusive or. The rule N: a tile becomes the sum of its three neighbours. Twice N is a polynomial over two elements, q = (1 + x + y)(1 + 1/x + 1/y), and squaring one of those only spreads its terms, so on 16
 round N to the 16th is 1: everything comes home; N to the 8th is nine terms, three of them the same place, so seven copies. The three sizes turn every 1, 2 and 4 bars and are added too. Between turns a colour has come so far in over each side, and is the sum of what has got there. Drawn
-as the places along a row where the colour turns into another, 2 rows to a dot row, the dot it does so in shared: the cheapest picture there is after WATCH, 3.4 million a frame. Four colours, 24 sets, any of the four the ground: REC deals the next, so none comes twice before all have been; a shell left alone for a minute and a half takes the next by itself. Flashes at most 2.5 a second at any tempo (past 125 BPM a turn is two bars, for that).
+as the places along a row where the colour turns into another, 2 rows to a dot row, the dot it does so in shared: the cheapest picture there is after WATCH, 3.4 million a frame. Four colours, 24 sets, any of the four the ground: REC deals the next, so none comes twice before all have been; a shell left alone for a minute and a half takes the next by itself. Flashes at most 2.5 a second at any tempo (past 125 BPM a turn is two bars, for that; and no note lights a tile beside one that is still lit).
 
 *Watch* (watch.h): fb is the place that is seen; the next one is worked out meanwhile, some 350 dots a frame, and kept in 43 KB at six bits a dot. Each is two lines of sight into one of six rooms (PLACE: its size, camera, door, window, floor, walls) of up to twelve things made
 of boxes, balls, standing drums and a leaning rail (THING, 141 in all), and from what each meets two lines to every light: soft shadows. When the time comes one is turned into the other over 4 s. The camera has a faint light of its own, all there is when the lamps are out. What is loose stands on one of thirteen
 spots a room (SPOT), and is moved between them. What changes is decided when a room is begun; how odd it may be goes by how many have been seen (6 to 54). A figure, seven visits (WAY), from the 20th room on; six rooms after the last all is reset. 5.7 million a frame, 3.9 of them before the bands; flashes at most 1 a second.
 
+*The film* (film.h, story.h). There is memory for one picture at a time, so of the one that is left a still is kept: 80 x 80 dots in sixteen colours of its own (chosen from 400 of its dots, each time the one least like any chosen, then
+moved to the middle of those nearest it), 3.2 KB, taken over two frames as the picture goes by to the screen. Laid over at the screen's size, between its dots, it is a ghost out of focus. A cut: the still comes up over the picture (1 s),
+the next is born behind it, unseen, and is given as long as it needs; then the still goes, by melting, past the edge of a wall (from a corner of the maze), through a hole that grows out of a small light (a window), or by getting small. The
+same still hangs on the maze's walls. WATCH's rooms are kept while the film is elsewhere, and changed. The story: how near (0 to 1, up over some 20 minutes, kept in the settings), a base that each REC raises, and a soft dark laid over the
+picture for 13 to 24 s now and then. At 1 the picture goes dark and the app grows the first shell again.
+
+*House* (house.h). The maze, whose blocks have a bit each: old, or not. A column of old wall is a list of up to 24 runs of wood, plaster and moulding, by how far along the wall it is; every other column is multiplied by them, and what is between is
+between. Arches are the doorway's height by how far from its middle. Candles are 14 points on a ring. While we turn, the wood's contrast goes: it passes too fast. 6.6 million a frame and 1.5.
+
+*Rush* (rush.h). 64 rows of 128: each row what sounds, by pitch, let in slowly and written at the far end. A dot's distance from the line gives, by table, how far down it is and how wide it is there. 4.9 million a frame.
+
+*Tube* (tube.h). fb holds a crayon (24) and how hard it was pressed (8). There is wax only where the paper stands up: a 64 x 64 of its tooth, drawn out along the stroke. All of it is drawn afresh each frame, some 100 000 dots, in 2.2 million.
+Outlines are redrawn by another hand 4.5 times a second; the wax only slides a dot along its stroke, or it flickers. A train going faster than 34 dots a second is only stripes.
+
 Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle
 level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread.
+
+**Dream** (GLO, SOUND; snail.c, dreaming). Over 5 s SPACE goes to 100 and SIZE nearly so, then what makes the sound fades (3 s); with only the reverb left, everything that makes a sound is grown again from another seed, its lowest note moved to
+the nearest of seven simple ratios to the last one's; it comes in over 1.6 s, and the reverb draws in over 13. The reverb's memory is never cleared. Growing takes less than two milliseconds, in a block where nothing else is made.
 
 **The neon's hum** (snail.c, places). The picture says where each lamp is (side, ahead, how many steps); the sound gives each ear its own delay (up to
 0.66 ms), its own dulling, loudness by distance, less top when it is behind, and an echo that hardly falls with distance, so that far things are
