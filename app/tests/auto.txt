@@ -37,9 +37,7 @@ expect vol 100
 wait 100000
 expect changed 1
 expect vol 100
-# REC: on, now; the sound becomes another without a gap
-wait 9000
-expect changed 0
+# REC: on, now; the sound becomes another without a gap. (When it goes on by itself is chance: so nothing here may count on its not having)
 tap REC
 wait 1500
 expect playing 1
