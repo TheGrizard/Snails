@@ -12,7 +12,9 @@ static void era_on(int32_t x, int32_t y, int32_t d)            /* the far end of
 {
     int32_t i, j;
     const uint32_t home = K.world == W_HOUSE;
-    if (F.ring ? !F.era_n : F.era != home) {
+    const uint32_t round_ = F.era_d != (uint32_t)d;    /* (just past a corner: what is here can't be seen from before it) */
+    F.era_d = (uint32_t)d;
+    if (F.ring ? !F.era_n : F.era != home && round_) {
         F.era = F.ring ? F.era ^ 1u : home;
         F.era_n = 6u + (rnd() >> 9) % 4u;
         if ((x ^ y) & 1)                             /* (through a doorway, if one can be here) */
@@ -34,7 +36,7 @@ static void era_born(void)
 }
 /* what a column of old wall is made of: from the ceiling down, each to so far below it (1/256 of the wall's height), and how much of the light each gives back, of 256 */
 enum { M_OAK, M_DEEP, M_LIT, M_DARK, M_PLASTER, M_BEAM, NMADE };
-static const uint16_t OAK[NMADE][3] = {{150, 96, 62}, {118, 74, 48}, {212, 142, 92}, {58, 36, 26}, {216, 198, 166}, {66, 47, 36}};
+static const uint16_t OAK[NMADE][3] = {{158, 100, 62}, {124, 76, 46}, {226, 150, 94}, {60, 37, 26}, {232, 210, 170}, {68, 48, 35}};
 typedef struct { uint8_t to, of; } run_t;
 static uint32_t old_runs(run_t *o, float u, uint32_t which)
 {
@@ -84,38 +86,61 @@ static inline uint32_t made_of(uint32_t c, uint32_t r, uint32_t g, uint32_t b)  
 {
     return ((c >> 11) * r >> 5) << 11 | ((c >> 5 & 63u) * g >> 5) << 5 | ((c & 31u) * b >> 5);
 }
+/* what is left of them far off, or going by fast: only their colour. Above the moulding, and below it */
+static const uint8_t PLAIN[2][3] = {{182, 162, 128}, {122, 78, 50}};
 static void old_walls(uint16_t *px, int32_t y0, int32_t rows)
 {
+    run_t run[24];
+    uint32_t n = 0u, was = 0xFFFFFFFFu, made = 0xFFFFFFFFu, fac[NMADE][3];
     int32_t x;
     for (x = 0; x < W; x += 2) {                     /* (every other column: what is between is between, so its edges are soft) */
         const col_t *o = &M.maze.col[x];
-        const int32_t half = o->half, top = 120 - half, tall = 2 * half;
-        run_t run[24];
-        uint32_t n, i;
-        int32_t y, from;
-        float keep_, grain;
-        if (!F.oldu[x] || top >= y0 + rows || 120 + half <= y0)
+        const int32_t half = o->half, top = 120 - half, tall = 2 * half, z = (int32_t)(M.maze.z[x] * 64.0f);
+        const uint32_t u = F.oldu[x], w = F.oldw[x], brace = w >> (2u + (u > 127u)) & 1u, f = ((u - 1u) * 4u) & 255u;
+        uint32_t i, k, kind;
+        int32_t keep_, from;
+        if (!u || top >= y0 + rows || 120 + half <= y0)
             continue;
-        n = old_runs(run, (float)(F.oldu[x] - 1u) * (1.0f / 254.0f), F.oldw[x]);
-        keep_ = fm_clampf(1.25f - 0.13f * M.maze.z[x], 0.25f, 1.0f) * fm_clampf(1.25f * K.blur - 0.10f, 0.12f, 1.0f) * fm_clampf(0.30f + 0.62f * M.maze.z[x], 0.0f, 1.0f);    /* and while we turn: it goes by fast */            /* (far off, only its colour) */
-        grain = 0.90f + 0.20f * (float)((F.oldu[x] * 37u ^ F.oldw[x] * 11u) & 15u) * (1.0f / 15.0f);
+        /* the same as the column before, mostly: worked out only where it isn't (where there is a brace it never is) */
+        kind = f <= 33u || f >= 221u ? 0u : f < 51u ? 1u : f > 203u ? 2u : 3u;
+        if (brace || u < 14u || u > 242u || (u > 60u && u < 68u) || (u > 188u && u < 196u) || (u > 121u && u < 134u) || f < 3u || (f > 29u && f < 37u) || (f > 47u && f < 55u) || (f > 199u && f < 207u) || (f > 217u && f < 225u))
+            kind = 8u + kind + (u << 8);             /* (near where it changes, or across a brace: by itself) */
+        if (kind != was)
+            n = old_runs(run, (float)(u - 1u) * (1.0f / 254.0f), w);
+        was = kind;
+        /* far off, and right beside us, and a little while we turn (it goes by fast): fainter */
+        keep_ = clamp_(80 - (z >> 3), 16, 64) * clamp_(35 + (z >> 1), 0, 64) >> 6;
+        keep_ = keep_ * (int32_t)(64.0f * fm_clampf(1.1f * K.blur + 0.15f, 0.50f, 1.0f)) >> 8;
+        k = (uint32_t)keep_ << 4 | (((u * 37u ^ w * 11u) & 15u) >> 1);
+        if (k != made) {                             /* what each of its woods gives back here, of 32: a grain across it, plaster without */
+            made = k;
+            for (i = 0; i < NMADE; i++) {
+                const uint8_t *q = PLAIN[i != M_PLASTER && i != M_BEAM];
+                const uint32_t by = i == M_PLASTER ? 256u : 230u + (k & 7u) * 7u / 2u;
+                for (k = 0; k < 3u; k++)
+                    fac[i][k] = ((uint32_t)(q[k] * (16 - keep_) + OAK[i][k] * keep_) >> 4) * by >> 11;
+                k = made;
+            }
+        }
         from = top;
         for (i = 0; i < n; i++) {
-            const int32_t to = i + 1u == n ? 120 + half : top + (tall * run[i].to >> 8), a = from < y0 ? y0 : from, b = to > y0 + rows ? y0 + rows : to;
-            const uint16_t *m = OAK[run[i].of];
-            const float flat_ = run[i].to <= 94u ? 200.0f : 118.0f, gr = run[i].of == M_PLASTER ? 1.0f : grain;
-            uint32_t r, g, l;
+            const int32_t at = i + 1u == n ? (120 + half) << 8 : (top << 8) + tall * run[i].to, to = at >> 8, a = from < y0 ? y0 : from, b = to > y0 + rows ? y0 + rows : to;
+            const uint32_t r = fac[run[i].of][0], g = fac[run[i].of][1], l = fac[run[i].of][2];
             uint16_t *p;
+            int32_t y;
+            if (from >= y0 + rows)
+                break;
             from = to;
-            if (a >= b)
-                continue;
-            r = (uint32_t)(int32_t)((flat_ + ((float)m[0] - flat_) * keep_) * gr * (1.0f / 6.9f));
-            g = (uint32_t)(int32_t)((flat_ * 0.80f + ((float)m[1] - flat_ * 0.80f) * keep_) * gr * (1.0f / 6.9f));
-            l = (uint32_t)(int32_t)((flat_ * 0.64f + ((float)m[2] - flat_ * 0.64f) * keep_) * gr * (1.0f / 6.9f));
-            r = r > 40u ? 40u : r;
-            for (p = px + (a - y0) * W + x, y = a; y < b; y++, p += W) {
-                const uint32_t c = *p, rr = (c >> 11) * r >> 5;
-                *p = (uint16_t)((rr > 31u ? 31u : rr) << 11 | ((c >> 5 & 63u) * (g > 32u ? 32u : g) >> 5) << 5 | ((c & 31u) * (l > 32u ? 32u : l) >> 5));
+            if (a < b)
+                for (p = px + (a - y0) * W + x, y = b - a; y; y--, p += W) {
+                    const uint32_t c = *p;
+                    *p = (uint16_t)(((c >> 11) * r >> 5) << 11 | ((c >> 5 & 63u) * g >> 5) << 5 | ((c & 31u) * l >> 5));
+                }
+            if (brace && i + 1u < n && to >= y0 && to < y0 + rows && (run[i].of == M_BEAM || run[i + 1u].of == M_BEAM)) {            /* (where it slants: the dot this ends in is partly this, partly the next) */
+                const uint32_t t = (uint32_t)at & 255u, *q = fac[run[i + 1u].of], *m = fac[run[i].of];
+                const uint32_t c = *(p = px + (to - y0) * W + x);
+                *p = (uint16_t)(((c >> 11) * (m[0] * t + q[0] * (256u - t)) >> 13) << 11 | ((c >> 5 & 63u) * (m[1] * t + q[1] * (256u - t)) >> 13) << 5 | ((c & 31u) * (m[2] * t + q[2] * (256u - t)) >> 13));
+                from = to + 1;
             }
         }
     }
@@ -123,19 +148,30 @@ static void old_walls(uint16_t *px, int32_t y0, int32_t rows)
 /* candles, on an iron ring let down on a chain: where the office has its strip lights */
 static void candles(float c, float s, float foc, float dark)
 {
+    float at[14][2];
     int32_t i, j;
     uint32_t k;
     M.maze.ncandle = 0u;
+    for (k = 0; k < 14u; k++) {
+        at[k][0] = 0.155f * cosine((float)k * (1.0f / 14.0f) + 0.03f);
+        at[k][1] = 0.155f * sine((float)k * (1.0f / 14.0f) + 0.03f);
+    }
     for (j = -5; j <= 5; j++)
         for (i = -5; i <= 5; i++) {
             const int32_t bx = (int32_t)K.mx + i, by = (int32_t)K.my + j;
-            const float dx = (float)bx + 0.5f - K.mx, dy = (float)by + 0.5f - K.my, z = dx * c + dy * s, l = dy * c - dx * s;
+            float dx, dy, z, l;
             uint32_t on;
-            if (!(bx & by & 1) || !OLD(bx, by) || z < 0.35f || fm_fabsf(l) > z * 1.1f + 0.3f || z > 6.0f)
+            if (!(bx & by & 1) || !OLD(bx, by))
+                continue;
+            dx = (float)bx + 0.5f - K.mx;
+            dy = (float)by + 0.5f - K.my;
+            z = dx * c + dy * s;
+            l = dy * c - dx * s;
+            if (z < 0.35f || fm_fabsf(l) > z * 1.1f + 0.3f || z > 6.0f)
                 continue;
             on = M.maze.panel[(uint32_t)(by >> 1 & (MZ / 2 - 1)) * (MZ / 2) + (uint32_t)(bx >> 1 & (MZ / 2 - 1))];
             for (k = 0; k < 14u && M.maze.ncandle < NCANDLE; k++) {
-                const float a = (float)k * (1.0f / 14.0f) + 0.03f, ax = dx + 0.155f * cosine(a), ay = dy + 0.155f * sine(a), az = ax * c + ay * s, w = foc / fm_maxf(az, 0.2f), x = 120.0f + (ay * c - ax * s) * w, h = 0.300f;
+                const float ax = dx + at[k][0], ay = dy + at[k][1], az = ax * c + ay * s, w = foc / fm_maxf(az, 0.2f), x = 120.0f + (ay * c - ax * s) * w, h = 0.300f;
                 const int32_t ix = (int32_t)x;
                 candle_t *q = &M.maze.candle[M.maze.ncandle];
                 if (az < 0.25f || ix < 0 || ix >= W || M.maze.z[ix] < az || (M.maze.col[ix].doors && over(ix, (int32_t)(119.5f - h * w), az)))

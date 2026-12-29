@@ -3,7 +3,7 @@
  * hypnotising memory game", "Watch needs to be scary too though"; and of the first six, which were one room six times: "can I have 6 different rooms please ... maybe have
  * the entrance door hallway, staircase, kitchen, meeting room, office room".)
  *
- * Six places in one building, a camera in each, one shown at a time and dissolved into the next. Nothing in them ever moves. But when one comes round again something in
+ * Six places in one building, a camera in each, one shown at a time, and then, all at once, the next. Nothing in them ever moves. But when one comes round again something in
  * it may have: a chair stands elsewhere, or faces the camera; the picture is gone; a light is out. First all six are shown as they are; then small things; then more. What
  * is moved is moved while nobody is looking, and it is never said, nor whether you were right. After a while there is somebody at the front door. They don't
  * move either. They are further in the next time. And when it has all gone on long enough, everything is as it was in the beginning.
@@ -1022,48 +1022,32 @@ static OWN_FN void watch(const view_t *v, float dt)
         V_.pull = fm_minf(V_.pull + 0.10f, 0.7f);
     ease(&V_.pull, 0.0f, dt * 0.9f);
     /* the next room, a few hundred dots of it: it is to be there in about seven seconds */
-    n = (int32_t)(57600.0f * dt * pace * (F.phase == F_HOLD && V_.first ? 0.9f : V_.first ? 0.36f : 0.145f)) + 1;
+    n = (int32_t)(57600.0f * dt * pace * ((F.phase == F_HOLD || F.phase == F_DARK) && V_.first ? 0.9f : V_.first ? 0.36f : 0.145f)) + 1;
     for (; n > 0 && V_.at < W * W; n--, V_.at++)
         keep((uint32_t)V_.at, wdot(V_.at % W, V_.at / W));
     V_.left -= dt * pace;
-    if (V_.at >= W * W && V_.fade <= 0.0f && (v->sound == SOUND_NIGHT && !V_.first ? v->turns != V_.told : V_.left <= 0.0f)) {
-        V_.fade = F.phase == F_HOLD ? 0.5f : V_.first ? 3.0f : 4.2f;            /* it is time: one becomes the other */
+    if (V_.at >= W * W && (v->sound == SOUND_NIGHT && !V_.first ? v->turns != V_.told : V_.left <= 0.0f)) {
+        /* it is time. (The owner's, seeing it dissolve: "it needs to flick visuals over to the next room not fade") */
         V_.told = v->turns;
         V_.first = 0u;
-    }
-    if (V_.fade > 0.0f) {
-        const float was = V_.fade;
-        uint32_t k;
-        V_.fade -= dt * pace;
-        /* (so much of what is left of the way, that it goes at one speed; at the end it is there) */
-        k = V_.fade <= 0.0f ? 256u : (uint32_t)(int32_t)(256.0f * fm_minf(1.0f, dt * pace / was) * 1.6f);
-        k = k > 256u ? 256u : k;
-        V_.part += k;
-        k = V_.part >> 2 << 2;
-        if (V_.fade <= 0.0f)
-            k = 256u;
-        if (k) {
-            V_.part = 0u;
-            for (i = 0; i < LOOK_W * LOOK_W; i += 4u) {
-                const uint8_t *p = V_.pix + (i >> 2) * 3u;
-                const int32_t a = p[0] & 63, b = (p[0] >> 6) | (p[1] & 15) << 2, c = (p[1] >> 4) | (p[2] & 3) << 4, e = p[2] >> 2;
-                fb[i] = (uint8_t)(fb[i] + (((a * 4 - fb[i]) * (int32_t)k + ((a * 4 > fb[i]) ? 255 : 0)) >> 8));
-                fb[i + 1u] = (uint8_t)(fb[i + 1u] + (((b * 4 - fb[i + 1u]) * (int32_t)k + ((b * 4 > fb[i + 1u]) ? 255 : 0)) >> 8));
-                fb[i + 2u] = (uint8_t)(fb[i + 2u] + (((c * 4 - fb[i + 2u]) * (int32_t)k + ((c * 4 > fb[i + 2u]) ? 255 : 0)) >> 8));
-                fb[i + 3u] = (uint8_t)(fb[i + 3u] + (((e * 4 - fb[i + 3u]) * (int32_t)k + ((e * 4 > fb[i + 3u]) ? 255 : 0)) >> 8));
-            }
+        for (i = 0; i < LOOK_W * LOOK_W; i += 4u) {
+            const uint8_t *p = V_.pix + (i >> 2) * 3u;
+            fb[i] = (uint8_t)((p[0] & 63) << 2);
+            fb[i + 1u] = (uint8_t)(((p[0] >> 6) | (p[1] & 15) << 2) << 2);
+            fb[i + 2u] = (uint8_t)(((p[1] >> 4) | (p[2] & 3) << 4) << 2);
+            fb[i + 3u] = (uint8_t)(p[2] >> 2 << 2);
         }
-        if (V_.fade <= 0.0f) {
-            V_.now = V_.next;
-            V_.turns++;
-            V_.left = 7.0f;
-            V_.dealt = 0u;
-            if (v->sound != SOUND_NIGHT)
-                V_.owed += wdice(3u) != 0u;
-            next_room();
-            V_.dealt = 1u;
-        }
+        V_.flick = 1.0f;
+        V_.now = V_.next;
+        V_.turns++;
+        V_.left = 9.5f;
+        V_.dealt = 0u;
+        if (v->sound != SOUND_NIGHT)
+            V_.owed += wdice(3u) != 0u;
+        next_room();
+        V_.dealt = 1u;
     }
+    V_.flick = fm_maxf(0.0f, V_.flick - dt * 4.0f);  /* the picture catches itself: a quarter of a second */
     /* what colour it is: hardly any. It breathes with the light of the place */
     for (i = 0; i < 64u; i++) {
         const float t = (float)i * (1.0f / 63.0f), l = K.lit * 1.04f * (0.93f + 0.07f * K.tide);
@@ -1079,11 +1063,12 @@ static OWN_FN void watch_band(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t y, x;
     uint32_t g = V_.grain ^ (uint32_t)y0 * 2654435761u;
+    const int32_t slip = (int32_t)(11.0f * V_.flick * V_.flick);
     for (y = y0; y < y0 + rows; y++, px += W) {
         /* the tape: a few rows are a dot or two aside, where it is pulled; a band goes slowly up it that is a little lighter; every other row is a little darker */
-        const float at = (float)y * (1.0f / 240.0f) - 1.0f + V_.roll, band_ = at - fm_floorf(at), w = V_.pull * (0.25f + fm_expf(-60.0f * (band_ - 0.5f) * (band_ - 0.5f))) * 1.5f * sine((float)y * 0.021f + K.t * 0.6f);
+        const float at = (float)y * (1.0f / 240.0f) - 1.0f + V_.roll, band_ = at - fm_floorf(at), w = (V_.pull + 2.2f * V_.flick * V_.flick) * (0.25f + fm_expf(-60.0f * (band_ - 0.5f) * (band_ - 0.5f))) * 1.5f * sine((float)y * 0.021f + K.t * 0.6f);
         const int32_t off = (int32_t)(w + 100.5f) - 100, more = (band_ > 0.42f && band_ < 0.58f ? (int32_t)(9.0f * smooth_(1.0f - fm_fabsf(band_ - 0.5f) * 12.5f)) : 0) - (y & 1 ? 5 : 0);
-        const uint8_t *p = fb + y * W;
+        const uint8_t *p = fb + ((y + slip) % W) * W;
         for (x = 0; x < W; x++) {
             int32_t s = x + off, v;
             s = s < 0 ? 0 : s > W - 1 ? W - 1 : s;

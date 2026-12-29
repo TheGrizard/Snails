@@ -1,0 +1,82 @@
+# Snails: AUTO, the first choice of PICTURE and of SOUND. Left alone each goes on by itself; REC takes both on, at once, and nothing stops
+wait 300
+master 3000
+wait 9000
+tap GLO
+wait 300
+expect page 2
+turn K1 -1
+expect picture 15
+turn K1 -1
+expect picture 15
+wait 200
+shot auto1.png
+turn K1 1
+expect picture 0
+turn K1 -1
+expect picture 15
+turn K3 -1
+wait 300
+expect picks 1
+wait 9000
+turn K3 -1
+wait 300
+expect dream 1
+turn K3 -1
+wait 300
+expect dream 1
+shot auto2.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+expect page 0
+wait 9000
+# left alone, it becomes others, and is never silent in between
+expect changed 1
+wait 109000
+expect changed 1
+expect vol 100
+wait 100000
+expect changed 1
+expect vol 100
+# REC: on, now; the sound becomes another without a gap
+wait 9000
+expect changed 0
+tap REC
+wait 1500
+expect playing 1
+expect vol 100
+wait 12000
+expect changed 1
+expect vol 100
+expect dream 1
+expect picture 15
+shot auto3.png
+tap REC
+wait 14000
+expect changed 1
+expect vol 100
+# asleep, REC wakes it, with a new one, as ever
+tap PLAY
+wait 5000
+expect asleep 1
+tap REC
+wait 9000
+expect playing 1
+expect vol 100
+expect picture 15
+# PICTURE alone at AUTO: REC still doesn't stop it
+tap GLO
+wait 300
+turn K3 1
+wait 300
+turn K3 1
+wait 12000
+expect sound 0
+expect changed 1
+tap REC
+wait 14000
+expect sound 0
+expect changed 1
+expect vol 100

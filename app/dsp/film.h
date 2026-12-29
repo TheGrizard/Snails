@@ -5,19 +5,21 @@
  *
  *   THE STILL   there is memory for one picture at a time. But of the one that is left, a small one is kept: 80 dots square, sixteen colours, its own. Laid over the next at the
  *               screen's size it is a ghost of it, out of focus, that melts; hung on a wall of the maze, or on a screen in one of the rooms that are watched, it is a picture
- *   THE FILM    (PICTURE: FILM) one picture after another, never in any order: long looks, and short ones at something else and back again. A cut is a melting: into the still, and out of it into
- *               the next. Where two of them have something in common that is where it is made: round a corner of the maze is the wood
+ *   THE FILM    (PICTURE: AUTO) one picture after another, never in any order: long looks, and short ones at something else and back again. A cut is a melting: into the still, and out of it into
+ *               the next. Where two of them have something in common that is where it is made: round a corner of the maze is the wood.
+ *               (The corner was once an edge that went by: "not good it was like a screen wipe". So from MAZE to MANSION there is no cut at all: the one is built on to the other, round a corner. To anywhere
+ *               else the light goes as we turn, and it is dark, and we are there. REC doesn't wait for any of it)
  *   THE STORY   a shell is one room over and over, each turn like the last. Something is a turn behind. It gets nearer the longer we stay; REC is the way out, a turn further in,
  *               and it is never quite as far behind again. If it comes, all goes dark, and begins again as it was. SHADOW (GLO, twice) says how much of this there is; at 0 none */
 #define SW 80
 typedef struct { uint8_t p[SW * SW / 2]; uint16_t pal[16]; uint8_t lum[16]; uint8_t world, ok, cap; uint16_t some[400]; } still_t;
 static LK_POOL still_t still __attribute__((aligned(4)));
-enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT };
-enum { BY_MELT, BY_CORNER, BY_WINDOW, BY_BACK };
+enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK };
+enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK };
 static LK_POOL struct {
     /* the film */
-    uint32_t on, stay, phase, by, world, next, back, count, was[3], frames, turn_n;
-    float left, t, g, hard, zoom, zoom_v, pan, cx, cy, hole, linger, side;
+    uint32_t on, stay, now, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
+    float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */
     float shade, near_, base, p, dark, wait, strong, to, x, y, vx, tall, tall_v, sway, tri;
     uint32_t deep, blob, over;
@@ -152,15 +154,15 @@ static uint32_t still_dot(float u, float v)          /* its colour at a place, 0
     const uint32_t a = (uint32_t)((fx - (float)x) * 32.0f), b = (uint32_t)((fy - (float)y) * 32.0f);
     return mix565(mix565(still.pal[still_at(x, y)], still.pal[still_at(x + 1, y)], a), mix565(still.pal[still_at(x, y + 1)], still.pal[still_at(x + 1, y + 1)], a), b);
 }
-/* Laid over a band. g: how much of it, 0..1; hard: all of it alike, or (0) only where it is light. About cx, cy it is zoom times as large, and pan to one side. By a corner the next is
- * seen past an edge that goes by; by a window, through a hole; going back, it is the still that is in the hole, and gets small */
+/* Laid over a band. g: how much of it, 0..1; hard: all of it alike, or (0) only where it is light. About cx, cy it is zoom times as large. By a window the next is
+ * seen through a hole; going back, it is the still that is in the hole, and gets small */
 static float soft_(float t) { return smooth_(fm_clampf(t, 0.0f, 1.0f)); }
 static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
 {
     uint32_t t[16], i, spread[SW + 1], w[SW + 1];
-    uint8_t hx[LOOK_W], edge[LOOK_W];                /* across: how much of the still there is, 0..32; and the dark where a wall ends */
+    uint8_t hx[LOOK_W];                              /* across: how much of the still there is, 0..32 */
     const float big = 1.0f / (3.0f * F.zoom), away = soft_((F.zoom - 1.0f) * 0.6f), mx = F.by == BY_WINDOW ? F.cx + (120.0f - F.cx) * away : F.cx, my = F.by == BY_WINDOW ? F.cy + (120.0f - F.cy) * away : F.cy;
-    const int32_t du = (int32_t)(big * 65536.0f), u0 = (int32_t)((F.cx * (1.0f / 3.0f) + (0.5f - mx - F.pan) * big - 0.5f) * 65536.0f);
+    const int32_t du = (int32_t)(big * 65536.0f), u0 = (int32_t)((F.cx * (1.0f / 3.0f) + (0.5f - mx) * big - 0.5f) * 65536.0f);
     const uint32_t lit = F.by == BY_WINDOW ? (uint32_t)(int32_t)(32.0f - 25.0f * soft_((F.zoom - 1.6f) * 0.16f)) : 32u;           /* (going in, what is round the window is left in the dark) */
     uint16_t pal[16];
     int32_t x, y;
@@ -171,12 +173,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
     for (x = 0; x < W; x++) {
         const float q = (float)x + 0.5f;
         float a = 1.0f;
-        edge[x] = 0u;
-        if (F.by == BY_CORNER) {
-            const float e = F.side > 0.0f ? 240.0f + F.pan - q : q - F.pan;          /* (so far inside the still) */
-            a = soft_(e * (1.0f / 22.0f) + 0.5f);
-            edge[x] = (uint8_t)(int32_t)(26.0f * F.g * soft_(1.0f - fm_fabsf(e) * (1.0f / 30.0f)));
-        } else if (F.by == BY_WINDOW)
+        if (F.by == BY_WINDOW)
             a = soft_((F.hole - fm_fabsf(q - mx)) * (5.0f / (F.hole + 8.0f)) + 0.5f);
         else if (F.by == BY_BACK)
             a = soft_((120.0f * F.zoom - fm_fabsf(q - mx)) * 0.25f);
@@ -205,7 +202,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
         for (x = 0; x < W; x++, u += du) {
             int32_t k = u >> 16;
             uint32_t p, c, e = (uint32_t)(u >> 11) & 31u, m, h = F.by == BY_WINDOW ? 1024u - (uint32_t)hx[x] * hy : (uint32_t)hx[x] * hy;
-            if (!h && !edge[x])
+            if (!h)
                 continue;
             if (k < 0 || k > SW - 1) {
                 k = k < 0 ? 0 : SW - 1;
@@ -219,8 +216,6 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
                 m = m > 31u ? 32u : m;
                 c = (c + (((p - c) * m) >> 5)) & 0x07E0F81Fu;
             }
-            if (edge[x])
-                c = (c * (32u - edge[x])) >> 5 & 0x07E0F81Fu;
             px[x] = (uint16_t)swap((c | c >> 16) & 0xFFFFu);
         }
     }

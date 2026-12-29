@@ -35,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (REC picks, LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, or FILM: all of them), SPEED (FREE, or 30 to 150 BPM), SOUND (REC picks, DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, HOLLOW, or DREAM: one after another) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are, and SHADOW, how much is following you |
+| **GLO** | PICTURE (AUTO: all of them, one into another; REC picks; or LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE or VOID), SPEED (FREE, or 30 to 150 BPM), SOUND (AUTO: one after another; REC picks; or DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT or HOLLOW) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are, and SHADOW, how much is following you |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -73,11 +73,11 @@ third, and two the same cancel. So shapes go to pieces, fill the screen with lac
 **ADDER** is those tiles, played: a tile's colour says who plays, its height says which note, the largest ones say the chord, and it lights up as it sounds. Warm,
 bright and in no hurry. Its notes are made as the picture is, out of two waves that cancel until one of them slips.
 
-**FILM**, the last on PICTURE, is all of them, one into another and never in any order. Round a corner of the maze is the wood; a lit window in the drowned city is a room on somebody's screens; what you saw
+**AUTO**, the first on PICTURE, is all of them, one into another and never in any order. MANSION goes over into MAZE round a corner, with no cut at all; elsewhere it melts, or the light goes for a moment; a lit window in the drowned city is a room on somebody's screens; what you saw
 last is hanging on a wall. Some last a minute and some are only a glimpse.
 
-**DREAM**, the last on SOUND, never stays what it is. Every minute or so the sound sinks into its own echo, and out of the echo comes another: other notes, another rhythm, usually another sound
-altogether. Nothing is stored and nothing loops. FILM and DREAM together are the way to get lost.
+**AUTO**, the first on SOUND, never stays what it is. Every minute or so the sound sinks into its own echo, and out of the echo comes another: other notes, another rhythm, usually another sound
+altogether. Nothing is stored and nothing loops. Both at AUTO is the way to get lost, and REC then takes you straight on to the next.
 
 **MANSION** is a panelled hall that doesn't end: oak, candles, armour, stuffed animals, a clock. It and MAZE are one place. Sometimes every turning is to the right, and the rooms you come back to are not the ones you left.
 
@@ -92,7 +92,7 @@ and how large the place is from what comes back of them.
 
 Something is a turn behind you. It has been in all of the pictures. REC is the way out, for a while; SHADOW at 0 is the way out for good.
 
-**WATCH** is six places in one building, a camera in each, dissolving one into the next: the front hall, the stairs, the kitchen, the meeting room, the office, and a room of small chairs. Nothing in them ever
+**WATCH** is six places in one building, a camera in each, and the picture flicks from one to another: the front hall, the stairs, the kitchen, the meeting room, the office, and a room of small chairs. Nothing in them ever
 moves. But when one comes round again something may have: a chair, a door, a light. It is never said, nor whether you were right. It begins gently. It doesn't stay that way: not for anybody who is easily
 frightened, or for children.
 

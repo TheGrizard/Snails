@@ -9,6 +9,7 @@ void look_init(void);
 uint32_t look_world(uint32_t seed);
 void look_pick(int world);                         /* always this one; -1: the shell's own. Set once before look_init */
 #define LOOK_FILM (-2)                              /* look_pick: all of them, one into another */
+void look_next(int world);                         /* REC, where PICTURE is AUTO: the next one now. Where it isn't: this one, if it is any (-1: none) */
 void look_leave(void);                             /* a new shell is coming: a last look at this picture is kept */
 /* the story (film.h). shade 0..100: how much of it (0: none); near, base 0..255: how near it is, and how near a new shell leaves it. Kept by the app */
 #define LOOK_SAME 0xFFFFu                          /* near: leave it as it is */

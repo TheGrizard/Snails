@@ -9,7 +9,7 @@ int main(void)
 {
     static uint16_t px[LOOK_W * 30];
     static int32_t lr[512];
-    unsigned seed, seen[NWORLD] = {0}, ways[4] = {0}, cuts = 0, pics = 0, kinds = 0;
+    unsigned seed, seen[NWORLD] = {0}, ways[5] = {0}, cuts = 0, pics = 0, kinds = 0;
     view_t v;
     for (seed = 1; seed <= 6; seed++) {
         double acc = 0;
@@ -28,13 +28,15 @@ int main(void)
             look_frame(&v, 1.0f / 23);
             for (y = 0; y < LOOK_W; y += 30) look_band(px, y, 30);
             seen[K.world]++;
-            if (F.phase == F_HOLD && was != F_HOLD) { ways[F.by]++; cuts++; }
+            if ((F.phase == F_HOLD && was != F_HOLD) || (F.phase == F_DARK && was != F_DARK)) { ways[F.by]++; cuts++; }
+            if (F.by == BY_WALK && F.t < 0.01f && F.phase == F_LIVE) ways[BY_WALK]++;
+            if (f % (23 * 50) == 23 * 49) look_next(seed == 6 ? (int)(f / 3 % NWORLD) : -1);
             was = F.phase;
             pics += F.pic >= 0;
             if (MAZY(K.world)) kinds |= 1u << OLD((int32_t)K.mx, (int32_t)K.my);
         }
     }
-    printf("the film: %u cuts in half an hour (melted %u, round a corner %u, through a window %u, seen to be a picture %u); a picture on the maze's wall for %.0f s\n", cuts, ways[0], ways[1], ways[2], ways[3], pics / 23.0);
+    printf("the film: %u cuts in half an hour (melted %u, in the dark %u, through a window %u, seen to be a picture %u; and walked on %u); a picture on the maze's wall for %.0f s\n", cuts, ways[0], ways[1], ways[2], ways[3], ways[4], pics / 23.0);
     for (seed = 0; seed < NWORLD; seed++) if (!seen[seed]) printf("(picture %u never came)\n", seed);
     CHECK(cuts > 20 && ways[0] && ways[1] && ways[2], "the film doesn't cut");
     CHECK(kinds, "nowhere");

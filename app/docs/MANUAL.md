@@ -63,11 +63,11 @@ only with MAZE on the screen.
 
 ![The GLOBAL page](img/glo.png)
 
-- **K1, PICTURE**: REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE or VOID. The last, **FILM**, is all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse.
+- **K1, PICTURE**: **AUTO** (all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse; from MANSION you walk round a corner into MAZE), REC PICKS (a different one with each new shell), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE or VOID.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift) or HOLLOW. The last, **DREAM**, never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot. The shell you are on dissolves into its other self.
+- **K3, SOUND**: **AUTO** (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), REC PICKS (each new shell has a sound of its own, never the last one's again), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift) or HOLLOW. Where either is at AUTO, **REC** takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 

@@ -44,7 +44,8 @@ typedef struct {
     uint32_t dp[4];
     walk_t sec[4], woo;
     osc_t ped[2];
-    float ped_lg, ped_on, last;
+    float ped_lg, ped_on, last, cl_was[2];
+    float wv[4][2u * SN_TAB];            /* the bows' waves again, each place with how steep it is from there: half of what it costs to look between two */
 } eden_t;
 #else
 #define D one.eden
@@ -376,6 +377,11 @@ static void eden_born(void)
 {
     uint32_t i;
     clear(&D, sizeof D);
+    for (i = 0; i < 4u * SN_TAB; i++) {
+        const float *t = &saw[i / SN_TAB][i % SN_TAB];
+        D.wv[i / SN_TAB][2u * (i % SN_TAB)] = t[0];
+        D.wv[i / SN_TAB][2u * (i % SN_TAB) + 1u] = (t[1] - t[0]) * FRAC;
+    }
     D.key = 0.0f;
     for (i = 0; i < NPART; i++)
         D.part[i] = MIDDLE[i];
@@ -390,12 +396,14 @@ static void eden_born(void)
         send_l[i] = send_r[i] = 0.0f;
 }
 /* a note of a part: its players, a bow's (or a throat's) slow beginning, and through two gentle poles: dull when soft, open when not */
-static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise, float fall, float woo, float vdep, const float *wave, float *L, float *R)
+#define LOOK2(ph_) (w[(ph_) >> 23 << 1] + w[((ph_) >> 23 << 1) + 1u] * (float)(int32_t)((ph_) & 0x7FFFFFu))
+static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise, float fall, float woo, float vdep, const float *wave, float *L, float *R, uint32_t len)
 {
     static float a[N2], b[N2];
-    float hz, amp0 = v->amp, d, c, l0 = v->lp[0], l1 = v->lp[1], r0 = v->lp[2], r1 = v->lp[3];
+    const float often = len == N ? 2.0f : 1.0f;            /* (N: at half the rate, for what has no top) */
+    float hz, amp0 = v->amp, d, c, l0 = v->lp[0], l1 = v->lp[1], r0 = v->lp[2], r1 = v->lp[3], gl[2], gr[2], last = 1.0f;
     const float *w;
-    uint32_t i, p;
+    uint32_t i, p, inc[2], ph[2];
     if (!v->on)
         return;
     if (v->wait > 0.0f && v->on == 1) {
@@ -412,33 +420,65 @@ static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise,
     }
     v->lg += (v->to - v->lg) * (DT / 1.2f);
     hz = S()->root * fm_exp2f(v->lg + woo);
-    w = wave ? wave : bow_wave(S()->root * fm_exp2f(v->to));
-    v->amp = v->env * level * fm_minf(1.0f, 520.0f / hz + 0.25f);
-    for (i = 0; i < N2; i++)
-        a[i] = b[i] = 0.0f;
-    for (p = 0; p < n; p++) {
-        uint32_t ph = v->ph[p], inc;
-        float gl = 0.5f - 0.42f * v->pan[p], gr = 0.5f + 0.42f * v->pan[p];
-        if (trembling > 0.01f && !wave) {                   /* the bow going to and fro as fast as it can, nobody together */
-            float q = 1.0f - trembling * (0.5f + 0.5f * isin((uint32_t)(v->vib[p] * 65536.0f) << 17));
-            gl *= q;
-            gr *= q;
-        }
-        v->vib[p] += v->vr[p] * DT;
-        v->vib[p] -= fm_floorf(v->vib[p]);
-        inc = (uint32_t)(hz * (1.0f + v->det[p] + vdep * v->env * isin((uint32_t)(v->vib[p] * 65536.0f) << 16)) * turn * 0.5f);
-        for (i = 0; i < N2; i++) {
-            float s = look(w, ph);
-            ph += inc;
-            a[i] += s * gl;
-            b[i] += s * gr;
-        }
-        v->ph[p] = ph;
+    w = D.wv[(uint32_t)((wave ? wave : bow_wave(S()->root * fm_exp2f(v->to))) - saw[0]) / (SN_TAB + 1u)];
+    if (n == NPLY && !wave) {                               /* when everybody plays, nobody hears the fifth: he rests, and the others lean in */
+        last = fm_clampf((0.74f - D.loud) * 6.0f, 0.0f, 1.0f);
+        level *= 1.0f + 0.118f * (1.0f - last);
+        n -= last <= 0.0f;
     }
-    c = (hz * 1.6f + 260.0f + open * (0.30f + 0.70f * v->env * v->env) * 4200.0f) * (FM_TWO_PI / SR2);
+    v->amp = v->env * level * fm_minf(1.0f, 520.0f / hz + 0.25f);
+    for (i = 0; i < len; i++)
+        a[i] = b[i] = 0.0f;
+    for (p = 0; p < n; p += 2u) {                           /* two players at a time: what they share is fetched and put back once */
+        uint32_t k, two = p + 1u < n;
+        for (k = 0; k <= two; k++) {
+            const uint32_t q_ = p + k;
+            gl[k] = 0.5f - 0.42f * v->pan[q_];
+            gr[k] = 0.5f + 0.42f * v->pan[q_];
+            if (trembling > 0.01f && !wave) {               /* the bow going to and fro as fast as it can, nobody together */
+                float q = 1.0f - trembling * (0.5f + 0.5f * isin((uint32_t)(v->vib[q_] * 65536.0f) << 17));
+                gl[k] *= q;
+                gr[k] *= q;
+            }
+            if (q_ == NPLY - 1u) {
+                gl[k] *= last;
+                gr[k] *= last;
+            }
+            v->vib[q_] += v->vr[q_] * DT;
+            v->vib[q_] -= fm_floorf(v->vib[q_]);
+            inc[k] = (uint32_t)(hz * (1.0f + v->det[q_] + vdep * v->env * isin((uint32_t)(v->vib[q_] * 65536.0f) << 16)) * turn * 0.5f * often);
+            ph[k] = v->ph[q_];
+        }
+        if (two) {
+            const float la = gl[0], lb = gl[1], ra = gr[0], rb = gr[1];
+            const uint32_t ia = inc[0], ib = inc[1];
+            uint32_t pa = ph[0], pb = ph[1];
+            for (i = 0; i < len; i++) {
+                const float x = LOOK2(pa), y = LOOK2(pb);
+                pa += ia;
+                pb += ib;
+                a[i] += x * la + y * lb;
+                b[i] += x * ra + y * rb;
+            }
+            v->ph[p] = pa;
+            v->ph[p + 1u] = pb;
+        } else {
+            const float la = gl[0], ra = gr[0];
+            const uint32_t ia = inc[0];
+            uint32_t pa = ph[0];
+            for (i = 0; i < len; i++) {
+                const float x = LOOK2(pa);
+                pa += ia;
+                a[i] += x * la;
+                b[i] += x * ra;
+            }
+            v->ph[p] = pa;
+        }
+    }
+    c = (hz * 1.6f + 260.0f + open * (0.30f + 0.70f * v->env * v->env) * 4200.0f) * (FM_TWO_PI / SR2) * often;
     c = fm_clampf(c / (1.0f + c), 0.02f, 0.9f);
-    d = (v->amp - amp0) * (1.0f / (float)N2);
-    for (i = 0; i < N2; i++) {
+    d = (v->amp - amp0) * (1.0f / (float)N2) * often;
+    for (i = 0; i < len; i++) {
         amp0 += d;
         l0 += (a[i] * amp0 - l0) * c;
         l1 += (l0 - l1) * c;
@@ -449,6 +489,7 @@ static void sect_run(sect_t *v, uint32_t n, float level, float open, float rise,
     }
     v->lp[0] = l0; v->lp[1] = l1; v->lp[2] = r0; v->lp[3] = r1;
 }
+#undef LOOK2
 static void harp(float lg, float amp, float secs, float bright, uint32_t mul, float side, uint32_t wait)
 {
     harp_t *v = 0;
@@ -588,19 +629,19 @@ static OWN_FN void eden(void)
         static const float LEVEL[NPART] = {0.46f, 0.38f, 0.29f, 0.26f, 0.24f, 0.17f};
         float lv = LEVEL[i] * full * (0.40f + 0.72f * D.loud) * sec[i < 2u ? 0 : 1] * 0.30f * (i == 5u ? fm_minf(1.0f, 0.25f + D.loud) : 1.0f) * ALONE(0);
         for (j = 0; j < NVO; j++)
-            sect_run(&D.st[i][j], NPLY, lv, open, D.loud > 0.5f ? 0.28f : 0.75f, 0.60f, woo, 0.0036f, 0, body_l, body_r);
+            sect_run(&D.st[i][j], NPLY, lv, open, D.loud > 0.5f ? 0.28f : 0.75f, 0.60f, woo, 0.0036f, 0, body_l, body_r, N2);
     }
     /* the brass: what makes them brass is that they brighten as they swell */
     if (big > 0.05f)
         for (i = 0; i < NBR; i++)
             for (j = 0; j < NVO; j++)
-                sect_run(&D.br[i][j], 2u, 0.22f * ALONE(1) * full * sec[2] * (big - 0.05f), 0.10f + 1.55f * big, 0.24f, 0.45f, woo, 0.0008f, 0, es_l, es_r);
+                sect_run(&D.br[i][j], 2u, 0.22f * ALONE(1) * full * sec[2] * (big - 0.05f), 0.10f + 1.55f * big, 0.24f, 0.45f, woo, 0.0008f, 0, es_l, es_r, N2);
     /* the theme */
     for (i = 0; i < 2u; i++) {
         const who_t *w = &WHO[D.line[i].who];
         for (j = 0; j < NVO; j++)
             sect_run(&D.line[i].v[j], w->n, 0.74f * w->level * D.line[i].level * ALONE(4) * full * sec[2] * (0.55f + 0.62f * D.loud) * (i ? 0.75f : 1.0f), mix(w->lo, w->hi, D.loud), w->rise, w->fall, woo, w->vib,
-                     w->reed ? saw[2] : D.line[i].who == FLUTE ? saw[3] : 0, w->n > 3u ? body_l : es_l, w->n > 3u ? body_r : es_r);
+                     w->reed ? saw[2] : D.line[i].who == FLUTE ? saw[3] : 0, w->n > 3u ? body_l : es_l, w->n > 3u ? body_r : es_r, N2);
     }
     /* wood: a string section is heard through its boxes, and the edge of the bow over them */
     {
@@ -619,9 +660,15 @@ static OWN_FN void eden(void)
         static const float HZ[3] = {740.0f, 1180.0f, 2800.0f}, G[3] = {0.9f, 0.8f, 0.5f};
         for (i = 0; i < NCHO; i++)
             for (j = 0; j < NVO; j++)
-                sect_run(&D.ch[i][j], NSING, 0.40f * ALONE(2) * full * sec[3] * (big - 0.30f), 0.9f, 0.7f, 0.9f, woo, 0.0040f, 0, cl, cr);
-        for (k = 0; k < 2u; k++) {
-            float *x = k ? cr : cl, *o = k ? es_r : es_l;
+                sect_run(&D.ch[i][j], NSING, 0.40f * ALONE(2) * full * sec[3] * (big - 0.30f), 0.9f, 0.7f, 0.9f, woo, 0.0040f, 0, cl, cr, N);
+        for (k = 0; k < 2u; k++) {                          /* (sung at half the rate: no throat of theirs goes higher than that; what is between is between) */
+            float *x = k ? cr : cl, *o = k ? es_r : es_l, next = x[N - 1u];
+            for (i = N; i--;) {
+                const float was_ = i ? x[i - 1u] : D.cl_was[k];
+                x[2u * i + 1u] = x[i];
+                x[2u * i] = 0.5f * (was_ + x[i]);
+            }
+            D.cl_was[k] = next;
             for (j = 0; j < 3u; j++) {
                 svfc_t c = svf_set(HZ[j] * (k ? 1.03f : 0.97f), 3.4f + 2.0f * (float)j);
                 svf_t f = D.cf[k][j];

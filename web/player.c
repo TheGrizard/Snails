@@ -17,6 +17,8 @@ EX(sounds) int sounds(void) { return snail_sounds(); }
 EX(story) void story_(uint32_t shade, uint32_t n) { look_story(shade, n, n < 158u ? n : 158u); }
 EX(shade) void shade(uint32_t s) { look_story(s, LOOK_SAME, 0u); }
 EX(leave) void leave(void) { look_leave(); look_deeper(); }
+EX(deeper) void deeper(void) { look_deeper(); }
+EX(next) void next(int w) { look_next(w); }
 EX(over) int over(void) { return look_over(); }
 EX(near) uint32_t near_(void) { uint32_t b; return look_near(&b); }
 EX(play) void play(int on) { snail_play(on); }

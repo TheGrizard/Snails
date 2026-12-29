@@ -71,6 +71,9 @@ lines of a flow past a disc. Somebody is a patch where cuts are narrower: tall a
 6.5 s, only where the path bends enough, with its shadow away from the moon; every 13 to 26 s at most. Trunks within three units close up, black, as they
 pass: white cuts going by there flickered.
 
+*Rush* (rush.h) works out one dot in four, and the rest are between them; the lights that go by are lines, over that. *What stands in MANSION* (round.h) is some twenty pieces a thing, each two balls
+and what is stretched over them, drawn in the order they are away from us, each dot lit by which way it faces.
+
 *Sunken* (sunken.h): a town on a plan of 64 x 64 squares, each with a height at its four corners, so that roofs slope: houses, a few towers, churches with a
 spire, domes, squares; three in ten have a corner down. For every other column one line is walked outward from the eye, and only what stands higher than all
 before it is drawn, so no dot is drawn twice. Colour is worked out at each end of a stretch and added on between, in full colour, at half the screen's
@@ -96,7 +99,7 @@ spots a room (SPOT), and is moved between them. What changes is decided when a r
 
 *The film* (film.h, story.h). There is memory for one picture at a time, so of the one that is left a still is kept: 80 x 80 dots in sixteen colours of its own (chosen from 400 of its dots, each time the one least like any chosen, then
 moved to the middle of those nearest it), 3.2 KB, taken over two frames as the picture goes by to the screen. Laid over at the screen's size, between its dots, it is a ghost out of focus. A cut: the still comes up over the picture (1 s),
-the next is born behind it, unseen, and is given as long as it needs; then the still goes, by melting, past the edge of a wall (from a corner of the maze), through a hole that grows out of a small light (a window), or by getting small. The
+the next is born behind it, unseen, and is given as long as it needs; then the still goes, by melting, through a hole that grows out of a small light (a window), or by getting small. The
 same still hangs on the maze's walls. WATCH's rooms are kept while the film is elsewhere, and changed. The story: how near (0 to 1, up over some 20 minutes, kept in the settings), a base that each REC raises, and a soft dark laid over the
 picture for 13 to 24 s now and then. At 1 the picture goes dark and the app grows the first shell again.
 
@@ -112,7 +115,8 @@ the nearer. The torch is two bells, across times down. 3 million a frame. *Hollo
 Outlines are redrawn by another hand 4.5 times a second; the wax lies still, and the train has hardly any grain, which goes with it. A train going faster than 34 dots a second is only stripes.
 
 Colours: LIDS, TRAILS, SAND and WOOD have two inks out of 18 sets, and melt into another set over 15 s every 26 to 41. Lights: the four buttons that open something are at the lamps' steady middle
-level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread.
+level (of two, by LIGHTS); the keys share the faint pulse, 0.5 to 4 microseconds, by how far they have spread; with LIGHTS from 45 those well inside go up to the middle level, and from 75
+the innermost to all the lamp has.
 
 **Dream** (GLO, SOUND; snail.c, dreaming). Over 5 s SPACE goes to 100 and SIZE nearly so, then what makes the sound fades (3 s); with only the reverb left, everything that makes a sound is grown again from another seed, its lowest note moved to
 the nearest of seven simple ratios to the last one's; it comes in over 1.6 s, and the reverb draws in over 13. The reverb's memory is never cleared. Growing takes less than two milliseconds, in a block where nothing else is made.

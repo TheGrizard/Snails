@@ -23,7 +23,7 @@ _Static_assert(sizeof(settings_t) == 32, "the settings' size: what is saved stay
 static settings_t set;
 
 static struct {
-    uint32_t btn, last, quiet_t, seeds, want_seed;
+    uint32_t btn, last, quiet_t, seeds, want_seed, next;
     uint8_t want, saved;                 /* want: 1 a new shell, 2 the same one, the other way of sounding */
     char msg[24];
     uint32_t msg_t, msg_ms;              /* when the words came, how long they stay */
@@ -43,8 +43,12 @@ static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
 static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW"};
 /* PICTURE's choices, in the owner's order; the first leaves it to REC */
 #define NPICTURE 16
-static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "FILM"};
+static const char *const PICTURE[NPICTURE] = {"REC PICKS", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO"};
 static const int8_t WORLD[NPICTURE] = {-1, W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TILES, W_WATCH, W_RUSH, W_HOUSE, W_TUBE, W_VOID, LOOK_FILM};
+/* (the numbers are what is stored, and stay. The knob's order: AUTO, REC PICKS, and then each: the owner's, "I want film and dream to be the first of each modes and call them something more obvious like auto") */
+#define P_AUTO 15u
+static int32_t knob_of(uint32_t p) { return p == P_AUTO ? 0 : p < P_AUTO ? (int32_t)p + 1 : (int32_t)p; }
+static uint32_t picture_at(int32_t k) { return k == 0 ? P_AUTO : k <= (int32_t)P_AUTO ? (uint32_t)k - 1u : (uint32_t)k; }
 #define WORD_H 26u
 #define WORD_S 9u                                   /* (so many rows at a time: a third of the memory) */
 static PLAT_POOL uint16_t behind[240u * WORD_S];   /* the picture under the words, to fade them over it */
@@ -227,7 +231,7 @@ static uint32_t fresh_seed(void)         /* the moment of the press, to a 24th o
 /* SOUND at REC PICKS: each shell has one of its own (the owner's: "for sound can I get rec picks too") */
 #define SOUND_PICKS 255u                 /* (a number no sound will ever have: it is what is stored) */
 #define SOUND_DREAM 254u                 /* (nor this: it never stays one) */
-static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : s == SOUND_DREAM ? "DREAM" : "REC PICKS"; }
+static const char *sound_word(uint32_t s) { return s < NSOUND ? SOUND[s] : s == SOUND_DREAM ? "AUTO" : "REC PICKS"; }
 static uint32_t sound_of(uint32_t seed) { return set.sound < NSOUND ? set.sound : shell_sound(seed); }
 static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
 static uint32_t world_of(uint32_t seed) { return belongs(sound_of(seed)) >= 0 ? (uint32_t)belongs(sound_of(seed)) : look_world(seed); }
@@ -286,7 +290,7 @@ void app_init(void)
     if (set.version < 6u || set.lights > 100u) {                         /* from before LIGHTS, and before SPEED was in beats a minute: 50 was as grown, 0 half of that, 100 twice */
         if (set.version < 6u)
             set.speed = set.speed == 50u || set.speed > 100u ? 0u : (uint8_t)(int32_t)(68.0f * fm_exp2f(((float)set.speed - 50.0f) * 0.02f) + 0.5f);
-        set.lights = 60u;
+        set.lights = 75u;
         set.version = 6u;
     }
     if (set.version < 7u || set.shadow > 100u) {                         /* from before the story */
@@ -357,6 +361,23 @@ static void grow(void)
     /* (never the same picture twice running, but the lids, his favourite, may now and then; nor the same sound, if REC picks it) */
     ui.want = 1;
 }
+/* REC, where PICTURE or SOUND is AUTO: nothing stops. The picture goes on to its next, now; so does the sound, or it becomes another of its kind. (The owner's: "a press of rec on these modes to
+ * move to next transition") */
+static void go_on(void)
+{
+    const uint32_t seed = fresh_seed();
+    look_deeper();
+    if (set.sound == SOUND_DREAM)
+        ui.next = 1u;                    /* (dream) */
+    else if (!snail_melting()) {
+        snail_sound((int)sound_of(seed));
+        if (snail_melt(seed)) {
+            roll_fx(seed);
+            ui.saved = 0;
+        }
+    }
+    look_next(set.picture ? -1 : (int)world_of(seed));
+}
 static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
 /* USB AUDIO, knob for knob as on the siblings: K1 OUTPUT, K3 CONTROL, K4 GAIN (FIXED's alone) */
 static const char *usb_input(int32_t k1, int32_t k3, int32_t k4)
@@ -391,19 +412,19 @@ static const char *usb_input(int32_t k1, int32_t k3, int32_t k4)
 static const char *glo_input(int32_t k1, int32_t k2, int32_t k3, int32_t k4)
 {
     const char *say = 0;
-    int32_t p = (int32_t)set.picture + k1;
-    p = p < 0 ? 0 : p > NPICTURE - 1 ? NPICTURE - 1 : p;
+    int32_t p = knob_of(set.picture) + k1;
+    p = (int32_t)picture_at(p < 0 ? 0 : p > NPICTURE - 1 ? NPICTURE - 1 : p);
     if (k1 && p != (int32_t)set.picture) {
         set.picture = (uint8_t)p;
         chosen(ui.want ? ui.want_seed : snail_seed());
         ui.saved = 0;
         say = PICTURE[p];
     }
-    p = (set.sound == SOUND_PICKS ? 0 : set.sound == SOUND_DREAM ? (int32_t)NSOUND + 1 : (int32_t)set.sound + 1) + k3;         /* (REC PICKS is the first, as PICTURE's; DREAM the last, as FILM is) */
+    p = (set.sound == SOUND_DREAM ? 0 : set.sound == SOUND_PICKS ? 1 : (int32_t)set.sound + 2) + k3;         /* (AUTO, REC PICKS, and each) */
     if (k3 && p >= 0 && p <= (int32_t)NSOUND + 1) {
         const uint32_t seed = ui.want ? ui.want_seed : snail_seed(), was = sound_of(seed);
         uint32_t is;
-        p = p > (int32_t)NSOUND ? (int32_t)SOUND_DREAM : p ? p - 1 : (int32_t)SOUND_PICKS;
+        p = !p ? (int32_t)SOUND_DREAM : p == 1 ? (int32_t)SOUND_PICKS : p - 2;
         set.sound = (uint8_t)p;
         is = sound_of(seed);
         if (is != was && (is == SOUND_BABEL || was == SOUND_BABEL)) {      /* BABEL comes with effects of its own, fully wet; the others' wait */
@@ -581,8 +602,12 @@ static void input(void)
     uint32_t btn = plat_buttons(), down = btn & ~ui.btn;
     ui.btn = btn;
     page_input(down);
-    if (down >> B_REC & 1u)
-        grow();
+    if (down >> B_REC & 1u) {
+        if ((set.picture == P_AUTO || set.sound == SOUND_DREAM) && snail_playing() && !ui.want)
+            go_on();
+        else
+            grow();
+    }
     else if (down >> B_PLAY & 1u) {
         int on = !snail_playing();
         snail_play(on);
@@ -607,16 +632,19 @@ static void input(void)
 }
 void app_input_only(void) { input(); }
 
-/* DREAM: every so often, while it plays, it becomes another. Which, and when, nobody knows */
+/* AUTO: every so often, while it plays, it becomes another. Which, and when, nobody knows */
 static void dream(uint32_t now)
 {
     static uint32_t at, was[3] = {99u, 99u, 99u};
-    uint32_t to, i, seed;
+    uint32_t to = 0u, i, seed;
     if (set.sound != SOUND_DREAM || !snail_playing() || ui.want || snail_melting()) {
         if (set.sound != SOUND_DREAM || !snail_playing() || ui.want)
             at = 0u;
         return;
     }
+    if (ui.next)
+        at = now | 1u;                               /* (REC) */
+    ui.next = 0;
     if (!at) {
         at = (now + 35000u + (fresh_seed() >> 7) % 45000u) | 1u;
         return;
@@ -633,8 +661,9 @@ static void dream(uint32_t now)
     if (snail_melt(seed)) {
         was[2] = was[1];
         was[1] = was[0];
-        was[0] = (uint32_t)snail_sounds();
+        was[0] = to;
         at = 0u;
+        ui.saved = 0;
     }
 }
 static void keep(void)                       /* the shell and USB AUDIO remembered, once it is silent: a write stops the sound */
@@ -663,10 +692,16 @@ static void lights(const view_t *v)
 {
     float still = 1.0f - v->vol, own = 0.5f - 0.5f * fm_cosf(FM_TWO_PI * ui.t), tide = v->tide * v->vol + own * still * 0.35f;
     int32_t k, r = (int32_t)(tide * 13.6f), dim;
-    uint32_t keys = 0;
-    for (k = 0; k < NKEYS; k++)
-        if (k - 13 <= r && 13 - k <= r)
-            keys |= 1u << k;
+    uint32_t keys = 0u, half_ = 0u, full = 0u, menu = 1u << B_REC | 1u << B_ARP | 1u << B_GLO | 1u << B_FX | (snail_playing() ? 0u : 1u << B_PLAY);
+    /* (the lamps have a faint light, that can be any strength up to a 24th of all they have; then an eighth; then all. The owner's: "the board leds aren't very bright". So from 45 the keys well behind the
+     * edge of what has spread are at the eighth, and from 75 the ones deep inside it at all they have: each goes up through the three as the breath comes in) */
+    const int32_t to_half = set.lights < 45u ? 99 : 5 - (int32_t)(set.lights - 45u) / 14, to_full = set.lights < 75u ? 99 : 10 - (int32_t)(set.lights - 75u) / 5;
+    for (k = 0; k < NKEYS; k++) {
+        const int32_t in = r - (k > 13 ? k - 13 : 13 - k);
+        keys |= in >= 0 ? 1u << k : 0u;
+        half_ |= in >= to_half && in < to_full ? 1u << k : 0u;
+        full |= in >= to_full ? 1u << k : 0u;
+    }
     /* the menu's buttons, steady, at the lamps' own middle strength, of which there are two (the owner's: "the menu buttons breathe too I want them to be solid
      * medium brightness"). The keys: brighter the further they have spread, dimmer as they fall back to the middle (his too). They share one faint light with
      * PLAY's green, which has no middle */
@@ -677,9 +712,9 @@ static void lights(const view_t *v)
         plat_lights(0u, 0u, 0u, 0u, dim);
     }
     tide = fm_clampf(tide, 0.0f, 1.0f);
-    plat_dim_ns(500u + (uint32_t)(int32_t)((300.0f + 32.0f * (float)set.lights) * tide * (0.35f + 0.65f * tide)));
-    plat_lights((ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB || ui.page == PG_MIDI ? 1u << B_ARP : ui.page == PG_GLO || ui.page == PG_GLO2 ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), 0u, set.lights && snail_playing() ? LED_PLAY_GREEN : 0u, set.lights ? keys : 0u, dim);
-    plat_lights_mid(set.lights ? 1u << B_REC | 1u << B_ARP | 1u << B_GLO | 1u << B_FX | (snail_playing() ? 0u : 1u << B_PLAY) : 0u, 0u);
+    plat_dim_ns(500u + (uint32_t)(int32_t)(fm_minf(3500.0f, 300.0f + 54.0f * (float)set.lights) * tide * (0.35f + 0.65f * tide)));
+    plat_lights((set.lights > 85u ? menu : 0u) | (ui.want ? 1u << B_REC : 0u) | (ui.page == PG_USB || ui.page == PG_MIDI ? 1u << B_ARP : ui.page == PG_GLO || ui.page == PG_GLO2 ? 1u << B_GLO : ui.page == PG_FX ? 1u << B_FX : 0u), full, set.lights && snail_playing() ? LED_PLAY_GREEN : 0u, set.lights ? keys : 0u, dim);
+    plat_lights_mid(set.lights ? menu : 0u, half_);
 }
 
 /* -------------------------------------------------------------- the screen --- */
@@ -752,7 +787,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
     for (i = top > 0 ? (uint32_t)top * 240u : 0u; i < 240u * 30u; i++)
     {                                            /* (towards black: the same as blend, for a third of the work. The page took a third as long as the maze under it) */
         uint32_t c = swap16(px[i]);
-        c = ((c | c << 16) & 0x07E0F81Fu) * (32u - a) >> 5 & 0x07E0F81Fu;
+        c = (((c | c << 16) & 0x07E0F81Fu) * (32u - a) + 0x02008010u) >> 5 & 0x07C0F81Fu;           /* (to the nearest, and green no finer than the others: greys were green under it) */
         px[i] = (uint16_t)swap16((c | c >> 16) & 0xFFFFu);
     }
     if (ui.shown == PG_USB) {
