@@ -323,7 +323,7 @@ static void lurk(void)
     case W_WOOD: F.tall = 44.0f * more; F.y = M.wood.hor + 14.0f; F.vx = 0.0f; break;                        /* one tree too many */
     case W_SUNKEN: F.tall = 52.0f * more; F.y = 196.0f; F.vx *= 0.4f; break;
     case W_ALOFT: F.blob = 1u; F.tall = 17.0f * more; F.y = span_(130.0f, 200.0f); F.vx *= 1.5f; break;         /* another one, flying as fast as we do */
-    case W_SHORE: F.tall = 150.0f; F.y = 262.0f; F.x = 120.0f + 60.0f * both(); F.vx *= 0.4f; break;           /* long, on the sand: behind us the sun is low */
+    case W_SHORE: F.tall = M.shore.fig ? 0.0f : M.shore.over ? 215.0f : 150.0f; F.y = 262.0f; F.x = 120.0f + 60.0f * both(); F.vx *= 0.4f; break;           /* long, on the sand: behind us the sun is low */
     case W_LIFT: F.tall = 128.0f; F.y = 226.0f; F.x = 120.0f + (unit() < 0.5f ? -1.0f : 1.0f) * span_(20.0f, 44.0f); F.vx *= 0.2f; break;              /* in the steel of the doors: standing behind us */
     case W_VOID: F.tall = 150.0f; F.y = 226.0f; F.x = 120.0f - 46.0f * (M.hole.bend >= 0.0f ? 1.0f : -1.0f) + 12.0f * both(); F.vx *= 0.3f; break;               /* on the wall the stair goes round */
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */

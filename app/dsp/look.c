@@ -103,7 +103,7 @@ static LK_POOL union {
     struct { grid_t g; float p[3], way, white, f, hold, px, py, ox, oy, age[NLIT]; uint32_t pal, to, now; uint8_t tog[LOOK_W] __attribute__((aligned(4))), part[LOOK_W], seen[NLIT]; uint16_t lut[5], row[LOOK_W]; } tiles;
     struct { uint8_t tex[128][64], fine[64], dim[64], glow[64], lit[32][64]; uint16_t round_[76][76], out[76][76], lut[2048]; rspark_t spark[64]; int16_t at[64][6][2]; uint8_t wide[64][6], much[64][6]; int32_t cx, cy; uint32_t next, head, left; float own[64], shade[64], soft[64], soft2[64], gone, way, hue, speed, bend; } rush;
     struct { uint32_t was[7], now[7], ph, heard, rides, floor, last, of, lit, up, passed, grain; int32_t n; float t, left, next, fade, open, speed, light; uint16_t lut[256]; } lift;
-    struct { uint8_t cell[64][64], dot[4][16][64]; float out[128], edge[128], reach[128], line[128], age[128], sun[6], x, way, t, day, q, top, step_t, sx, sy, sdir; int32_t col[128], ix; uint32_t n, fell, nput, nstep, nft; int8_t put[8]; shell_t_ sh[16]; step_t_ ft[14]; } shore;
+    struct { uint8_t cell[64][64], dot[4][16][64]; float out[128], edge[128], reach[128], line[128], age[128], sun[6], fx, foot, ftall, lean, damp, turn_, x, way, t, day, q, top, step_t, sx, sy, sdir; int32_t col[128], ix; uint32_t n, fell, nput, nstep, nft, fig, fwait, over; int8_t put[8]; shell_t_ sh[16]; step_t_ ft[14]; } shore;
     struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row, even; } tube;
     struct { uint8_t tex[64 * 64], rk[LOOK_W], door[LOOK_W]; float rz[LOOK_W], cz[LOOK_W], up[LOOK_W], mote[30][3]; uint16_t gx[2][LOOK_W], gy[2][LOOK_W], ca[LOOK_W], ra[LOOK_W], lut[64]; int32_t cu[LOOK_W], ru[LOOK_W];
         float lw, h, e, s, slope, bend, bend_to, bx, by, turn_t, left, dim, way, last, foot, len, t, fear, wide; uint32_t room, heard, odd, kind, grain; } hole;
@@ -135,7 +135,7 @@ static struct {
     uint32_t flip, hues, hue_was;
     float curl[4], stir;
     float w_s, w_kap, w_to, w_turn, w_look, w_face, w_bear, w_moon, w_who, w_whos, w_whoside, w_whoz;      /* the wood */
-    uint32_t w_at, w_left;
+    uint32_t w_at, w_left, w_sea;
     int32_t w_sky0, w_sky1;
     int32_t pick;                                               /* the picture chosen (GLO), or -1: the shell's own */
 } K;

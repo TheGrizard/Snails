@@ -73,7 +73,7 @@ third, and two the same cancel. So shapes go to pieces, fill the screen with lac
 **ADDER** is those tiles, played: a tile's colour says who plays, its height says which note, the largest ones say the chord, and it lights up as it sounds. Warm,
 bright and in no hurry. Its notes are made as the picture is, out of two waves that cancel until one of them slips.
 
-**SHORE** is the edge of the sea, straight down, from just over it. It is painted in dots of pure colour, and your eye does the mixing. The waves are the breath: one comes up as it goes in, and draws back as it goes out. What it leaves where it turned are the notes you
+**SHORE** is the edge of the sea, straight down, from just over it. It is painted in dots of pure colour, and your eye does the mixing. No two waves are the same shape, and not everything they leave is a shell. The sea is at the bottom one time, at the top the next. The waves are the breath: one comes up as it goes in, and draws back as it goes out. What it leaves where it turned are the notes you
 have just heard, as shells. Its sound, also SHORE, is soft surf that breathes with you, a few glass notes to a wave, and something warm held under it.
 
 **LIFT** is a lift. The number over the doors goes up, or down; it stops, there is a soft bell, and the doors open on a floor. Nobody gets in. For a while the numbers are such as a building has.

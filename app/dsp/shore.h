@@ -6,6 +6,7 @@
  * there is foam, that is torn into lace behind it; the water is clear where it is thin, and light moves about in it. And it leaves things: a note that was heard while it came up is a shell where it
  * turned. The next one takes some of them back.
  *
+ * ("Can we flip it the other way around too so have the sea come from the bottom up?") Every other time it is the other way up: all of this is as if the sea were at the top, and shore_band turns it over.
  * It is painted in dots, below */
 #define H_ M.shore
 #define HN 16u                                       /* so many shells, at the most */
@@ -42,7 +43,7 @@ static void shore_cells(void)
 enum { DOT_SMALL, DOT_ROUND, DOT_LARGE, DOT_DAB };
 static void shore_dots(void)                         /* the brushes: four of them, each at sixteen places within a dot of the screen */
 {
-    static const float R[4][2] = {{1.45f, 1.45f}, {1.95f, 1.95f}, {2.50f, 2.50f}, {3.05f, 1.95f}};
+    static const float R[4][2] = {{1.05f, 1.05f}, {1.95f, 1.95f}, {2.50f, 2.50f}, {3.05f, 1.95f}};
     int32_t k, p, x, y;
     for (k = 0; k < 4; k++)
         for (p = 0; p < 16; p++)
@@ -60,9 +61,41 @@ static void shore_dots(void)                         /* the brushes: four of the
                 H_.dot[k][p][y * 8 + 7] = (uint8_t)(first | last << 4);          /* (where that row of it begins and ends) */
             }
 }
-static float shore_wave(float x, uint32_t n)         /* how far up the beach a wave comes there: about 0..1 */
+/* How far up the beach a wave comes, there: about 0..1. ("Maybe the waves can change shape.") Each is of one kind as it starts and of another when it gets there: long; in scallops; one or two tongues;
+ * askew; ragged */
+static float shore_kind(float x, uint32_t n, uint32_t kind)
 {
-    return 0.62f * anoise(x * (1.0f / 105.0f), (float)n * 3.7f, 41u) + 0.26f * anoise(x * (1.0f / 38.0f), (float)n * 5.3f, 42u) + 0.12f * anoise(x * (1.0f / 15.0f), (float)n * 7.1f, 43u);
+    const float a = (float)n * 3.7f, big = anoise(x * (1.0f / 105.0f), a, 41u), small = anoise(x * (1.0f / 19.0f), a, 43u);
+    if (kind == 1u) {
+        const float f = x * (1.0f / 58.0f) + 0.5f * big + a, g = f - fm_floorf(f);
+        return 0.30f + 0.34f * fm_sqrtf(4.0f * g * (1.0f - g)) + 0.34f * big;
+    }
+    if (kind == 2u)
+        return 0.20f + 0.66f * smooth_(fm_clampf((anoise(x * (1.0f / 96.0f), a, 42u) - 0.34f) * 2.7f, 0.0f, 1.0f)) + 0.06f * small;
+    if (kind == 3u) {
+        const float f = x * (1.0f / 430.0f) + 0.37f * a, g = f - fm_floorf(f);
+        return 0.10f + 0.70f * (g < 0.5f ? 2.0f * g : 2.0f - 2.0f * g) + 0.14f * big + 0.07f * small;
+    }
+    if (kind == 4u)
+        return 0.40f * big + 0.38f * anoise(x * (1.0f / 38.0f), a, 42u) + 0.22f * small;
+    return 0.86f * big + 0.08f * small + 0.04f;
+}
+static float shore_wave(float x, uint32_t n, float q)          /* (q: how far it has got) */
+{
+    const uint32_t h = n * 2654435769u >> 8, a = h % 5u, b = (a + 1u + (h >> 8) % 4u) % 5u;
+    const float f = smooth_(fm_clampf(q * 1.25f - 0.1f, 0.0f, 1.0f));
+    x += (h & 65536u ? 26.0f : -26.0f) * q;          /* (and sideways, a little) */
+    return shore_kind(x, n, a) * (1.0f - f) + shore_kind(x, n, b) * f;
+}
+/* and one of them, now and then, comes for somebody ("and then leave behind a damp shadow of the entity"): it goes further up just there, is slow to let go, and what it leaves is damp in the shape of them */
+static float shore_top(float x, uint32_t n, float q)
+{
+    float w = shore_wave(x, n, q);
+    if (H_.fig == 1u && n == H_.n) {
+        const float d = (x - H_.fx) * (H_.over ? 1.0f / 46.0f : 1.0f / 62.0f), b = smooth_(fm_clampf(1.25f - d * d, 0.0f, 1.0f)) * smooth_(fm_clampf(q * 1.6f, 0.0f, 1.0f));
+        w += (1.02f - w) * b;
+    }
+    return w;
 }
 static void shell_put(float x, float y)
 {
@@ -71,13 +104,15 @@ static void shell_put(float x, float y)
     for (k = 0; k < 6u; k++)                         /* (not on another) */
         for (i = 0; i < HN; i++) {
             const float dx = x - H_.sh[i].x, dy = y - H_.sh[i].y;
-            if (H_.sh[i].on && dx * dx + dy * dy < 1000.0f) {
-                x += (dx < 0.0f ? -1.0f : 1.0f) * span_(8.0f, 22.0f);
+            if (H_.sh[i].on && dx * dx + dy * dy < 420.0f) {
+                x += (dx < 0.0f ? -1.0f : 1.0f) * span_(6.0f, 18.0f);
                 y += (dy < 0.0f ? -1.0f : 1.0f) * span_(0.0f, 8.0f);
                 if (k == 5u)
                     return;                          /* (no room: the sea keeps it) */
             }
         }
+    if (H_.fig && fm_fabsf(x - H_.fx) < 34.0f)       /* (not where somebody is) */
+        return;
     for (i = 0; i < HN; i++) {
         const float a = H_.sh[i].on ? H_.sh[i].age : 1e6f;
         if (a > old) {
@@ -92,7 +127,7 @@ static void shell_put(float x, float y)
         s->kind = (uint8_t)(d < 6u ? SH_SNAIL : d < 9u ? SH_FAN : d < 12u ? SH_COCKLE : d < 14u ? SH_TURRET : d < 15u ? SH_STAR : SH_GLASS);
         s->x = x;
         s->y = y;
-        s->r = span_(10.5f, 17.0f) * (s->kind == SH_STAR ? 1.35f : s->kind == SH_GLASS ? 0.55f : s->kind == SH_TURRET ? 1.25f : 1.0f);
+        s->r = span_(5.8f, 9.4f) * (s->kind == SH_STAR ? 1.35f : s->kind == SH_GLASS ? 0.62f : s->kind == SH_TURRET ? 1.25f : 1.0f);
         s->turn = unit();
         s->hue = (uint8_t)(rnd() >> 24);
         s->left = unit() < 0.5f;
@@ -121,6 +156,9 @@ static void shore_born(void)
         H_.sh[i].g = 1.0f;
     }
     H_.step_t = span_(20.0f, 40.0f);
+    K.w_sea ^= 1u;
+    H_.over = K.w_sea;                               /* (from the bottom of the screen; the next time, from the top) */
+    H_.fwait = 2u + (rnd() >> 9) % 2u;
 }
 static OWN_FN void shore(const view_t *v, float dt)
 {
@@ -148,26 +186,58 @@ static OWN_FN void shore(const view_t *v, float dt)
             H_.put[H_.nput++] = m.x;
     if (H_.q < was && !H_.fell && H_.top > 0.35f) {  /* it has turned: it lets go of what it had */
         H_.fell = 1u;
+        if (H_.fig == 1u) {                          /* (there) */
+            H_.fig = 2u;
+            H_.foot = 34.0f + H_.top * (92.0f + 96.0f * 1.02f) - 11.0f;
+            H_.ftall = fm_minf(H_.foot - 46.0f, span_(128.0f, 158.0f));
+            if (H_.over)                             /* (their feet are to the sea, or their head: they are never upside down) */
+                H_.foot -= H_.ftall;
+            H_.lean = 0.10f * both();
+            H_.damp = 1.0f;
+        } else if (H_.fig)
+            H_.damp *= 0.80f;
         while (H_.nput) {
             const float x = H_.x + 120.0f + 0.86f * (float)H_.put[--H_.nput] + 8.0f * both();
-            shell_put(x, 34.0f + H_.top * (92.0f + 96.0f * shore_wave(x, H_.n)) - span_(3.0f, 24.0f));
+            shell_put(x, 34.0f + H_.top * (92.0f + 96.0f * shore_top(x, H_.n, H_.top)) - span_(3.0f, 24.0f));
         }
     }
     if (H_.fell && H_.q > was && H_.q < 0.5f * H_.top) {         /* and here is the next */
         H_.fell = 0u;
         H_.top = 0.0f;
         H_.n++;
+        H_.turn_ = 1.0f;
+        if (!H_.fig && F.shade > 0.0f && F.phase == F_LIVE && !--H_.fwait) {
+            H_.fig = 1u;
+            H_.fx = H_.x + 120.0f + H_.way * span_(12.0f, 62.0f);
+        }
         for (k = 0; k < HN; k++)
-            H_.sh[k].gone = unit() < 0.42f;
+            H_.sh[k].gone = unit() < 0.42f || (H_.fig == 1u && fm_fabsf(H_.sh[k].x - H_.fx) < 36.0f);
     }
+    if (H_.fig == 2u) {                              /* it dries */
+        H_.damp -= dt * (1.0f / 48.0f);
+        if (H_.damp < 0.06f || fm_fabsf(H_.fx - H_.x - 120.0f) > 170.0f) {
+            H_.fig = 0u;
+            H_.damp = 0.0f;
+            H_.fwait = 5u + (rnd() >> 9) % 5u;          /* (not often) */
+        }
+    }
+    H_.turn_ = fm_maxf(0.0f, H_.turn_ - dt * 0.7f);
     /* how far it is, column by column; how far it has been */
     c = (int32_t)fm_floorf(H_.x * 0.5f);
     for (i = c - 3; i < c + 124; i++) {
         const uint32_t j = (uint32_t)i & (HC - 1u);
-        const float x = 2.0f * (float)i, e = 34.0f + H_.q * (92.0f + 96.0f * shore_wave(x, H_.n)) + 2.5f * sine(x * 0.011f + H_.t * 0.13f);
+        const float x = 2.0f * (float)i;
+        float w_ = shore_top(x, H_.n, H_.q), e;
+        if (H_.turn_ > 0.0f)                         /* (out of the shape of the last one) */
+            w_ += (shore_wave(x, H_.n - 1u, H_.q) - w_) * smooth_(H_.turn_);
+        e = 34.0f + H_.q * (92.0f + 96.0f * w_) + 2.5f * sine(x * 0.011f + H_.t * 0.13f);
+        if (H_.fig == 2u && H_.fell && H_.damp > 0.7f) {       /* (it is slow to let go of them) */
+            const float d = (x - H_.fx) * (1.0f / 27.0f), z = 1.0f - H_.q / fm_maxf(H_.top, 0.1f);
+            e += (H_.over ? 17.0f * smooth_(fm_clampf(1.5f - d * d, 0.0f, 1.0f)) + 21.0f * smooth_(fm_clampf(1.4f - 5.5f * d * d, 0.0f, 1.0f)) : 34.0f * smooth_(fm_clampf(1.3f - d * d, 0.0f, 1.0f))) * fm_clampf(4.0f * z * (1.0f - z), 0.0f, 1.0f);
+        }
         if (H_.col[j] != i) {                        /* (new, at the side we are going to) */
             H_.col[j] = i;
-            H_.reach[j] = 34.0f + H_.top * (92.0f + 96.0f * shore_wave(x, H_.n));
+            H_.reach[j] = 34.0f + H_.top * (92.0f + 96.0f * shore_top(x, H_.n, H_.top));
             H_.line[j] = H_.reach[j];
             H_.age[j] = 9.0f;
             {                                        /* (as wet as what is next to it) */
@@ -179,7 +249,7 @@ static OWN_FN void shore(const view_t *v, float dt)
             }
         }
         H_.edge[j] = e;
-        H_.out[j] = e - 96.0f - 30.0f * H_.q - 46.0f * (shore_wave(x + 300.0f, H_.n + 1u) - 0.5f);          /* (and where the next one is breaking) */
+        H_.out[j] = e - 96.0f - 30.0f * H_.q - 46.0f * (shore_wave(x + 300.0f, H_.n + 1u, 0.3f) - 0.5f);          /* (and where the next one is breaking) */
         H_.reach[j] -= dt * 3.4f;                    /* (it dries, from the top) */
         if (e >= H_.reach[j]) {
             H_.reach[j] = e;
@@ -282,16 +352,28 @@ static inline uint32_t dot_id(int32_t i, int32_t j)
     h ^= h >> 15;
     return h * 2246822519u;
 }
+static float lain(float dx, float up_, float h, float soft)          /* how far within them: up_ is 0 at the feet, 1 at the top of the head; 0..1 */
+{
+    const float w = h * (up_ > 0.86f ? 0.080f * fm_sqrtf(fm_maxf(0.0f, 1.0f - (up_ - 0.925f) * (up_ - 0.925f) * 175.0f)) : up_ > 0.81f ? 0.034f : up_ > 0.72f ? 0.034f + (0.81f - up_) * 1.18f : 0.140f - 0.075f * (0.72f - up_));
+    return fm_clampf((w + soft - fm_fabsf(dx)) / (2.0f * soft), 0.0f, 1.0f);
+}
 static float shore_shade(float x, float y)           /* somebody's shadow: how much of it there (shadow_over has its shape) */
 {
-    const float h = F.tall, up_ = (F.y - y) / fm_maxf(h, 4.0f);
-    float w, soft, e;
+    const float h = F.tall, up_ = (F.y - (H_.over ? (float)W - y : y)) / fm_maxf(h, 4.0f);
     if (F.strong < 0.015f || up_ < -0.06f || up_ > 1.10f)
         return 0.0f;
-    w = h * (up_ > 0.86f ? 0.072f * fm_sqrtf(fm_maxf(0.0f, 1.0f - (up_ - 0.93f) * (up_ - 0.93f) * 190.0f)) : up_ > 0.80f ? 0.040f + (0.86f - up_) * 0.2f : up_ > 0.72f ? 0.052f + (0.80f - up_) * 1.05f : 0.136f - 0.075f * (0.72f - up_));
-    soft = 0.030f * h + 1.5f;
-    e = fm_clampf((w + soft - fm_fabsf(x - F.x - 0.035f * sine(F.sway + up_ * 0.35f) * h)) / (2.0f * soft), 0.0f, 1.0f);
-    return e * soft_((1.06f - up_) * 9.0f) * fm_minf(1.0f, F.strong * 1.5f);
+    return lain(x - F.x - 0.035f * sine(F.sway + up_ * 0.35f) * h, up_, h, 0.030f * h + 1.5f) * soft_((1.06f - up_) * 9.0f) * fm_minf(1.0f, F.strong * 1.5f);
+}
+static float shore_damp(float x, float y)            /* where somebody has lain: how damp, still. (From the outside in, it dries) */
+{
+    const float h = H_.ftall, up_ = (H_.over ? y - H_.foot : H_.foot - y) / fm_maxf(h, 4.0f);
+    float dx = x - H_.fx - H_.lean * h * up_, e;
+    if (H_.fig != 2u || up_ < -0.02f || up_ > 1.02f)
+        return 0.0f;
+    e = lain(dx, up_, h * 1.10f, 3.6f);
+    if (up_ < 0.40f)                                 /* (legs) */
+        e = fm_minf(e, fm_clampf((fm_fabsf(dx) - 0.034f * h * (1.0f - up_ * 2.5f)) * 0.4f + 0.5f, 0.0f, 1.0f));
+    return e;
 }
 /* the colour of a dot: at column j of what is kept, x, y on the screen, X along the beach; h, what is its own */
 static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
@@ -300,6 +382,7 @@ static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
     const float tone = (float)H_.cell[((int32_t)y >> 2) & 63][(wx >> 2) & 63] * (1.0f / 255.0f), big = (float)H_.cell[((int32_t)y >> 4) & 63][(wx >> 4) & 63] * (1.0f / 255.0f);
     const float wet = fm_clampf((H_.reach[j] - y) * 0.10f + 0.5f - own, 0.0f, 1.0f), lit = 0.34f * (s[0] + s[1] + s[2]);
     const float *a = DSAND[h >> 8 & 7u];
+    const float damp = H_.fig == 2u ? fm_clampf((shore_damp((float)wx, y) * (0.30f + 1.00f * H_.damp) - 0.36f - 0.84f * own) * 4.0f + 0.4f, 0.0f, 1.0f) : 0.0f;
     float r, g, b, k, foam = 0.0f, white = 1.0f, sea = 0.0f, m = 0.9f * lit;
     k = (0.93f + 0.05f * tone + 0.06f * big) * (1.0f - 0.24f * wet);
     r = (0.90f - 0.08f * wet) * k * s[0];
@@ -307,11 +390,17 @@ static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
     b = (0.55f + 0.24f * wet) * k * s[2];
     if (wet > 0.0f) {                                /* (some of the sky, in what is wet) */
         const float sheen = wet * fm_clampf(1.0f - H_.age[j] * 0.11f, 0.0f, 1.0f);
-        if (own * 0.9f + 0.1f < sheen * 0.62f) {
+        if (own * 0.9f + 0.1f < sheen * 0.62f && damp < 0.5f) {
             r = 0.86f * s[3];
             g = 0.84f * s[4];
             b = 0.92f * s[5];
         }
+    }
+    if (damp > 0.0f) {
+        r += ((h & 2048u ? 0.42f : 0.26f) * s[0] - r) * damp * 0.54f;
+        g += ((h & 2048u ? 0.25f : 0.24f) * s[1] - g) * damp * 0.54f;
+        b += ((h & 4096u ? 0.46f : 0.36f) * s[2] - b) * damp * 0.54f;
+        m *= 1.0f - 0.20f * damp;
     }
     if (e < 2.0f && H_.age[j] < 9.0f) {              /* what the last one left where it turned: a thread of foam, that goes */
         const float d = y - H_.line[j] + 2.0f + 3.0f * tone;
@@ -361,7 +450,7 @@ static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
     }
     k = shore_shade(x, y);
     if (k > 0.0f) {                                  /* (a shadow: violet dots, and blue; the nearer the middle the more) */
-        k = fm_clampf((k * 1.1f - own) * 4.0f, 0.0f, 1.0f) * 0.80f;
+        k = fm_clampf((k * 1.1f - own) * 4.0f, 0.0f, 1.0f) * 0.50f;
         r += ((h & 2048u ? 0.34f : 0.16f) * s[0] - r) * k;
         g += ((h & 2048u ? 0.20f : 0.26f) * s[1] - g) * k;
         b += ((h & 4096u ? 0.56f : 0.46f) * s[2] - b) * k;
@@ -371,7 +460,7 @@ static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
 /* a shell, at u, w across it (-1..1): whether it is there, how it is lit, which of its two colours */
 static float shell_at(const shell_t_ *q, float dx, float dy, float co, float si, float *l, float *band)
 {
-    const float r = q->r, d2 = dx * dx + dy * dy, u = dx * co + dy * si;
+    const float r = q->r, down = H_.over ? -0.30f : 0.30f, d2 = dx * dx + dy * dy, u = dx * co + dy * si;
     float w = -dx * si + dy * co, in, h, nx = dx, ny = dy;
     if (q->left)
         w = -w;
@@ -419,7 +508,7 @@ static float shell_at(const shell_t_ *q, float dx, float dy, float co, float si,
         h = 0.8f;
         *band = 0.0f;
     }
-    *l = fm_clampf(0.74f + 0.26f * h - 0.24f * nx - 0.30f * ny, 0.30f, 1.20f);
+    *l = fm_clampf(0.74f + 0.26f * h - 0.24f * nx - down * ny, 0.30f, 1.20f);
     return in;
 }
 static void shell_draw(uint16_t *px, int32_t y0, int32_t rows, const shell_t_ *q)
@@ -428,17 +517,17 @@ static void shell_draw(uint16_t *px, int32_t y0, int32_t rows, const shell_t_ *q
     static const uint8_t COL[8][6] = {{255, 224, 170, 176, 84, 60}, {255, 200, 186, 214, 84, 96}, {250, 236, 220, 116, 84, 130}, {255, 222, 120, 220, 110, 40}, {236, 206, 240, 140, 84, 170}, {250, 244, 226, 206, 150, 90}, {255, 176, 130, 170, 60, 60}, {226, 240, 240, 60, 110, 150}};
     const uint8_t *c = COL[q->hue & 7u];
     const float cx = q->x - H_.x, cy = q->y, r = q->r, co = cosine(q->turn), si = sine(q->turn), *s = H_.sun, a_ = q->g * (1.0f - 0.92f * smooth_(q->under)), lit = 0.34f * (s[0] + s[1] + s[2]);
-    const int32_t n = (int32_t)(r * r * 0.68f);
+    const int32_t n = (int32_t)(r * r * 1.15f);
     float x = 1.0f, y = 0.0f;
     int32_t k;
     if (a_ < 0.02f || cy + r + 9.0f < (float)y0 || cy - r - 5.0f > (float)(y0 + rows) || cx + r < -9.0f || cx - r > (float)W + 9.0f)
         return;
     if (q->kind != SH_TURRET && q->kind < SH_STAR)
-        for (k = 0; k < 18; k++) {                   /* its shadow, a little to the right and below */
-            const float at = 0.034f * (float)k - 0.16f, ex = r * (0.13f + 0.95f * cosine(at)), ey = r * (0.15f + 0.95f * sine(at));
+        for (k = 0; k < 11; k++) {                   /* its shadow, a little to the right and below */
+            const float at = 0.052f * (float)k - 0.14f, ex = r * (0.13f + 0.95f * cosine(at)), ey = r * (0.15f + 0.95f * sine(at)) * (H_.over ? -1.0f : 1.0f);
             const uint32_t h = dot_id(k, (int32_t)q->hue);
             const float t = fm_clampf((a_ * 1.2f - (float)(h >> 24) * (1.0f / 256.0f)) * 5.0f, 0.0f, 1.0f);
-            dab(px, y0, rows, cx + ex, cy + ey, DOT_ROUND, rgb_((h & 256u ? 0.42f : 0.24f) * s[0], (h & 256u ? 0.24f : 0.30f) * s[1], 0.52f * s[2]), (uint32_t)(int32_t)(32.0f * t));
+            dab(px, y0, rows, cx + ex, cy + ey, DOT_SMALL, rgb_((h & 256u ? 0.42f : 0.24f) * s[0], (h & 256u ? 0.24f : 0.30f) * s[1], 0.52f * s[2]), (uint32_t)(int32_t)(32.0f * t));
         }
     for (k = 0; k < n; k++) {                        /* its own dots, as a sunflower's seeds are */
         const float rr = fm_sqrtf(((float)k + 0.5f) / (float)n), dx = x * rr, dy = y * rr, py = cy + dy * r;
@@ -458,7 +547,7 @@ static void shell_draw(uint16_t *px, int32_t y0, int32_t rows, const shell_t_ *q
         {
             const float *f = DSAND[h >> 8 & 7u], m = 0.55f * lit;
             if (q->kind == SH_GLASS) {
-                l = dx + dy < -0.55f ? 1.25f : l * (0.80f + 0.25f * rr);          /* (light goes through it, and out at the rim) */
+                l = dx + (H_.over ? -dy : dy) < -0.55f ? 1.25f : l * (0.80f + 0.25f * rr);          /* (light goes through it, and out at the rim) */
                 R = 0.20f * l * l;
                 G = 0.86f * l;
                 B = 0.62f * l;
@@ -486,7 +575,7 @@ static void step_draw(uint16_t *px, int32_t y0, int32_t rows, const step_t_ *q) 
     for (i = 0; i < 14u; i++) {
         const uint32_t h = dot_id((int32_t)i, (int32_t)q->x);
         const float t = fm_clampf((q->g * 1.3f - (float)(h >> 24) * (1.0f / 256.0f)) * 4.0f, 0.0f, 1.0f);
-        dab(px, y0, rows, cx + 1.22f * AT[i][0] * q->dir, cy + 1.22f * AT[i][1] * (q->side ? 1.0f : -1.0f), i > 10u ? DOT_SMALL : DOT_ROUND, rgb_((h & 256u ? 0.50f : 0.34f) * s[0], (h & 256u ? 0.30f : 0.34f) * s[1], (h & 512u ? 0.62f : 0.50f) * s[2]), (uint32_t)(int32_t)(32.0f * t));
+        dab(px, y0, rows, cx + 0.78f * AT[i][0] * q->dir, cy + 0.86f * AT[i][1] * (q->side ? 1.0f : -1.0f), i < 4u || (i > 5u && i < 10u) ? DOT_ROUND : DOT_SMALL, rgb_((h & 256u ? 0.50f : 0.34f) * s[0], (h & 256u ? 0.30f : 0.34f) * s[1], (h & 512u ? 0.62f : 0.50f) * s[2]), (uint32_t)(int32_t)(23.0f * t));
     }
 }
 #define DX_ 5                                        /* how far apart they are: across (the sea's are longer: 6), and down */
@@ -498,6 +587,8 @@ static OWN_FN void shore_band(uint16_t *px, int32_t y0, int32_t rows)
     const int32_t c0 = (int32_t)fm_floorf(x0) / DX_ - 1, c1 = c0 + W / DX_ + 3, d0 = (int32_t)fm_floorf(x0) / 6 - 1, d1 = d0 + W / 6 + 3;
     int32_t x, y, i, j;
     uint32_t k;
+    if (H_.over)
+        y0 = W - y0 - rows;
     for (x = 0; x < W; x += 2) {                     /* what is under them all: hardly seen */
         const uint32_t q = (uint32_t)((x + (int32_t)fm_floorf(x0)) >> 1) & (HC - 1u);
         const int32_t e = clamp_((int32_t)H_.edge[q] - y0, 0, rows), w = clamp_((int32_t)H_.reach[q] - y0, e, rows), f = clamp_((int32_t)H_.edge[q] - 70 - y0, 0, e);
@@ -541,6 +632,15 @@ static OWN_FN void shore_band(uint16_t *px, int32_t y0, int32_t rows)
             }
         }
     }
+    if (H_.over)                                     /* (the last row first) */
+        for (i = 0, j = rows - 1; i < j; i++, j--) {
+            uint32_t *a = (uint32_t *)(void *)(px + i * W), *b = (uint32_t *)(void *)(px + j * W);
+            for (x = 0; x < W / 2; x++) {
+                const uint32_t t = a[x];
+                a[x] = b[x];
+                b[x] = t;
+            }
+        }
     for (k = 0; k < (uint32_t)(rows * W) / 2u; k++) {
         uint32_t *o = (uint32_t *)(void *)px + k;
         *o = (*o >> 8 & 0x00FF00FFu) | (*o & 0x00FF00FFu) << 8;
