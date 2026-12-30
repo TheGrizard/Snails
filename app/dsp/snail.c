@@ -429,6 +429,7 @@ static void night_born(void);
 static void hollow_born(void);
 static void lift_begin(void);
 static void surf_born(void);
+static void paper_born(void);
 static float send_l[N], send_r[N];
 static void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
@@ -546,8 +547,10 @@ static void born(void)                            /* the shell just swapped in: 
         lift_begin();
     if (E.mode == SOUND_SHORE)
         surf_born();
+    if (E.mode == SOUND_BOOK)
+        paper_born();
     hush();
-    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS || E.mode == SOUND_SHORE ? 0.012f : E.mode == SOUND_ADDER ? 0.014f : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
+    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS || E.mode == SOUND_SHORE ? 0.012f : E.mode == SOUND_ADDER ? 0.014f : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode == SOUND_BOOK ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
     E.lev = 1.0f;
 }
 
@@ -1414,8 +1417,9 @@ static OWN_FN void inverse(void)
 #include "hollow.h"
 #include "muzak.h"
 #include "surf.h"
+#include "paper.h"
 #undef TYPES
-static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; adder_t adder; night_t night; hollow_t hollow; lift_t lift; surf_t surf; } one;
+static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; adder_t adder; night_t night; hollow_t hollow; lift_t lift; surf_t surf; paper_t paper; } one;
 static void clear(void *p, uint32_t n) { uint8_t *b = p; while (n--) *b++ = 0u; }
 #include "eden.h"
 #include "turning.h"
@@ -1966,6 +1970,7 @@ static OWN_FN void places(void)
 #include "hollow.h"
 #include "muzak.h"
 #include "surf.h"
+#include "paper.h"
 /* DREAM (the owner's: "regenerate and shift like a fever dream and blur together"). One sound becomes another without a silence between: the room gets larger until there is nothing but the
  * room, what made the sound goes, and while the room is still full of it everything that made it is grown afresh; that comes up through it, and the room draws in again */
 static void dreaming(void)                               /* once a block */
@@ -2072,6 +2077,8 @@ static void block(void)
         lift_run();
     else if (E.mode == SOUND_SHORE)
         surf();
+    else if (E.mode == SOUND_BOOK)
+        paper();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -2130,8 +2137,8 @@ static void block(void)
     ms *= 0.25f / FN;
     if (me.blur <= 0.0f || (E.want != 2u && E.state != SWAP && me.g >= 1.0f))       /* (one becoming another: what is left of it isn't turned up) */
         E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode >= SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.66f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER || E.mode == SOUND_SHORE ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.9f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.66f * TARGET : E.mode == SOUND_BOOK ? 0.58f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER || E.mode == SOUND_SHORE ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode == SOUND_BOOK ? 1.0f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     if (low_to > 0.0f || low_g > 0.0005f)
         low();
     l0 = E.lev;
@@ -2381,6 +2388,17 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
                 hz[n] = S()->root * AT_[i];
                 amp[n++] = 2.0f * one.hollow.air[i].g;
             }
+        return n;
+    }
+    if (E.mode == SOUND_BOOK) {
+        for (i = 0; i < 3u * NSG && n < max; i++) {
+            const float a = one.paper.z[i / NSG][i % NSG].re[0], b = one.paper.z[i / NSG][i % NSG].im[0], q = a * a + b * b;
+            if (q > 1e-5f) {
+                const float c = one.paper.z[i / NSG][i % NSG].c[0], s = one.paper.z[i / NSG][i % NSG].s[0];
+                hz[n] = SN_SR * (1.0f / 6.2831853f) * (s * (1.0f + s * s * (1.0f / 6.0f)) + 0.0f * c);
+                amp[n++] = 1.6f * fm_sqrtf(q);
+            }
+        }
         return n;
     }
     if (E.mode == SOUND_SHORE) {

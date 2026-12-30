@@ -63,6 +63,8 @@ typedef struct { float x, y, g, dir; uint8_t on, side, wet; } step_t_;
 typedef struct { float u, z, v, l; uint32_t far_; } rspark_t;               /* RUSH: a light on it: how far along the line, how far down, how fast */
 typedef struct { float x, y, z, mid, big, c, s; uint8_t kind, who, over; } wit_t;
 typedef struct { float x, y, tx, ty, px, py, way, side, pace, next, wait, size, fresh; uint8_t state, coat, kind; } walker_t;       /* TUBE: somebody; where the last foot fell */
+#define NLEAF 5u                                    /* BOOK: so many pages in the air at once */
+#define NPLATE 16u                                  /* and what may be printed in it: the pictures there were before it */
 #define NWALK 18u
 #define FLOOR 122u
 #define NCAR 14u                                    /* ALOFT: at night, on the roads */
@@ -107,6 +109,7 @@ static LK_POOL union {
     struct { uint8_t tooth[64 * 64]; int8_t wob[64]; uint16_t lut[256]; walker_t walk[NWALK]; uint8_t poster[4], floor[FLOOR * LOOK_W]; float t, wait, come, x, v, open, boil, curl, curl_to, turn, loose, wear; uint32_t phase, hand, odd, quiet, busy, row, even; } tube;
     struct { uint8_t tex[64 * 64], rk[LOOK_W], door[LOOK_W]; float rz[LOOK_W], cz[LOOK_W], up[LOOK_W], mote[30][3]; uint16_t gx[2][LOOK_W], gy[2][LOOK_W], ca[LOOK_W], ra[LOOK_W], lut[64]; int32_t cu[LOOK_W], ru[LOOK_W];
         float lw, h, e, s, slope, bend, bend_to, bx, by, turn_t, left, dim, way, last, foot, len, t, fear, wide; uint32_t room, heard, odd, kind, grain; } hole;
+    struct { int8_t pressed[64][64]; uint16_t lut[256]; struct { float t, len, p; uint32_t nth; uint8_t on, front, faint; } leaf[NLEAF]; float through, zoom, since, rest, warm, was, gap; uint32_t want, fast, due, shown, turns, till, hue, up, plate; uint8_t right, behind; } book;
     struct { uint8_t pix[43200]; wroom_t room[6]; wob_t who; wit_t it[WATCH_NOB + 1u]; uint32_t many_it; uint8_t bag[6], round[28], tall[28]; uint16_t lut[64]; float left, flick, pull, roll, many, fx, fy, fz, rx, ry, ux, uy, uz, glow[3], glows, way_in[4], eye[3], look[2]; int32_t at;
         uint32_t now, next, turns, owed, since, heard, told, nbag, come, wait, sil, end, eyes, first, dealt, tone, grain, show; } watch;
 } M;
@@ -2915,6 +2918,9 @@ static OWN_FN void rain_band(uint16_t *px, uint32_t y0, uint32_t rows)
 #include "rush.h"
 #include "lift.h"
 #include "shore.h"
+#include "plates.h"
+#include "leaf.h"
+#include "book.h"
 #include "tube.h"
 #include "void.h"
 #include "story.h"
@@ -2940,6 +2946,8 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
         return W_LIFT;
     if ((seed * 3432918353u >> 12) % 9u == 0u)
         return W_SHORE;
+    if ((seed * 2654435789u >> 12) % 9u == 0u)
+        return W_BOOK;
     if (DEAL[((seed * 2654435769u) >> 13) & 15u] == W_MAZE && seed >> 9 & 1u)
         return W_HOUSE;
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
@@ -3000,6 +3008,7 @@ static OWN_FN void born(uint32_t seed)
     else if (K.world == W_VOID) void_born();
     else if (K.world == W_LIFT) lift_born();
     else if (K.world == W_SHORE) shore_born();
+    else if (K.world == W_BOOK) book_born();
     if (!MAZY(K.world))                           /* (the drowned city says where its own are, each frame) */
         for (i = 0; i < NPLACE; i++)                 /* (nothing stands anywhere but in the maze) */
             snail_place(i, 0.0f, 0.0f, -1.0f);
@@ -3066,7 +3075,12 @@ void look_frame(const view_t *v, float dt)
     else if (K.world == W_VOID) void_(v, slow);
     else if (K.world == W_LIFT) lift(v, slow);
     else if (K.world == W_SHORE) shore(v, slow);
+    else if (K.world == W_BOOK) book(v, slow);
     else lids(v, slow);
+    if (K.world == W_BOOK)
+        book_ink();
+    else if (F.by == BY_PAGE && F.phase == F_OUT)
+        paper_on(0.8f, 1.0f);
     inks_on(slow * fm_clampf(v->pace, 0.5f, 2.0f));
     ink();
 }
@@ -3097,6 +3111,10 @@ static void world_band(uint16_t *px, uint32_t y0, uint32_t rows)
     }
     if (K.world == W_SHORE) {
         shore_band(px, (int32_t)y0, (int32_t)rows);
+        return;
+    }
+    if (K.world == W_BOOK) {
+        book_band(px, (int32_t)y0, (int32_t)rows);
         return;
     }
     if (K.world == W_LIFT) {
@@ -3146,7 +3164,10 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     shadow_over(px, (int32_t)y0, (int32_t)rows);
     if (still.cap)
         still_take(px, (int32_t)y0, (int32_t)rows);
-    if (still.ok && F.g > 0.02f && (F.phase != F_LIVE || F.linger > 0.0f))
+    if (still.ok && F.phase == F_OUT && F.by == BY_PAGE) {       /* the last picture is on a page, and it is turned */
+        const leaf_t l = {-7.0f, 120.0f, 254.0f, 124.0f, F.hole, 7.0f / 254.0f, 4.0f / 248.0f, 254.0f / 240.0f, 248.0f / 240.0f, P_STILL, 0u, 1};
+        leaf_over(px, (int32_t)y0, (int32_t)rows, &l);
+    } else if (still.ok && F.g > 0.02f && (F.phase != F_LIVE || F.linger > 0.0f))
         still_over(px, (int32_t)y0, (int32_t)rows);
 }
 void look_pick(int world)

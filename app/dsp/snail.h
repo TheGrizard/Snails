@@ -48,7 +48,7 @@ typedef struct {                        /* a shell: everything one seed decides 
     float tab[4][SN_TAB + 1u];          /* two waves for the low places, two for the high */
 } shell_t;
 
-enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, SOUND_ADDER, SOUND_NIGHT, SOUND_HOLLOW, SOUND_LIFT, SOUND_SHORE, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h; adder.h; night.h) */
+enum { SOUND_DRONE, SOUND_INVERSE, SOUND_EDEN, SOUND_BABEL, SOUND_RUNES, SOUND_LIMINAL, SOUND_FATHOM, SOUND_STRATUS, SOUND_ADDER, SOUND_NIGHT, SOUND_HOLLOW, SOUND_LIFT, SOUND_SHORE, SOUND_BOOK, NSOUND };       /* the ways a shell can sound (snail.c: the inverse; eden.h; babel.h; runes.h; liminal.h; fathom.h; stratus.h; adder.h; night.h) */
 enum { FX_SPACE, FX_SIZE, FX_TAPE, FX_GRAIN, NFX };
 
 typedef struct { uint8_t ch, note, vel; uint16_t blocks; } note_t;     /* ch 0..2; 255 let go of all. vel 0 let go of this one. blocks: how long */
@@ -102,6 +102,7 @@ void snail_wave(int8_t *l, int8_t *r);            /* main loop: the last 512 of 
 #define NPLACE 6u
 void snail_place(uint32_t i, float side, float front, float dist);   /* main loop: a light in the maze hums: how far to the right (-1..1) and ahead (-1..1), how many steps away. dist < 0: nothing there */
 int snail_note(note_t *n);                        /* where snail_render is called, after it: the notes it played. 0: no more */
+void snail_leaf(uint32_t how, float secs);         /* main loop: a page turns, for so long: 1 over, 2 half way and back, 3 back again. BOOK is what hears it */
 void snail_clean(int on);                         /* 1: without the room and the trail, for a recording to add its own */
 void snail_carry(float k);                        /* audio interrupt: the volume moved elsewhere at once, by this much */
 void snail_view(view_t *v);

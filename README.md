@@ -35,7 +35,7 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 | **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (AUTO: all of them, one into another; or LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, LIFT or SHORE), SPEED (FREE, or 30 to 150 BPM), SOUND (AUTO: one after another; or DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, HOLLOW, LIFT or SHORE) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are |
+| **GLO** | PICTURE (AUTO: all of them, one into another; or LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, LIFT, SHORE or BOOK), SPEED (FREE, or 30 to 150 BPM), SOUND (AUTO: one after another; or DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, HOLLOW, LIFT, SHORE or BOOK) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -75,6 +75,10 @@ bright and in no hurry. Its notes are made as the picture is, out of two waves t
 
 **SHORE** is the edge of the sea, straight down, from just over it. It is painted in dots of pure colour, and your eye does the mixing. No two waves are the same shape, and not everything they leave is a shell. The sea is at the bottom one time, at the top the next. The waves are the breath: one comes up as it goes in, and draws back as it goes out. What it leaves where it turned are the notes you
 have just heard, as shells. Its sound, also SHORE, is soft surf that breathes with you, a few glass notes to a wave, and something warm held under it.
+
+**BOOK** is an old book, open under a lamp. A page turns with each breath, and there is nothing on it. Now and then something shows through one before it lifts, and under it is a small print of one of
+the other pictures. Where PICTURE is AUTO that is where you are going, and you go in; and what you came from is a print in it too, until that page is turned. Its sound, also BOOK, is all paper: pages
+that pass from one side of your head to the other and come back as echoes from somewhere else, wood that creaks, and the chord each page leaves behind.
 
 **LIFT** is a lift. The number over the doors goes up, or down; it stops, there is a soft bell, and the doors open on a floor. Nobody gets in. For a while the numbers are such as a building has.
 Its sound, also LIFT, is what is played in lifts: a tune written for you by the shell, for a nylon guitar, a bass, a vibraphone and a flute, out of one small speaker overhead. It means well, and the

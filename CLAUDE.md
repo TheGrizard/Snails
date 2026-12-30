@@ -116,6 +116,9 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - Then of SHORE's look (30 December): "I was thinking a pointillist type painting": shore.h is dots only, each of one pure colour (sand's lie still, the sea's ride on the wave; shadow, foam, shells and footprints are dots too). Never blend it back to a photograph. White dots that go by are flashes: count after any change.
 - At once, of the painted SHORE: "Looks great, maybe the waves can change shape and then leave behind a damp shadow of the entity?" (shore_kind: five kinds of wave, each turning into another as it comes; H_.fig: every few waves one goes round somebody, lets go slowly, and they dry from the outside in); "can we flip it the other way
   around too so have the sea come from the bottom up?" (by turns: K.w_sea, the bottom first); "Shells are too big" (half the size: keep them small). Keep shells off the figure. "The shadow is too dark in the beach": half as dark now; a shade more than wet sand and no more.
+- v2.0-test3 published (30 December, 11:35). Then: "Another idea for a visual is a book with pages turning but blank pages and then have an image of one of the other shells and you can zoom into it in auto mode to switch. Or even turn
+  the page as a screen wipe transition. Sound could be delayed papery wooshes and creaks binaural": BOOK (book.h, leaf.h, plates.h; paper.h), the last on both knobs, always together in AUTO; BY_PAGE, a page turned as a cut (his own wish: the one wipe
+  there is). Mostly blank: keep it so. Pages about 10 dB under the chords; the reader's shadow fainter than elsewhere. Not seen or heard by him yet.
 - Settings version 7 is out (in v2.0-test1): PICTURE's and SOUND's stored numbers are fixed; the knob's order is apart from them (knob_of, picture_at): new pictures are added at the end of PICTURE.
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
@@ -140,4 +143,4 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus, 8 Adder, 9 Night shift, 10 Hollow, 11 Lift, 12 Shore] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus, 8 Adder, 9 Night shift, 10 Hollow, 11 Lift, 12 Shore, 13 Book] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

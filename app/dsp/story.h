@@ -18,6 +18,7 @@ static uint32_t film_next(void)                      /* what next: not what ther
     }
     if (w != W_RUSH && F.was[0] != W_RUSH && F.was[1] != W_RUSH && F.count && unit() < 0.16f) n = W_RUSH;          /* (very fast, to somewhere else) */
     else if (w != W_VOID && F.was[0] != W_VOID && F.count > 1u && unit() < 0.06f + 0.012f * (float)(F.deep > 9u ? 9u : F.deep)) n = W_VOID;           /* (the further in, the likelier) */
+    else if (w != W_BOOK && F.was[0] != W_BOOK && F.was[1] != W_BOOK && F.count && unit() < 0.08f) n = W_BOOK;
     else if (w == W_TUBE && unit() < 0.5f) n = unit() < 0.5f ? W_HOUSE : W_MAZE;
     else if (MAZY(w) && !F.now && unit() < 0.45f) n = w == W_MAZE ? W_HOUSE : W_MAZE;             /* (round a corner it is the other) */
     else if (MAZY(w) && unit() < 0.5f) n = W_WOOD;
@@ -113,6 +114,11 @@ static void film_hang(void)
         h = hanging(0.1f, 9.0f, &y);
     else if (K.world == W_WATCH && F.hold)
         h = watch_place(M.watch.first ? M.watch.next : M.watch.now, 1u, &F.sx, &y);
+    else if (K.world == W_BOOK) {                    /* a print, in the book */
+        h = PLH * (1.0f / 0.91f);
+        F.sx = PLX;
+        y = PLY;
+    }
     F.sy = y;
     F.small = h > 0.0f ? h * 0.91f * (1.0f / 120.0f) : 0.0f;
 }
@@ -149,6 +155,17 @@ static OWN_FN void film(const view_t *v, float dt)
             } else if (F.left > -26.0f)
                 return;
         }
+        if (K.world == W_BOOK) {                     /* it is on one of the next pages; and there we go in */
+            const uint32_t asked = F.want;
+            F.next = film_next();
+            if (M.book.right == P_PLATE && !asked && F.back == 99u && M.book.plate != K.world)
+                F.next = M.book.plate;
+            book_want(F.next, F.now);
+            F.g = F.linger = 0.0f;
+            F.phase = F_LEAF;
+            F.t = 0.0f;
+            return;
+        }
         /* the cut waits for its moment: in the maze a corner, elsewhere the bottom of a breath; not for ever */
         now = MAZY(K.world) ? K.dout != K.din && K.dout != ((K.din + 2) & 3) && K.along > 0.12f && K.along < 0.45f : K.world == W_LIFT ? M.lift.ph == 3u && M.lift.t > 1.5f : K.tide < 0.35f;
         if (!now && F.left > (K.world == W_LIFT ? -30.0f : MAZY(K.world) ? -40.0f : -14.0f) && !F.now)
@@ -163,7 +180,7 @@ static OWN_FN void film(const view_t *v, float dt)
             F.left += glimpse ? 0.0f : 25.0f;
             return;
         }
-        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || K.world == W_LIFT || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : (F.next == W_WATCH || MAZY(F.next)) && unit() < 0.8f ? BY_BACK : K.world == W_WATCH && !M.watch.first && unit() < 0.75f ? BY_WINDOW : unit() < 0.35f ? BY_DARK : BY_MELT;
+        F.by = MAZY(K.world) ? BY_DARK : (K.world == W_SUNKEN && F.next == W_WATCH) || K.world == W_RUSH || K.world == W_TUBE || K.world == W_LIFT || (K.world == W_VOID && void_door(&F.cx, &F.cy)) ? BY_WINDOW : (F.next == W_WATCH || F.next == W_BOOK || MAZY(F.next)) && unit() < 0.8f ? BY_BACK : K.world == W_WATCH && !M.watch.first && unit() < 0.75f ? BY_WINDOW : unit() < 0.35f ? BY_PAGE : unit() < 0.30f ? BY_DARK : BY_MELT;
         F.g = F.linger = 0.0f;
         F.round_ = F.by == BY_WINDOW && K.world == W_RUSH;       /* ("zoom cuts from the rush should be round") */
         F.now = 0u;
@@ -190,7 +207,42 @@ static OWN_FN void film(const view_t *v, float dt)
         film_live(F.back != 99u);
         return;
     }
-    if (F.phase == F_DIVE) {
+    if (F.phase == F_LEAF) {                         /* (the book is finding the place) */
+        if (F.now)
+            M.book.fast = 1u;
+        if (!book_ready())
+            return;
+        {
+            uint32_t i;
+            for (i = 0; i < 16u; i++) {
+                still.pal[i] = PLATE[M.book.plate].ink[i & 3u];
+                still.lum[i] = (uint8_t)shade_of(still.pal[i]);
+            }
+            for (i = 0; i < SW * SW / 2u; i++) {
+                const uint32_t q = PLATE[M.book.plate].dot[i >> 1] >> (i & 1u ? 4u : 0u);
+                still.p[i] = (uint8_t)((q & 3u) | (q & 12u) << 2);
+            }
+        }
+        still.cap = 0u;
+        still.ok = 1u;
+        still.world = (uint8_t)M.book.plate;
+        F.next = M.book.plate;
+        F.phase = F_DIVE;
+        F.t = 0.0f;
+        F.cx = F.cy = 120.0f;
+        F.by = BY_BACK;
+        F.hard = 1.0f;
+    }
+    if (F.phase == F_DIVE && K.world == W_BOOK) {    /* down to it, and in */
+        const float e = soft_(F.t * (M.book.fast ? 0.62f : 0.36f)), z0 = PLH * (1.0f / 120.0f);
+        F.zoom = z0 * fm_expf(e * fm_logf(1.03f / z0));
+        M.book.zoom = F.zoom / z0;
+        F.sx = PLX + (120.0f - PLX) * e;
+        F.sy = PLY + (120.0f - PLY) * e;
+        F.g = soft_(F.t * 3.0f);
+        if (e < 1.0f)
+            return;
+    } else if (F.phase == F_DIVE) {
         const float e = soft_(F.t * 1.7f - 3.9f);
         F.dive = F.near_z + (0.35f - F.near_z) * soft_(F.t * 0.40f);
         F.by = BY_BACK;
@@ -203,6 +255,8 @@ static OWN_FN void film(const view_t *v, float dt)
         F.g = soft_(F.t * 1.3f - 2.1f);
         if (F.t < 2.95f)
             return;
+    }
+    if (F.phase == F_DIVE) {
         F.world = F.next;                            /* and that is where we are */
         film_count();
         F.g = 1.0f;
@@ -260,7 +314,7 @@ static OWN_FN void film(const view_t *v, float dt)
         F.frames++;
         if (F.by == BY_WINDOW)
             F.zoom = 1.0f + 0.10f * (F.left + F.t) * (F.left + F.t);
-        else
+        else if (F.by != BY_PAGE)
             F.zoom = 1.0f + 0.012f * F.t;
         if (!film_ready())
             return;
@@ -268,9 +322,18 @@ static OWN_FN void film(const view_t *v, float dt)
         F.left += F.t;
         F.hole = F.zoom;                             /* (kept, from which it grows) */
         F.t = 0.0f;
-        if (F.by == BY_WINDOW)
+        if (F.by == BY_WINDOW || F.by == BY_PAGE)
             F.hole = 0.0f;
+        if (F.by == BY_PAGE)
+            snail_leaf(1u, 3.6f);
     }
+    if (F.by == BY_PAGE) {
+        const float x = F.t * (1.0f / 3.6f);
+        F.hole = 0.002f + 0.35f * fm_minf(x, 1.0f) + 0.65f * soft_(x);
+        if (x < 1.0f)
+            return;
+        F.g = 0.0f;
+    } else
     /* and out of it */
     if (F.by == BY_WINDOW) {
         const float t = F.left + F.t;
@@ -326,6 +389,7 @@ static void lurk(void)
     case W_SHORE: F.tall = M.shore.fig ? 0.0f : M.shore.over ? 215.0f : 150.0f; F.y = 262.0f; F.x = 120.0f + 60.0f * both(); F.vx *= 0.4f; break;           /* long, on the sand: behind us the sun is low */
     case W_LIFT: F.tall = 128.0f; F.y = 226.0f; F.x = 120.0f + (unit() < 0.5f ? -1.0f : 1.0f) * span_(20.0f, 44.0f); F.vx *= 0.2f; break;              /* in the steel of the doors: standing behind us */
     case W_VOID: F.tall = 150.0f; F.y = 226.0f; F.x = 120.0f - 46.0f * (M.hole.bend >= 0.0f ? 1.0f : -1.0f) + 12.0f * both(); F.vx *= 0.3f; break;               /* on the wall the stair goes round */
+    case W_BOOK: F.tall = 205.0f; F.y = 268.0f; F.x = 120.0f + 50.0f * both(); F.vx *= 0.3f; break;                 /* across the pages: they are reading it too */
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
     }
 }

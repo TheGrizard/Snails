@@ -9,13 +9,14 @@
  *               the next. Where two of them have something in common that is where it is made: round a corner of the maze is the wood.
  *               (The corner was once an edge that went by: "not good it was like a screen wipe". So from MAZE to MANSION there is no cut at all: the one is built on to the other, round a corner. To anywhere
  *               else the light goes as we turn, and it is dark, and we are there. REC doesn't wait for any of it)
+ *               ("Or even turn the page as a screen wipe transition": so now and then it is a page, and is turned)
  *   THE STORY   a shell is one room over and over, each turn like the last. Something is a turn behind. It gets nearer the longer we stay; REC is the way out, a turn further in,
  *               and it is never quite as far behind again. If it comes, all goes dark, and begins again as it was. SHADOW (GLO, twice) says how much of this there is; at 0 none */
 #define SW 80
 typedef struct { uint8_t p[SW * SW / 2]; uint16_t pal[16]; uint8_t lum[16]; uint8_t world, ok, cap; uint16_t some[400]; } still_t;
 static LK_POOL still_t still __attribute__((aligned(4)));
-enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK, F_DIVE };
-enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK };
+enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK, F_DIVE, F_LEAF };
+enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK, BY_PAGE };
 static LK_POOL struct {
     /* the film */
     uint32_t round_, hold;               /* a hole that is round; and in the maze we stand still, until what we came out of hangs on its wall */
@@ -32,6 +33,7 @@ static LK_POOL struct {
     uint8_t pu[LOOK_W], oldu[LOOK_W], oldw[LOOK_W];              /* (and what the old house's walls are, column by column) */
     uint32_t era, era_n;
     float strip[3];
+    uint16_t paper[64];                  /* (a page's: leaf.h) */
     odd_t same;
     /* the rooms that are watched, while we are elsewhere */
     struct { wroom_t room[6]; uint32_t ok, turns, come, wait, tone; } kept;
@@ -234,7 +236,7 @@ static void shadow_over(uint16_t *px, int32_t y0, int32_t rows)
         return;
     for (y = y0; y < y0 + rows; y++) {
         const float up_ = (F.y - (float)y) * ih;                 /* 0 at the feet, 1 at the top of the head */
-        float cx, wide, soft, deep = F.strong;
+        float cx, wide, soft, deep = K.world == W_BOOK ? 0.44f * F.strong : F.strong;
         int32_t a, b;
         if (F.blob) {
             const float d = 1.0f - up_ * up_ * 2.6f;

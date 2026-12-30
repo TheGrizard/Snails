@@ -74,6 +74,12 @@ expect picture 17
 wait 14000
 shot shore.png
 turn K1 1
+expect picture 18
+wait 14000
+shot book.png
+turn K1 1
+expect picture 18
+turn K1 -1
 expect picture 17
 turn K1 -1
 expect picture 16
@@ -368,9 +374,22 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 16000
+expect sound 13
+expect vol 100
+shot booksound.png
+tap GLO
 wait 100
-expect sound 12
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 13
 # back to the second
+turn K3 -1
+wait 60
 turn K3 -1
 wait 60
 turn K3 -1

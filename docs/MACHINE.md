@@ -74,6 +74,11 @@ pass: white cuts going by there flickered.
 *Shore* (shore.h): how far the water is, how far it has been and how long ago, for every other column. It is painted in dots, about 4,500 of them, each with one colour worked out at its middle (sand, wet sand,
 water by its depth, light, foam: the last two from one small world of cells, 64 x 64) and then pushed towards a purer one, so that neighbours come to the colour that was meant. Four brushes, ready made at sixteen
 places within a dot of the screen, so that they move smoothly. The sand's dots lie still, the sea's are counted back from its edge; shells, footprints and shadow are dots too. With the sea at the bottom all of it is worked out as if it were at the top, and each band turned over. Its sound (surf.h) goes by the same breath.
+*Book* (book.h, leaf.h, plates.h): the book that lies still is painted once, a byte a dot. A leaf that turns is, on every row of the screen, a line of eighteen short pieces, each at its own angle: the free
+edge goes first and the root is late, so it bends; the lower corner leads; light comes from the left, and a little of it through the paper. Up to five at once. The prints are in the program: sixteen, 80 x 80,
+four colours each, 26 KB, made by app/tools/plates.py from the pictures themselves (make them again if a picture changes much). The same leaf turns a whole picture over (BY_PAGE in film.h). Its sound (paper.h): a page
+is noise and creases, placed by how much later and duller the far ear has it, and led by the picture (snail_leaf); an echo of a second and a half at 5.5 kHz with three heads; and ten tuned strings to a chord,
+that only the pages' own noise ever moves.
 
 *Lift* (lift.h): the lift is drawn once, light and dark only, a byte a dot; then only the number, the doors and what is behind them are worked out, each floor asked for a dot at a time. The sound
 (muzak.h) leads: going, stopping, its doors opening, open, shutting.
