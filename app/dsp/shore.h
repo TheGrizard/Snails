@@ -6,7 +6,7 @@
  * there is foam, that is torn into lace behind it; the water is clear where it is thin, and light moves about in it. And it leaves things: a note that was heard while it came up is a shell where it
  * turned. The next one takes some of them back.
  *
- * What lies between two rows and two columns is between them (one dot in four is worked out, always the same places on the beach, so that nothing crawls); the shells, and the grain of the sand, are dot by dot */
+ * It is painted in dots, below */
 #define H_ M.shore
 #define HN 16u                                       /* so many shells, at the most */
 #define HF 14u                                       /* and footprints */
@@ -39,14 +39,45 @@ static void shore_cells(void)
             }
         }
 }
+enum { DOT_SMALL, DOT_ROUND, DOT_LARGE, DOT_DAB };
+static void shore_dots(void)                         /* the brushes: four of them, each at sixteen places within a dot of the screen */
+{
+    static const float R[4][2] = {{1.45f, 1.45f}, {1.95f, 1.95f}, {2.50f, 2.50f}, {3.05f, 1.95f}};
+    int32_t k, p, x, y;
+    for (k = 0; k < 4; k++)
+        for (p = 0; p < 16; p++)
+            for (y = 0; y < 8; y++) {
+                int32_t first = 7, last = 0;
+                for (x = 0; x < 7; x++) {
+                    const float dx = ((float)x + 0.5f - 3.125f - 0.25f * (float)(p & 3)) / R[k][0], dy = ((float)y + 0.5f - 3.125f - 0.25f * (float)(p >> 2)) / R[k][1];
+                    const uint32_t v = (uint32_t)(int32_t)(32.0f * fm_clampf((1.0f - fm_sqrtf(dx * dx + dy * dy)) * R[k][1] + 0.5f, 0.0f, 1.0f));
+                    H_.dot[k][p][y * 8 + x] = (uint8_t)(v < 3u ? 0u : v > 29u ? 32u : v);
+                    if (v >= 3u) {
+                        first = first < x ? first : x;
+                        last = x + 1;
+                    }
+                }
+                H_.dot[k][p][y * 8 + 7] = (uint8_t)(first | last << 4);          /* (where that row of it begins and ends) */
+            }
+}
 static float shore_wave(float x, uint32_t n)         /* how far up the beach a wave comes there: about 0..1 */
 {
     return 0.62f * anoise(x * (1.0f / 105.0f), (float)n * 3.7f, 41u) + 0.26f * anoise(x * (1.0f / 38.0f), (float)n * 5.3f, 42u) + 0.12f * anoise(x * (1.0f / 15.0f), (float)n * 7.1f, 43u);
 }
 static void shell_put(float x, float y)
 {
-    uint32_t i, best = 0u;
+    uint32_t i, k, best = 0u;
     float old = -1.0f;
+    for (k = 0; k < 6u; k++)                         /* (not on another) */
+        for (i = 0; i < HN; i++) {
+            const float dx = x - H_.sh[i].x, dy = y - H_.sh[i].y;
+            if (H_.sh[i].on && dx * dx + dy * dy < 1000.0f) {
+                x += (dx < 0.0f ? -1.0f : 1.0f) * span_(8.0f, 22.0f);
+                y += (dy < 0.0f ? -1.0f : 1.0f) * span_(0.0f, 8.0f);
+                if (k == 5u)
+                    return;                          /* (no room: the sea keeps it) */
+            }
+        }
     for (i = 0; i < HN; i++) {
         const float a = H_.sh[i].on ? H_.sh[i].age : 1e6f;
         if (a > old) {
@@ -61,7 +92,7 @@ static void shell_put(float x, float y)
         s->kind = (uint8_t)(d < 6u ? SH_SNAIL : d < 9u ? SH_FAN : d < 12u ? SH_COCKLE : d < 14u ? SH_TURRET : d < 15u ? SH_STAR : SH_GLASS);
         s->x = x;
         s->y = y;
-        s->r = span_(7.5f, 13.0f) * (s->kind == SH_STAR ? 1.35f : s->kind == SH_GLASS ? 0.55f : s->kind == SH_TURRET ? 1.25f : 1.0f);
+        s->r = span_(10.5f, 17.0f) * (s->kind == SH_STAR ? 1.35f : s->kind == SH_GLASS ? 0.55f : s->kind == SH_TURRET ? 1.25f : 1.0f);
         s->turn = unit();
         s->hue = (uint8_t)(rnd() >> 24);
         s->left = unit() < 0.5f;
@@ -77,6 +108,7 @@ static void shore_born(void)
     for (i = 0; i < sizeof H_; i++)
         q[i] = 0u;
     shore_cells();
+    shore_dots();
     H_.x = 1000.0f + 4000.0f * unit();
     H_.way = unit() < 0.5f ? 1.0f : -1.0f;
     H_.n = 1u + (rnd() >> 20);
@@ -93,7 +125,7 @@ static void shore_born(void)
 static OWN_FN void shore(const view_t *v, float dt)
 {
     /* what light there is: how much of each colour; and the sky, that is in what is wet */
-    static const float DAY[4][6] = {{1.00f, 0.97f, 0.90f, 0.62f, 0.78f, 0.90f}, {1.06f, 0.80f, 0.60f, 0.98f, 0.58f, 0.42f}, {0.66f, 0.60f, 0.78f, 0.58f, 0.40f, 0.62f}, {0.30f, 0.38f, 0.56f, 0.36f, 0.48f, 0.72f}};
+    static const float DAY[4][6] = {{1.00f, 0.97f, 0.90f, 0.62f, 0.78f, 0.90f}, {1.06f, 0.80f, 0.60f, 0.98f, 0.58f, 0.42f}, {0.74f, 0.66f, 0.84f, 0.66f, 0.46f, 0.70f}, {0.38f, 0.45f, 0.68f, 0.44f, 0.56f, 0.82f}};
     const float was = H_.q, l = K.lit * 1.04f;
     int32_t i, c;
     uint32_t k;
@@ -210,217 +242,308 @@ static inline uint32_t shore_cell(float x, float y)  /* between four of them */
     const uint8_t *p = H_.cell[j & 63], *q = H_.cell[(j + 1) & 63];
     return (uint32_t)((p[i & 63] * (16 - u) + p[(i + 1) & 63] * u) * (16 - w) + (q[i & 63] * (16 - u) + q[(i + 1) & 63] * u) * w) >> 8;
 }
-static void shore_row(uint16_t *o, int32_t y, int32_t x0)    /* every other dot of a row, from x0 (which is one of the beach's own) */
+/* How it is painted. ("Can we change the look of surf? I was thinking a pointillist type painting.") There is nothing here but dots, each of one pure colour, and what colour a place is, one's eye makes of
+ * several: ochre is yellow and orange with some violet in it, the sea is ultramarine and emerald and a little orange. So nothing is ever mixed: foam is more white dots, a shadow more violet ones.
+ * The sand's dots lie where they are. The sea's are counted back from its edge, and it carries them with it, up the beach and down again */
+static void dab(uint16_t *px, int32_t y0, int32_t rows, float x, float y, uint32_t brush, uint32_t c, uint32_t t)     /* t: 0..32 of it */
 {
-    const float t = H_.t, fy = (float)y;
-    const float *s = H_.sun;
-    int32_t x;
-    for (x = x0; x < W + 2; x += 2) {
-        const int32_t wx = x + H_.ix;
-        const uint32_t j = (uint32_t)(wx >> 1) & (HC - 1u);
-        const float e = H_.edge[j] - fy, X = (float)(wx & 8191), tone = (float)H_.cell[(y >> 2) & 63][(wx >> 2) & 63] * (1.0f / 255.0f), big = (float)M.shore.cell[(y >> 4) & 63][(wx >> 4) & 63] * (1.0f / 255.0f);
-        const float wet = fm_clampf((H_.reach[j] - fy) * 0.10f, 0.0f, 1.0f), dry = 0.92f + 0.05f * tone + 0.05f * big;
-        float r, g, b, k, foam = 0.0f;
-        /* sand; and wet sand, with some of the sky in it, the more the wetter */
-        k = dry * (1.0f - 0.40f * wet);
-        r = 0.86f * k;
-        g = (0.745f - 0.01f * wet) * k;
-        b = (0.57f + 0.05f * wet) * k;
-        if (wet > 0.0f) {
-            const float sheen = wet * fm_clampf(1.0f - H_.age[j] * 0.11f, 0.0f, 1.0f) * 0.34f;
-            r = (r * s[0]) * (1.0f - sheen) + s[3] * sheen * 0.72f;
-            g = (g * s[1]) * (1.0f - sheen) + s[4] * sheen * 0.72f;
-            b = (b * s[2]) * (1.0f - sheen) + s[5] * sheen * 0.72f;
-        } else {
-            r *= s[0];
-            g *= s[1];
-            b *= s[2];
-        }
-        /* what the last one left where it turned: a thread of foam, that goes */
-        if (e < 2.0f && H_.age[j] < 9.0f) {
-            const float d = fy - H_.line[j] + 2.0f + 3.0f * tone;
-            if (d > -5.0f && d < 5.0f)
-                foam = (1.0f - fm_fabsf(d) * 0.2f) * (1.0f - H_.age[j] * (1.0f / 9.0f)) * (tone < 0.55f ? 0.65f : 0.12f);
-        }
-        if (e > -3.0f) {                             /* the water: how deep; what of the bottom comes up through it; the light that moves about down there */
-            const float d = fm_maxf(e, 0.0f), deep = 1.0f - 1.0f / (1.0f + d * 0.020f + d * d * 0.00022f), in = fm_minf(1.0f, (e + 3.0f) * 0.2f);
-            const uint32_t c1 = d > 6.0f && deep < 0.86f ? shore_cell(X * 0.24f + t * 0.8f, fy * 0.24f + 0.6f * t) : 255u, c2 = c1 < 150u ? shore_cell(X * 0.19f - t * 0.7f + 20.0f, fy * 0.21f - 0.4f * t) : 255u;
-            const float c = (float)(c1 + c2), light = c < 150.0f ? (150.0f - c) * (1.0f / 150.0f) * fm_minf(1.0f, d * 0.03f) * (1.0f - deep) * 1.5f : 0.0f;
-            const float wr = 0.05f * s[0], wg = (0.47f - 0.22f * deep) * s[1], wb = (0.56f - 0.16f * deep) * s[2];
-            r += (wr + 0.30f * light * s[0] - r) * deep * in + 0.16f * light * s[0] * in - 0.05f * in * r;
-            g += (wg + 0.34f * light * s[1] - g) * deep * in + 0.20f * light * s[1] * in;
-            b += (wb + 0.30f * light * s[2] - b) * deep * in + 0.17f * light * s[2] * in;
-            {                                        /* foam: a ragged edge; lace behind it, thinner the further back; and a second line, further out, where the next one is breaking */
-                const float back_ = 34.0f + 142.0f * H_.q, two = fy - H_.out[j], up_ = d < 100.0f || (two > -14.0f && two < 34.0f) ? 0.62f * (float)shore_cell(X * 0.27f + 0.12f * t, (fy - 0.80f * back_) * 0.27f + 300.0f) * (1.0f / 255.0f) + 0.38f * tone : 1.0f, front = e - 4.0f * up_, back = H_.q < 0.02f ? 0.0f : fm_maxf(0.0f, 1.0f - d * (1.0f / 92.0f));
-                const float th = 0.07f + 0.36f * back * back;
-                float a = front < 7.0f ? fm_clampf(1.15f - fm_fabsf(front - 1.5f) * 0.17f, 0.0f, 1.0f) * (0.55f + 0.45f * (1.0f - up_)) : 0.0f;
-                if (up_ < th)
-                    a = fm_maxf(a, (1.0f - up_ / th) * (0.25f + 0.75f * back) * 0.95f);
-                if (two > -30.0f && two < 8.0f) {    /* (torn behind it, sharp before it) */
-                    const float h = two > 0.0f ? 1.0f - two * (1.0f / 8.0f) : 1.0f + two * (1.0f / 30.0f);
-                    a = fm_maxf(a, h * h * 0.35f + 0.65f * h * fm_clampf((0.20f + 0.85f * h - up_) * 5.0f, 0.0f, 1.0f));
-                }
-                foam = fm_maxf(foam, a * in);
+    const int32_t a = (int32_t)(x * 4.0f + 64.0f), b = (int32_t)(y * 4.0f + 1024.0f), left = (a >> 2) - 19, top = (b >> 2) - 259 - y0;
+    const uint8_t *q = H_.dot[brush][(b & 3) * 4 + (a & 3)];
+    const uint32_t cc = (c | c << 16) & 0x07E0F81Fu;
+    const int32_t j1 = top > rows - 7 ? rows - top : 7;
+    int32_t i, j = top < 0 ? -top : 0;
+    uint16_t *o = px + (top + j) * W + left;
+    for (q += j * 8; j < j1; j++, q += 8, o += W) {
+        int32_t i1 = q[7] >> 4;
+        i = q[7] & 7;
+        if (i + left < 0)
+            i = -left;
+        if (i1 + left > W)
+            i1 = W - left;
+        for (; i < i1; i++) {
+            const uint32_t w = q[i] * t;
+            if (w == 1024u)
+                o[i] = (uint16_t)c;
+            else {
+                uint32_t p = (o[i] | (uint32_t)o[i] << 16) & 0x07E0F81Fu;
+                p = (p + (((cc - p) * (w >> 5)) >> 5)) & 0x07E0F81Fu;
+                o[i] = (uint16_t)(p | p >> 16);
             }
         }
-        if (foam > 0.0f) {
-            const float w = fm_minf(foam, 0.96f);
-            r += (0.97f * s[0] - r) * w;
-            g += (0.985f * fm_maxf(s[1], 0.92f * s[0]) - g) * w;
-            b += (0.98f * fm_maxf(s[2], 0.86f * s[0]) - b) * w;
-        }
-        if ((uint32_t)x < W)
-            o[x] = (uint16_t)rgb_(r, g, b);
     }
 }
-/* a shell, dot by dot: how it is lit from over to the left, its colours, the shadow it lies in */
+/* what each place's colour is made of: so much more or less of red, green and blue. Each set comes to about nothing */
+static const float DSAND[8][3] = {{0.13f, 0.11f, -0.10f}, {0.13f, -0.09f, -0.30f}, {0.12f, -0.12f, 0.04f}, {-0.20f, -0.22f, 0.16f}, {-0.24f, -0.06f, 0.26f}, {0.12f, 0.14f, 0.20f}, {0.02f, -0.03f, -0.22f}, {-0.10f, 0.08f, -0.12f}};
+static const float DSEA[8][3] = {{0.02f, -0.22f, 0.12f}, {-0.05f, 0.16f, 0.06f}, {-0.03f, 0.12f, -0.16f}, {0.20f, -0.18f, 0.10f}, {0.16f, 0.18f, 0.12f}, {-0.05f, -0.06f, 0.16f}, {-0.05f, 0.04f, -0.04f}, {0.52f, 0.06f, -0.26f}};
+static const float DFOAM[8][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, -0.02f, -0.16f}, {0.0f, -0.12f, -0.05f}, {-0.20f, -0.06f, 0.02f}, {0.0f, 0.0f, -0.05f}, {-0.12f, -0.14f, 0.02f}, {0.0f, 0.0f, 0.0f}, {-0.16f, 0.0f, -0.06f}};
+static inline uint32_t dot_id(int32_t i, int32_t j)
+{
+    uint32_t h = ((uint32_t)i * 40503u ^ (uint32_t)j * 30011u) * 2654435769u;
+    h ^= h >> 15;
+    return h * 2246822519u;
+}
+static float shore_shade(float x, float y)           /* somebody's shadow: how much of it there (shadow_over has its shape) */
+{
+    const float h = F.tall, up_ = (F.y - y) / fm_maxf(h, 4.0f);
+    float w, soft, e;
+    if (F.strong < 0.015f || up_ < -0.06f || up_ > 1.10f)
+        return 0.0f;
+    w = h * (up_ > 0.86f ? 0.072f * fm_sqrtf(fm_maxf(0.0f, 1.0f - (up_ - 0.93f) * (up_ - 0.93f) * 190.0f)) : up_ > 0.80f ? 0.040f + (0.86f - up_) * 0.2f : up_ > 0.72f ? 0.052f + (0.80f - up_) * 1.05f : 0.136f - 0.075f * (0.72f - up_));
+    soft = 0.030f * h + 1.5f;
+    e = fm_clampf((w + soft - fm_fabsf(x - F.x - 0.035f * sine(F.sway + up_ * 0.35f) * h)) / (2.0f * soft), 0.0f, 1.0f);
+    return e * soft_((1.06f - up_) * 9.0f) * fm_minf(1.0f, F.strong * 1.5f);
+}
+/* the colour of a dot: at column j of what is kept, x, y on the screen, X along the beach; h, what is its own */
+static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
+{
+    const float t = H_.t, *s = H_.sun, own = (float)(h >> 24) * (1.0f / 256.0f), e = H_.edge[j] - y, X = (float)(wx & 8191);
+    const float tone = (float)H_.cell[((int32_t)y >> 2) & 63][(wx >> 2) & 63] * (1.0f / 255.0f), big = (float)H_.cell[((int32_t)y >> 4) & 63][(wx >> 4) & 63] * (1.0f / 255.0f);
+    const float wet = fm_clampf((H_.reach[j] - y) * 0.10f + 0.5f - own, 0.0f, 1.0f), lit = 0.34f * (s[0] + s[1] + s[2]);
+    const float *a = DSAND[h >> 8 & 7u];
+    float r, g, b, k, foam = 0.0f, white = 1.0f, sea = 0.0f, m = 0.9f * lit;
+    k = (0.93f + 0.05f * tone + 0.06f * big) * (1.0f - 0.24f * wet);
+    r = (0.90f - 0.08f * wet) * k * s[0];
+    g = (0.755f - 0.07f * wet) * k * s[1];
+    b = (0.55f + 0.24f * wet) * k * s[2];
+    if (wet > 0.0f) {                                /* (some of the sky, in what is wet) */
+        const float sheen = wet * fm_clampf(1.0f - H_.age[j] * 0.11f, 0.0f, 1.0f);
+        if (own * 0.9f + 0.1f < sheen * 0.62f) {
+            r = 0.86f * s[3];
+            g = 0.84f * s[4];
+            b = 0.92f * s[5];
+        }
+    }
+    if (e < 2.0f && H_.age[j] < 9.0f) {              /* what the last one left where it turned: a thread of foam, that goes */
+        const float d = y - H_.line[j] + 2.0f + 3.0f * tone;
+        if (d > -5.0f && d < 5.0f)
+            foam = (1.0f - fm_fabsf(d) * 0.2f) * (1.0f - H_.age[j] * (1.0f / 9.0f)) * (tone < 0.55f ? 0.95f : 0.45f);
+    }
+    if (e > -3.0f) {                                 /* the water: how deep; the light that moves about down there */
+        const float d = fm_maxf(e, 0.0f), deep = 1.0f - 1.0f / (1.0f + d * 0.020f + d * d * 0.00022f);
+        const uint32_t c1 = d > 6.0f && deep < 0.90f ? shore_cell(X * 0.24f + t * 0.8f, y * 0.24f + 0.6f * t) : 255u, c2 = c1 < 170u ? shore_cell(X * 0.19f - t * 0.7f + 20.0f, y * 0.21f - 0.4f * t) : 255u;
+        const float c = (float)(c1 + c2), light = c < 170.0f ? (170.0f - c) * (1.0f / 170.0f) * fm_minf(1.0f, d * 0.03f) * (1.0f - deep) * 1.9f : 0.0f;
+        const float back_ = 34.0f + 142.0f * H_.q, two = y - H_.out[j], up_ = 0.62f * (float)shore_cell(X * 0.27f + 0.12f * t, 300.0f - e * 0.27f) * (1.0f / 255.0f) + 0.38f * tone, back = H_.q < 0.02f ? 0.0f : fm_maxf(0.0f, 1.0f - d * (1.0f / 92.0f));
+        const float th = 0.12f + 0.46f * back * back, swell = 0.5f + 0.5f * sine((e + 0.25f * back_) * (1.0f / 74.0f) + 0.1f * tone);
+        sea = fm_clampf((deep * 1.9f - own) * 3.0f + 0.4f, 0.0f, 1.0f);
+        r += ((0.05f + 0.34f * light) * s[0] - r) * sea;
+        g += ((0.60f - 0.36f * deep + 0.10f * swell + 0.34f * light) * s[1] - g) * sea;
+        b += ((0.70f - 0.16f * deep + 0.08f * swell + 0.26f * light) * s[2] - b) * sea;
+        if (e < 16.0f)                               /* foam: its edge; lace behind it, thinner the further back; and further out, where the next one is breaking */
+            foam = fm_maxf(foam, fm_clampf(1.5f - fm_fabsf(e - 2.0f) * (0.08f + 0.17f * big), 0.0f, 1.0f) * (0.80f + 0.30f * (1.0f - up_)));
+        white = fm_clampf(1.0f - (e - 8.0f) * 0.05f, 0.62f, 1.0f);               /* (what lies behind it is not so white: a white dot that goes by is a flash) */
+        if (up_ < th)
+            foam = fm_maxf(foam, (1.0f - up_ / th) * (0.62f + 0.75f * back));
+        if (two > -30.0f && two < 8.0f) {
+            const float q = two > 0.0f ? 1.0f - two * (1.0f / 8.0f) : 1.0f + two * (1.0f / 30.0f);
+            foam = fm_maxf(foam, q * (0.35f + 0.65f * fm_clampf((0.20f + 0.85f * q - up_) * 5.0f, 0.0f, 1.0f)));
+        }
+        foam *= fm_minf(1.0f, (e + 3.0f) * 0.25f);
+    }
+    if (sea > 0.5f) {
+        a = DSEA[h >> 8 & 7u];
+        if ((h >> 8 & 7u) == 7u && (h >> 11 & 1u))
+            a = DSEA[0];
+        m = 0.95f * lit;
+    }
+    foam = fm_clampf((foam - 0.12f - 0.66f * own) * 5.0f, 0.0f, 1.0f) * white;
+    if (foam > 0.0f) {
+        const float *f = DFOAM[h >> 8 & 7u];
+        r += a[0] * m * (1.0f - foam);
+        g += a[1] * m * (1.0f - foam);
+        b += a[2] * m * (1.0f - foam);
+        r += ((0.95f + f[0]) * s[0] - r) * foam;
+        g += ((0.95f + f[1]) * fm_maxf(s[1], 0.90f * s[0]) - g) * foam;
+        b += ((0.95f + f[2]) * fm_maxf(s[2], 0.84f * s[0]) - b) * foam;
+    } else {
+        r += a[0] * m;
+        g += a[1] * m;
+        b += a[2] * m;
+    }
+    k = shore_shade(x, y);
+    if (k > 0.0f) {                                  /* (a shadow: violet dots, and blue; the nearer the middle the more) */
+        k = fm_clampf((k * 1.1f - own) * 4.0f, 0.0f, 1.0f) * 0.80f;
+        r += ((h & 2048u ? 0.34f : 0.16f) * s[0] - r) * k;
+        g += ((h & 2048u ? 0.20f : 0.26f) * s[1] - g) * k;
+        b += ((h & 4096u ? 0.56f : 0.46f) * s[2] - b) * k;
+    }
+    return rgb_(r, g, b);
+}
+/* a shell, at u, w across it (-1..1): whether it is there, how it is lit, which of its two colours */
+static float shell_at(const shell_t_ *q, float dx, float dy, float co, float si, float *l, float *band)
+{
+    const float r = q->r, d2 = dx * dx + dy * dy, u = dx * co + dy * si;
+    float w = -dx * si + dy * co, in, h, nx = dx, ny = dy;
+    if (q->left)
+        w = -w;
+    if (q->kind == SH_SNAIL) {                       /* the whorl again: small, and one can pick it up */
+        const float rr = fm_sqrtf(d2) + 1e-4f, th = rush_round(fm_fabsf(u), fm_fabsf(w)), a = u >= 0.0f ? (w >= 0.0f ? th : 1.0f - th) : (w >= 0.0f ? 0.5f - th : 0.5f + th), rim = 0.72f + 0.26f * a;
+        float n = fm_logf(rr / rim) * (1.0f / 0.62f) - a + 9.0f;
+        in = (rim - rr) * r + 0.5f;
+        n -= fm_floorf(n);
+        h = 4.0f * n * (1.0f - n);
+        nx = dx / rr * (2.0f * n - 1.0f) * 0.7f + 0.25f * dx;
+        ny = dy / rr * (2.0f * n - 1.0f) * 0.7f + 0.25f * dy;
+        *band = n < 0.22f || n > 0.86f ? 1.0f : 0.0f;
+        h = *band > 0.5f ? 0.0f : h;
+    } else if (q->kind == SH_FAN) {                  /* from its hinge, ribs */
+        const float vx = w + 0.78f, rr = fm_sqrtf(u * u + vx * vx) + 1e-4f, a = u / rr, rib = sine(a * 3.6f), lim = 1.62f + 0.05f * rib;
+        in = vx > 0.05f && fm_fabsf(a) < 0.80f ? fm_minf((lim - rr) * r, (0.80f - fm_fabsf(a)) * rr * r) + 0.5f : 0.0f;
+        h = 0.55f + 0.45f * rib;
+        nx = 0.5f * dx;
+        ny = 0.5f * dy;
+        *band = rib < -0.2f ? 1.0f : 0.0f;
+    } else if (q->kind == SH_COCKLE) {
+        const float vx = w * 1.22f, e = u * u + vx * vx, g = fm_sqrtf(u * u + (vx - 0.55f) * (vx - 0.55f)), z = sine(g * 2.6f + 0.1f);
+        in = (1.0f - e) * r * 0.5f + 0.5f;
+        h = 0.72f + 0.28f * z;
+        *band = z < -0.1f ? 0.9f : 0.05f;
+        nx = dx * 0.85f;
+        ny = dy * 0.85f;
+    } else if (q->kind == SH_TURRET) {               /* long, and wound up to a point */
+        const float along = (u + 0.95f) * (1.0f / 1.9f), wide = 0.54f * (1.0f - along) + 0.04f, n = along * 5.0f + 0.35f * w * 3.0f, f = n - fm_floorf(n);
+        in = along > 0.0f && along < 1.0f ? (wide - fm_fabsf(w)) * r + 0.5f : 0.0f;
+        h = 0.45f + 0.55f * 4.0f * f * (1.0f - f);
+        nx = -si * w / wide * (q->left ? -1.0f : 1.0f) * 0.9f;
+        ny = co * w / wide * (q->left ? -1.0f : 1.0f) * 0.9f;
+        *band = f < 0.35f ? 1.0f : 0.0f;
+    } else if (q->kind == SH_STAR) {
+        const float rr = fm_sqrtf(d2) + 1e-4f, th = rush_round(fm_fabsf(u), fm_fabsf(w)), a = u >= 0.0f ? (w >= 0.0f ? th : 1.0f - th) : (w >= 0.0f ? 0.5f - th : 0.5f + th), f = a * 5.0f - fm_floorf(a * 5.0f), g = fm_fabsf(f - 0.5f) * 2.0f, lim = 0.36f + 0.62f * g * g * g;
+        in = (lim - rr) * r * 0.55f + 0.5f;
+        h = 0.55f + 0.45f * g;
+        nx = dx * 0.7f;
+        ny = dy * 0.7f;
+        *band = g < 0.3f && rr < 0.5f ? 0.55f : 1.0f;
+    } else {                                         /* a piece of a bottle, worn round */
+        const float e = u * u * 0.7f + w * w * 1.5f + 0.35f * u * w;
+        in = (1.0f - e) * r * 0.5f + 0.5f;
+        h = 0.8f;
+        *band = 0.0f;
+    }
+    *l = fm_clampf(0.74f + 0.26f * h - 0.24f * nx - 0.30f * ny, 0.30f, 1.20f);
+    return in;
+}
 static void shell_draw(uint16_t *px, int32_t y0, int32_t rows, const shell_t_ *q)
 {
-    static const uint8_t COL[8][6] = {{244, 222, 190, 168, 104, 70}, {250, 206, 190, 214, 120, 104}, {238, 228, 212, 120, 96, 92}, {250, 226, 160, 200, 132, 60}, {232, 214, 226, 150, 106, 150}, {240, 236, 226, 190, 160, 130}, {248, 190, 150, 180, 84, 60}, {226, 232, 226, 96, 122, 124}};
+    static const float STAR[2][3] = {{0.86f, 0.24f, 0.10f}, {0.50f, 0.20f, 0.62f}};
+    static const uint8_t COL[8][6] = {{255, 224, 170, 176, 84, 60}, {255, 200, 186, 214, 84, 96}, {250, 236, 220, 116, 84, 130}, {255, 222, 120, 220, 110, 40}, {236, 206, 240, 140, 84, 170}, {250, 244, 226, 206, 150, 90}, {255, 176, 130, 170, 60, 60}, {226, 240, 240, 60, 110, 150}};
     const uint8_t *c = COL[q->hue & 7u];
-    const float cx = q->x - (float)H_.ix, cy = q->y, r = q->r, ir = 1.0f / r, co = cosine(q->turn), si = sine(q->turn), *s = H_.sun, a_ = q->g * (1.0f - 0.86f * smooth_(q->under));
-    const int32_t xa = clamp_((int32_t)(cx - r - 2.0f), 0, W), xb = clamp_((int32_t)(cx + r + 6.0f), 0, W), ya = clamp_((int32_t)(cy - r - 2.0f), y0, y0 + rows), yb = clamp_((int32_t)(cy + r + 6.0f), y0, y0 + rows);
-    int32_t x, y;
-    if (a_ < 0.02f)
+    const float cx = q->x - H_.x, cy = q->y, r = q->r, co = cosine(q->turn), si = sine(q->turn), *s = H_.sun, a_ = q->g * (1.0f - 0.92f * smooth_(q->under)), lit = 0.34f * (s[0] + s[1] + s[2]);
+    const int32_t n = (int32_t)(r * r * 0.68f);
+    float x = 1.0f, y = 0.0f;
+    int32_t k;
+    if (a_ < 0.02f || cy + r + 9.0f < (float)y0 || cy - r - 5.0f > (float)(y0 + rows) || cx + r < -9.0f || cx - r > (float)W + 9.0f)
         return;
-    for (y = ya; y < yb; y++)
-        for (x = xa; x < xb; x++) {
-            const float dx = ((float)x + 0.5f - cx) * ir, dy = ((float)y + 0.5f - cy) * ir;
-            float u = dx * co + dy * si, w = -dx * si + dy * co, in = 0.0f, band = 0.0f, nx = dx, ny = dy, h = 0.0f, l, sh, d2 = dx * dx + dy * dy;
-            uint16_t *p = &px[(y - y0) * W + x];
-            if (q->left)
-                w = -w;
-            if (q->kind == SH_SNAIL) {               /* the whorl again: small, and one can pick it up */
-                const float rr = fm_sqrtf(d2) + 1e-4f, th = rush_round(fm_fabsf(u), fm_fabsf(w)), a = u >= 0.0f ? (w >= 0.0f ? th : 1.0f - th) : (w >= 0.0f ? 0.5f - th : 0.5f + th), rim = 0.72f + 0.26f * a;
-                float n = fm_logf(rr / rim) * (1.0f / 0.62f) - a + 9.0f;
-                in = (rim - rr) * r + 0.5f;
-                n -= fm_floorf(n);
-                h = 4.0f * n * (1.0f - n);
-                nx = dx / rr * (2.0f * n - 1.0f) * 0.9f + 0.25f * dx;
-                ny = dy / rr * (2.0f * n - 1.0f) * 0.9f + 0.25f * dy;
-                band = fm_clampf((fm_fabsf(n - 0.5f) < 0.16f ? 0.75f : 0.10f) + 0.35f * (1.0f - rr), 0.0f, 1.0f);
-                if (n < 0.10f || n > 0.94f)
-                    h *= 0.6f;
-            } else if (q->kind == SH_FAN) {          /* from its hinge, ribs */
-                const float vx = w + 0.78f, rr = fm_sqrtf(u * u + vx * vx) + 1e-4f, a = u / rr, rib = sine(a * 4.6f), lim = 1.62f + 0.05f * rib;
-                in = vx > 0.05f && fm_fabsf(a) < 0.80f ? fm_minf((lim - rr) * r, (0.80f - fm_fabsf(a)) * rr * r) + 0.5f : 0.0f;
-                h = 0.62f + 0.38f * rib;
-                nx = 0.5f * dx + 0.45f * cosine(a * 4.6f) * co;
-                ny = 0.5f * dy + 0.45f * cosine(a * 4.6f) * si;
-                band = fm_clampf(0.5f + 0.5f * sine(rr * 2.6f), 0.0f, 1.0f) * 0.7f;
-            } else if (q->kind == SH_COCKLE) {
-                const float vx = w * 1.22f, e = u * u + vx * vx, g = fm_sqrtf(u * u + (vx - 0.55f) * (vx - 0.55f));
-                in = (1.0f - e) * r * 0.5f + 0.5f;
-                h = 0.72f + 0.28f * sine(g * 5.5f);
-                band = 0.55f * fm_clampf(sine(g * 1.7f + 0.2f), 0.0f, 1.0f) + 0.2f;
-                nx = dx * 0.85f;
-                ny = dy * 0.85f;
-            } else if (q->kind == SH_TURRET) {       /* long, and wound up to a point */
-                const float along = (u + 0.95f) * (1.0f / 1.9f), wide = 0.44f * (1.0f - along), n = along * 6.0f + 0.35f * w * 3.0f, f = n - fm_floorf(n);
-                in = along > 0.0f && along < 1.0f ? (wide - fm_fabsf(w)) * r + 0.5f : 0.0f;
-                h = 0.45f + 0.55f * 4.0f * f * (1.0f - f);
-                nx = -si * w / (wide + 0.03f) * (q->left ? -1.0f : 1.0f) * 0.9f;
-                ny = co * w / (wide + 0.03f) * (q->left ? -1.0f : 1.0f) * 0.9f;
-                band = f < 0.35f ? 0.8f : 0.15f;
-            } else if (q->kind == SH_STAR) {
-                const float rr = fm_sqrtf(d2) + 1e-4f, th = rush_round(fm_fabsf(u), fm_fabsf(w)), a = u >= 0.0f ? (w >= 0.0f ? th : 1.0f - th) : (w >= 0.0f ? 0.5f - th : 0.5f + th), f = a * 5.0f - fm_floorf(a * 5.0f), g = fm_fabsf(f - 0.5f) * 2.0f, lim = 0.34f + 0.62f * g * g * g;
-                in = (lim - rr) * r * 0.55f + 0.5f;
-                h = 0.55f + 0.45f * g;
-                nx = dx * 0.7f;
-                ny = dy * 0.7f;
-                band = 0.75f + 0.25f * (float)((ahash((int32_t)(u * 9.0f + 50.0f), (int32_t)(w * 9.0f + 50.0f), 3u) & 3u) == 0u ? -1.6f : 1.0f);
-            } else {                                 /* a piece of a bottle, worn round */
-                const float e = u * u * 0.7f + w * w * 1.5f + 0.35f * u * w;
-                in = (1.0f - e) * r * 0.5f + 0.5f;
-                h = 0.8f;
-                nx = dx;
-                ny = dy;
-            }
-            {                                        /* its shadow, a little to the right and below */
-                const float ex = dx - 0.17f, ey = dy - 0.20f, e = 1.0f - (ex * ex + ey * ey) * (q->kind == SH_TURRET ? 1.0f : 1.08f);
-                sh = q->kind == SH_TURRET ? 0.0f : fm_clampf(e * 1.6f, 0.0f, 0.42f) * a_;
-            }
-            if (sh > 0.0f && in < 1.0f)
-                *p = (uint16_t)mix565(*p, 0u, (uint32_t)(int32_t)(32.0f * sh));
-            if (in <= 0.0f)
-                continue;
-            in = fm_minf(in, 1.0f) * a_;
-            l = fm_clampf(0.66f + 0.26f * h - 0.34f * nx - 0.42f * ny, 0.25f, 1.22f);
+    if (q->kind != SH_TURRET && q->kind < SH_STAR)
+        for (k = 0; k < 18; k++) {                   /* its shadow, a little to the right and below */
+            const float at = 0.034f * (float)k - 0.16f, ex = r * (0.13f + 0.95f * cosine(at)), ey = r * (0.15f + 0.95f * sine(at));
+            const uint32_t h = dot_id(k, (int32_t)q->hue);
+            const float t = fm_clampf((a_ * 1.2f - (float)(h >> 24) * (1.0f / 256.0f)) * 5.0f, 0.0f, 1.0f);
+            dab(px, y0, rows, cx + ex, cy + ey, DOT_ROUND, rgb_((h & 256u ? 0.42f : 0.24f) * s[0], (h & 256u ? 0.24f : 0.30f) * s[1], 0.52f * s[2]), (uint32_t)(int32_t)(32.0f * t));
+        }
+    for (k = 0; k < n; k++) {                        /* its own dots, as a sunflower's seeds are */
+        const float rr = fm_sqrtf(((float)k + 0.5f) / (float)n), dx = x * rr, dy = y * rr, py = cy + dy * r;
+        const uint32_t h = dot_id(k, (int32_t)q->hue + 300);
+        float l, band, in, t, R, G, B;
+        const float x1 = x * -0.737369f - y * 0.675490f;
+        y = x * 0.675490f + y * -0.737369f;
+        x = x1;
+        if (py < (float)y0 - 2.0f || py > (float)(y0 + rows) + 2.0f)
+            continue;
+        t = fm_clampf((a_ * 1.2f - (float)(h >> 24) * (1.0f / 256.0f)) * 5.0f, 0.0f, 1.0f);
+        if (t <= 0.03f)
+            continue;
+        in = shell_at(q, dx, dy, co, si, &l, &band);
+        if (in <= 0.4f)
+            continue;
+        {
+            const float *f = DSAND[h >> 8 & 7u], m = 0.55f * lit;
             if (q->kind == SH_GLASS) {
-                *p = (uint16_t)mix565(*p, rgb_(0.35f * l * s[0], 0.80f * l * s[1], 0.66f * l * s[2]), (uint32_t)(int32_t)(24.0f * in));
-                continue;
+                l = dx + dy < -0.55f ? 1.25f : l * (0.80f + 0.25f * rr);          /* (light goes through it, and out at the rim) */
+                R = 0.20f * l * l;
+                G = 0.86f * l;
+                B = 0.62f * l;
+            } else if (q->kind == SH_STAR) {         /* (red, or purple) */
+                const float *z = STAR[q->hue & 1u], w = 1.0f - band;
+                R = l * (z[0] + (1.0f - z[0]) * w);
+                G = l * (z[1] + (0.8f - z[1]) * w);
+                B = l * (z[2] + (0.6f - z[2]) * w);
+            } else {
+                R = l * ((float)c[0] + ((float)c[3] - (float)c[0]) * band) * (1.0f / 255.0f);
+                G = l * ((float)c[1] + ((float)c[4] - (float)c[1]) * band) * (1.0f / 255.0f);
+                B = l * ((float)c[2] + ((float)c[5] - (float)c[2]) * band) * (1.0f / 255.0f);
             }
-            *p = (uint16_t)mix565(*p, rgb_(l * s[0] * ((float)c[0] + ((float)c[3] - (float)c[0]) * band) * (1.0f / 255.0f), l * s[1] * ((float)c[1] + ((float)c[4] - (float)c[1]) * band) * (1.0f / 255.0f), l * s[2] * ((float)c[2] + ((float)c[5] - (float)c[2]) * band) * (1.0f / 255.0f)), (uint32_t)(int32_t)(32.0f * in));
+            dab(px, y0, rows, cx + dx * r, py, DOT_SMALL, rgb_(R * s[0] + f[0] * m, G * s[1] + f[1] * m, B * s[2] + f[2] * m), (uint32_t)(int32_t)(32.0f * t));
         }
+    }
 }
-static void step_draw(uint16_t *px, int32_t y0, int32_t rows, const step_t_ *q)          /* a foot has been here: a heel, a ball, toes. The side towards the light is dark, the other light */
+static void step_draw(uint16_t *px, int32_t y0, int32_t rows, const step_t_ *q)          /* a foot has been here: a heel, a ball, toes, a dot for each */
 {
-    static const float AT[7][3] = {{-6.6f, 0.0f, 3.3f}, {-2.0f, 0.9f, 2.5f}, {3.2f, 0.3f, 4.2f}, {8.4f, -2.7f, 1.7f}, {8.8f, -0.4f, 1.3f}, {8.2f, 1.6f, 1.2f}, {7.2f, 3.2f, 1.0f}};
-    const float cx = q->x - (float)H_.ix, cy = q->y;
-    int32_t x, y;
+    static const float AT[14][2] = {{-9.4f, 0.0f}, {-7.6f, -1.9f}, {-7.6f, 1.9f}, {-5.4f, 0.2f}, {-2.6f, 1.6f}, {0.2f, 1.8f}, {2.8f, -1.6f}, {3.2f, 1.6f}, {5.4f, -3.2f}, {5.6f, 0.2f}, {10.2f, -3.8f}, {10.6f, -0.9f}, {9.6f, 1.5f}, {8.0f, 3.6f}};
+    const float cx = q->x - H_.x, cy = q->y, *s = H_.sun;
     uint32_t i;
-    for (y = clamp_((int32_t)cy - 8, y0, y0 + rows); y < clamp_((int32_t)cy + 9, y0, y0 + rows); y++)
-        for (x = clamp_((int32_t)cx - 13, 0, W); x < clamp_((int32_t)cx + 14, 0, W); x++) {
-            const float u = ((float)x + 0.5f - cx) * q->dir, w = ((float)y + 0.5f - cy) * (q->side ? 1.0f : -1.0f);
-            float in = 0.0f, up_ = 0.0f;
-            uint16_t *p = &px[(y - y0) * W + x];
-            for (i = 0; i < 7u; i++) {
-                const float dx = u - AT[i][0], dy = w - AT[i][1], d = AT[i][2] - fm_sqrtf(dx * dx + dy * dy);
-                in = fm_maxf(in, fm_clampf(d + 0.6f, 0.0f, 1.0f));
-                if (d < 0.4f && d > -1.6f)
-                    up_ = fm_maxf(up_, dx * q->dir + dy * (q->side ? 1.0f : -1.0f) > 0.0f ? 0.6f : 0.0f);
-            }
-            if (in > 0.0f)
-                *p = (uint16_t)mix565(*p, 0u, (uint32_t)(int32_t)(11.0f * in * q->g));
-            else if (up_ > 0.0f)
-                *p = (uint16_t)mix565(*p, 0xFFDFu, (uint32_t)(int32_t)(7.0f * up_ * q->g * K.lit));
-        }
+    if (cy < (float)y0 - 14.0f || cy > (float)(y0 + rows) + 14.0f || cx < -20.0f || cx > (float)W + 20.0f)
+        return;
+    for (i = 0; i < 14u; i++) {
+        const uint32_t h = dot_id((int32_t)i, (int32_t)q->x);
+        const float t = fm_clampf((q->g * 1.3f - (float)(h >> 24) * (1.0f / 256.0f)) * 4.0f, 0.0f, 1.0f);
+        dab(px, y0, rows, cx + 1.22f * AT[i][0] * q->dir, cy + 1.22f * AT[i][1] * (q->side ? 1.0f : -1.0f), i > 10u ? DOT_SMALL : DOT_ROUND, rgb_((h & 256u ? 0.50f : 0.34f) * s[0], (h & 256u ? 0.30f : 0.34f) * s[1], (h & 512u ? 0.62f : 0.50f) * s[2]), (uint32_t)(int32_t)(32.0f * t));
+    }
 }
-#define MEAN(a_, b_) (((a_) & (b_)) + ((((a_) ^ (b_)) & 0xF7DEu) >> 1))
+#define DX_ 5                                        /* how far apart they are: across (the sea's are longer: 6), and down */
+#define DY_ 4
 static OWN_FN void shore_band(uint16_t *px, int32_t y0, int32_t rows)
 {
-    uint16_t last[W] __attribute__((aligned(4)));
-    int32_t x, y, ox;
-    uint32_t i;
-    float lo;
-    H_.ix = (int32_t)fm_floorf(H_.x);
-    ox = H_.ix & 1;                                  /* (the dots worked out are the beach's own) */
-    for (y = 0; y <= rows; y += 2) {
-        uint16_t *o = y < rows ? px + y * W : last;
-        shore_row(o, y0 + y, ox);
-        for (x = ox; x < W - 2; x += 2)
-            o[x + 1] = (uint16_t)MEAN(o[x], o[x + 2]);
-        if (ox)
-            o[0] = o[1];
-        else
-            o[W - 1] = o[W - 2];
-        if (y) {
-            const uint32_t *a = (const uint32_t *)(const void *)(px + (y - 2) * W), *b = (const uint32_t *)(const void *)o;
-            uint32_t *m = (uint32_t *)(void *)(px + (y - 1) * W);
-            for (x = 0; x < W / 2; x++)
-                m[x] = (a[x] & b[x]) + (((a[x] ^ b[x]) & 0xF7DEF7DEu) >> 1);
-        }
+    const float *s = H_.sun, x0 = H_.x;
+    const uint32_t sand_ = rgb_(0.74f * s[0], 0.60f * s[1], 0.50f * s[2]), wet_ = rgb_(0.54f * s[0], 0.44f * s[1], 0.52f * s[2]), sea_ = rgb_(0.06f * s[0], 0.36f * s[1], 0.52f * s[2]), far_ = rgb_(0.05f * s[0], 0.20f * s[1], 0.44f * s[2]);
+    const int32_t c0 = (int32_t)fm_floorf(x0) / DX_ - 1, c1 = c0 + W / DX_ + 3, d0 = (int32_t)fm_floorf(x0) / 6 - 1, d1 = d0 + W / 6 + 3;
+    int32_t x, y, i, j;
+    uint32_t k;
+    for (x = 0; x < W; x += 2) {                     /* what is under them all: hardly seen */
+        const uint32_t q = (uint32_t)((x + (int32_t)fm_floorf(x0)) >> 1) & (HC - 1u);
+        const int32_t e = clamp_((int32_t)H_.edge[q] - y0, 0, rows), w = clamp_((int32_t)H_.reach[q] - y0, e, rows), f = clamp_((int32_t)H_.edge[q] - 70 - y0, 0, e);
+        uint32_t *o = (uint32_t *)(void *)(px + x);
+        for (y = 0; y < f; y++, o += W / 2)
+            *o = far_ | far_ << 16;
+        for (; y < e; y++, o += W / 2)
+            *o = sea_ | sea_ << 16;
+        for (; y < w; y++, o += W / 2)
+            *o = wet_ | wet_ << 16;
+        for (; y < rows; y++, o += W / 2)
+            *o = sand_ | sand_ << 16;
     }
-    for (x = 0, lo = 999.0f; x < HC; x++)
-        lo = fm_minf(lo, H_.edge[x]);
-    for (y = fm_clampf(lo - 6.0f, 0.0f, 999.0f) > (float)y0 ? clamp_((int32_t)lo - 6 - y0, 0, rows) : 0; y < rows; y++) {                     /* the sand has a grain: each dot of the beach its own */
-        uint16_t *p = px + y * W;
-        for (x = 0; x < W; x++) {
-            const uint32_t w = (uint32_t)(x + H_.ix), h = (w * 40503u ^ (uint32_t)(y0 + y) * 30011u) * 2654435769u >> 27;
-            if (h < 13u && (float)(y0 + y) > H_.edge[w >> 1 & (HC - 1u)] - 6.0f)
-                p[x] = (uint16_t)mix565(p[x], h == 7u ? 0xFFFFu : 0u, h == 7u ? 4u : 1u + (h & 3u));
+    for (j = (y0 - 5) / DY_; j <= (y0 + rows + 4) / DY_; j++)          /* the sand's */
+        for (i = c0; i < c1; i++) {
+            const uint32_t h = dot_id(i, j + 500);
+            const float wx = (float)(i * DX_) + (j & 1 ? 2.5f : 0.0f) + (float)(h & 15u) * 0.16f, sy = (float)(j * DY_) + (float)(h >> 4 & 15u) * 0.16f, sx = wx - x0;
+            const uint32_t q = (uint32_t)((int32_t)wx >> 1) & (HC - 1u);
+            if (sx < -3.0f || sx > (float)W + 3.0f || sy < (float)y0 - 3.0f || sy > (float)(y0 + rows) + 3.0f || sy < H_.edge[q] - 4.0f)
+                continue;
+            dab(px, y0, rows, sx, sy, h & 0x6000u ? DOT_LARGE : DOT_ROUND, shore_at(q, sx, sy, (int32_t)wx, h), 32u);
         }
-    }
-    for (i = 0; i < HF; i++)
+    for (i = 0; i < (int32_t)HF; i++)
         if (H_.ft[i].on)
             step_draw(px, y0, rows, &H_.ft[i]);
-    for (i = 0; i < HN; i++)
-        if (H_.sh[i].on)
-            shell_draw(px, y0, rows, &H_.sh[i]);
-    for (i = 0; i < (uint32_t)(rows * W) / 2u; i++) {
-        uint32_t *o = (uint32_t *)(void *)px + i;
+    for (k = 0; k < HN; k++)
+        if (H_.sh[k].on)
+            shell_draw(px, y0, rows, &H_.sh[k]);
+    for (i = d0; i < d1; i++) {                      /* the sea's: so far back from its edge */
+        for (j = 0; j < 2; j++) {
+            const float at = (float)(i * 6) + (j ? 3.0f : 0.0f), e = H_.edge[(uint32_t)((int32_t)at >> 1) & (HC - 1u)];
+            int32_t n = (int32_t)((e - (float)(y0 + rows) - 6.0f) * (1.0f / (2.0f * DY_))) - 1;
+            for (n = n < 0 ? 0 : n; ; n++) {
+                const uint32_t h = dot_id(i, n * 2 + j + 9000);
+                const float wx = at + (float)(h & 15u) * 0.18f, v = (float)((n * 2 + j) * DY_) + (float)(h >> 4 & 15u) * 0.16f, sy = e - v, sx = wx - x0;
+                if (sy < (float)y0 - 7.0f)
+                    break;
+                if (sx < -4.0f || sx > (float)W + 4.0f || sy < (float)y0 - 3.0f || sy > (float)(y0 + rows) + 3.0f)
+                    continue;
+                dab(px, y0, rows, sx, sy, v < 9.0f ? DOT_LARGE : h & 0x6000u ? DOT_DAB : DOT_LARGE, shore_at((uint32_t)((int32_t)wx >> 1) & (HC - 1u), sx, sy, (int32_t)wx, h), 32u);
+            }
+        }
+    }
+    for (k = 0; k < (uint32_t)(rows * W) / 2u; k++) {
+        uint32_t *o = (uint32_t *)(void *)px + k;
         *o = (*o >> 8 & 0x00FF00FFu) | (*o & 0x00FF00FFu) << 8;
     }
 }
-#undef MEAN
 #undef H_

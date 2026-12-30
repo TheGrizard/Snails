@@ -230,7 +230,7 @@ static void shadow_over(uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y;
     const float h = F.tall, ih = 1.0f / fm_maxf(h, 4.0f);
-    if (F.strong < 0.015f)
+    if (F.strong < 0.015f || K.world == W_SHORE)          /* (there it is painted: shore_shade) */
         return;
     for (y = y0; y < y0 + rows; y++) {
         const float up_ = (F.y - (float)y) * ih;                 /* 0 at the feet, 1 at the top of the head */

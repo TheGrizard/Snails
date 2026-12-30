@@ -71,8 +71,9 @@ lines of a flow past a disc. Somebody is a patch where cuts are narrower: tall a
 6.5 s, only where the path bends enough, with its shadow away from the moon; every 13 to 26 s at most. Trunks within three units close up, black, as they
 pass: white cuts going by there flickered.
 
-*Shore* (shore.h): how far the water is, how far it has been and how long ago, for every other column; and from that, a dot in four, sand, wet sand, water by its depth, the light in it and the foam (both from
-one small world of cells, 64 x 64). The shells and the footprints are drawn over, dot by dot. Its sound (surf.h) goes by the same breath.
+*Shore* (shore.h): how far the water is, how far it has been and how long ago, for every other column. It is painted in dots, about 4,500 of them, each with one colour worked out at its middle (sand, wet sand,
+water by its depth, light, foam: the last two from one small world of cells, 64 x 64) and then pushed towards a purer one, so that neighbours come to the colour that was meant. Four brushes, ready made at sixteen
+places within a dot of the screen, so that they move smoothly. The sand's dots lie still, the sea's are counted back from its edge; shells, footprints and shadow are dots too. Its sound (surf.h) goes by the same breath.
 
 *Lift* (lift.h): the lift is drawn once, light and dark only, a byte a dot; then only the number, the doors and what is behind them are worked out, each floor asked for a dot at a time. The sound
 (muzak.h) leads: going, stopping, its doors opening, open, shutting.
