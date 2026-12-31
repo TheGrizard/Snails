@@ -21,6 +21,7 @@ static LK_POOL struct {
     /* the film */
     uint32_t round_, hold;               /* a hole that is round; and in the maze we stand still, until what we came out of hangs on its wall */
     float sx, sy, small, dive, near_z;                /* where on the screen it hangs, and how large (of the screen) */
+    float open;
     uint32_t on, stay, quick, cover, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
     float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */

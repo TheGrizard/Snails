@@ -8,6 +8,7 @@ enum { W_LIDS, W_TRAILS, W_SAND, W_MAZE, W_RAIN, W_WOOD, W_SUNKEN, W_ALOFT, W_TI
 void look_init(void);
 uint32_t look_world(uint32_t seed);
 void look_pick(int world);                         /* always this one; -1: the shell's own. Set once before look_init */
+void look_cover(void);                   /* after look_pick, before the first frame: the book first, that opens */
 #define LOOK_FILM (-2)                              /* look_pick: all of them, one into another */
 void look_cut(void);                               /* the same, and at once: a dip to black, and there it is */
 void look_next(void);                              /* REC, where PICTURE is AUTO: the next one, now */

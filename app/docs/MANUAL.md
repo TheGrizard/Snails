@@ -6,7 +6,7 @@ Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. Y
 
 ## The controls
 
-- Switched on, it is a **book** with its name on the cover. It opens, some pages turn, and from one of them you go in. (That is with PICTURE and SOUND at AUTO, as it comes.)
+- Switched on, it is a **book** with its name on the cover. It opens, some pages turn, and from one of them you go in. (That is with PICTURE at AUTO, as it comes. If you have chosen a picture, the book opens on to that.)
 - **REC**, there, takes you on: the next place and the next sound, at once. With a PICTURE and a SOUND of your own choosing, it grows a new shell instead. The one playing dissolves over a couple of seconds, the new one rises out of the quiet and its
   name shows for a moment. No two are the same, and a shell you leave behind is gone.
 - **PLAY** stops the sound with a slow breath out, and starts it again from where it was.

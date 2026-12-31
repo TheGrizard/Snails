@@ -50,6 +50,26 @@ int main(void)
         }
         CHECK(shut > 25 * 5 && shut < 25 * 10 && K.world == W_BOOK && M.book.shut <= 0.0f, "it doesn't begin with a book, shut, that opens (%u)", shut);
     }
+    {                                                /* and so it is where a picture was chosen, and kept: the book first, and then on to that, which stays; and AUTO's picture with a sound of its own */
+        static const uint8_t KEPT[5] = {W_LIDS, W_SAND, W_MAZE, W_WATCH, W_BOOK};
+        uint32_t f, k, y;
+        for (k = 0; k < 6; k++) {
+            uint32_t shut = 0, open_ = 0, there = 0;
+            const uint32_t w = k < 5 ? KEPT[k] : W_BOOK;
+            F.on = 0u;
+            look_init(); look_pick(k < 5 ? (int)w : LOOK_FILM); look_cover(); snail_sound(SOUND_EDEN); snail_init(177u + k); snail_play(1);
+            for (f = 0; f < 25 * 16; f++) {
+                for (seed = 0; seed < 7; seed++) snail_render(lr, 256, 1.0f);
+                snail_view(&v);
+                look_frame(&v, 0.04f);
+                for (y = 0; y < LOOK_W; y += 30) look_band(px, y, 30);
+                if (K.world == W_BOOK) { if (M.book.shut > 0.0f) shut++; else open_++; }
+                there = K.world == w ? there + 1u : 0u;
+                if (!f) CHECK(K.world == W_BOOK && M.book.shut > 0.0f, "switched on with picture %u kept, it isn't the book, shut", w);
+            }
+            CHECK(shut > 25 * 5 && shut < 25 * 10 && open_ > 20 && there > 25 * 3, "picture %u kept: shut %u, open %u, there %u", w, shut, open_, there);
+        }
+    }
     printf("the film: %u cuts in half an hour (melted %u, in the dark %u, through a window %u, seen to be a picture %u; and walked on %u; turned over like a page %u; into a picture %u times, and %u came to hang on a wall); a picture on the maze's wall for %.0f s\n", cuts, ways[0], ways[1], ways[2], ways[3], ways[4], ways[5], dives, hung, pics / 23.0);
     for (seed = 0; seed < NWORLD; seed++) if (!seen[seed]) printf("(picture %u never came)\n", seed);
     CHECK(cuts > 20 && ways[0] && ways[1] && ways[2] && ways[5], "the film doesn't cut");

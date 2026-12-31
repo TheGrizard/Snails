@@ -10,7 +10,7 @@ static float out[512];
 static uint16_t px[LOOK_W * LOOK_W];
 static uint32_t rgba[LOOK_W * LOOK_W];
 static view_t v;
-EX(start) void start(uint32_t seed) { snail_init(seed); look_init(); }   /* pick, sound and fx first */
+EX(start) void start(uint32_t seed) { snail_init(seed); look_init(); look_cover(); }   /* pick, sound and fx first */
 EX(melt) int melt(uint32_t seed) { return snail_melt(seed); }
 EX(melting) int melting(void) { return snail_melting(); }
 EX(sounds) int sounds(void) { return snail_sounds(); }

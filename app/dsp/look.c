@@ -2972,13 +2972,15 @@ uint32_t look_world(uint32_t seed)                  /* (the lids are the owner's
     return DEAL[((seed * 2654435769u) >> 13) & 15u];
 }
 
-static uint32_t wanted(uint32_t seed) { return F.on || F.stay ? F.world : K.pick >= 0 ? (uint32_t)K.pick : look_world(seed); }
+static uint32_t wanted(uint32_t seed) { return F.open > 0.0f ? (uint32_t)W_BOOK : F.on || F.stay ? F.world : K.pick >= 0 ? (uint32_t)K.pick : look_world(seed); }
 static COLD_FN void born(uint32_t seed)
 {
     uint32_t i;
     if (F.on && K.world == W_WATCH && K.seed == seed)
         watch_keep();
     if (K.seed != seed) {
+        if (K.seed)
+            F.open = 0.0f;                           /* (REC, while it was still opening: on with it) */
         F.kept.ok = 0u;
         F.over = 0u;
         F.phase = F_LIVE;
@@ -3049,6 +3051,8 @@ COLD_FN void look_frame(const view_t *v, float dt)
     uint32_t want, change;
     dt = fm_minf(dt, 0.12f);
     still_on();
+    if (F.open > 0.0f && K.seed && (K.world != W_BOOK || M.book.shut <= 0.0f))
+        F.open -= dt;                                /* (it lies open a moment, and then it is the picture that was chosen) */
     want = wanted(v->shell->seed);
     ease(&K.rest, snail_playing() ? 0.0f : 1.0f, dt * 2.2f);
     if (v->shell->seed != K.seed && (K.rest + v->vol < 0.05f || !K.seed))        /* another shell: taken up in the dark */
@@ -3193,6 +3197,9 @@ void look_band(uint16_t *px, uint32_t y0, uint32_t rows)
     } else if (still.ok && F.g > 0.02f && (F.phase != F_LIVE || F.linger > 0.0f))
         still_over(px, (int32_t)y0, (int32_t)rows);
 }
+/* Switched on, it is always the book, shut, with its name on it, and it opens; also where a picture was chosen and kept: then on to that. (The owner's: "I thought we were going to have a book cover on
+ * boot up". It had only been so at AUTO, and what was picked once is remembered.) After look_pick, before the first frame */
+COLD_FN void look_cover(void) { F.open = F.on || K.seed ? 0.0f : 1.6f; }
 COLD_FN void look_pick(int world)
 {
     const uint32_t on = world == LOOK_FILM;
@@ -3204,6 +3211,8 @@ COLD_FN void look_pick(int world)
     }
     F.on = on;
     F.cover = on && !K.seed;                         /* (switched on: a book, shut) */
+    if (K.seed && K.pick != (on ? -1 : world))
+        F.open = 0.0f;
     F.stay = 0u;
     if (!on)
         F.phase = F_LIVE, F.linger = 0.0f;

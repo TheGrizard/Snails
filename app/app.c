@@ -320,6 +320,7 @@ void app_init(void)
     ui.saved = set.seed != 0u;
     i = set.seed ? set.seed : fresh_seed();
     chosen(i);
+    look_cover();
     if (!set.home)
         set.home = i;
     snail_init(i);
@@ -955,13 +956,7 @@ static void draw(const view_t *v, float dt)
 
 void app_ui_init(void)
 {
-    static uint8_t once;
-    look_init();
-    if (!once) {
-        once = 1;
-        if (set.picture != P_AUTO)           /* (there it is on the cover) */
-            words("SNAILS", 4500u);
-    }
+    look_init();                             /* (its name is on the cover) */
     ui.last = plat_ms();
     ui.dt = 0.034f;
 }
