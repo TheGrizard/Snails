@@ -822,7 +822,7 @@ static void shelled(lamp_t *t)
     }
     t->n = (uint8_t)NCORNER;
 }
-static COLD_FN void lamp_put(uint32_t i, float near_, float far_)              /* it stands somewhere between so near and so far, where we may well come */
+static OWN_FN void lamp_put(uint32_t i, float near_, float far_)              /* it stands somewhere between so near and so far, where we may well come */
 {
     lamp_t *t = &M.maze.lamp[i];
     uint32_t n, k, d;
@@ -1549,7 +1549,7 @@ static int over(int32_t x, int32_t y, float z)       /* is the wall over a doorw
                 return 1;
     return 0;
 }
-static COLD_FN void glow_dot(float cx, float cy, float r, float z, float strong, uint32_t id, uint32_t image)
+static OWN_FN void glow_dot(float cx, float cy, float r, float z, float strong, uint32_t id, uint32_t image)
 {
     int32_t x0 = (int32_t)(cx - r), y0 = (int32_t)(cy - r), x1 = (int32_t)(cx + r) + 1, y1 = (int32_t)(cy + r) + 1, x, y;
     float k = 1.0f / (r * r + 0.01f);

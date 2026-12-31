@@ -259,7 +259,7 @@ static void sizes(void)
 typedef struct { float o[3], d[3]; } wray_t;
 typedef struct { float t, n[3]; uint32_t shade, thing; } whit_t;
 /* the nearest thing along a line; or (any) whether there is one at all before h->t */
-static COLD_FN int things(const wray_t *y, whit_t *h, int any)
+static OWN_FN int things(const wray_t *y, whit_t *h, int any)
 {
     uint32_t i, j;
     int found = 0;

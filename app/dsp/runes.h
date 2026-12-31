@@ -264,7 +264,7 @@ static void stones(void)
 }
 
 /* ---- the strings nobody plays ---- */
-static COLD_FN float sweet(int32_t st)                                /* how gladly this step sits with the ground: 1 the octave and the fifth .. 0.25 */
+static OWN_FN float sweet(int32_t st)                                /* how gladly this step sits with the ground: 1 the octave and the fifth .. 0.25 */
 {
     static const float GOOD[6] = {0.0f, 0.584963f, 0.415037f, 0.321928f, 0.263034f, 0.736966f};
     float f = step_lg(S(), st), is = 0.25f;

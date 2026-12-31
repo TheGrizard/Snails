@@ -47,7 +47,7 @@ static const struct { const round_t *p; uint32_t n; } ROUND[8] = {
     OF_(ARMOUR), OF_(STAG), OF_(CLOCK_), OF_(BEAR), OF_(CHAIR), OF_(ARMOUR), OF_(STAG), OF_(FOX),
 #undef OF_
 };
-static COLD_FN void round_draw(uint16_t *px, int32_t y0, int32_t rows, const odd_t *t, const uint16_t *flat)
+static OWN_FN void round_draw(uint16_t *px, int32_t y0, int32_t rows, const odd_t *t, const uint16_t *flat)
 {
     /* what each is made of: its colour; how much light it has where it faces away; how much more where it faces the light; and how it shines */
     static const uint8_t OF[NROUND_OF][6] = {{205, 212, 225, 44, 150, 235}, {34, 28, 26, 90, 120, 200}, {150, 98, 58, 62, 200, 0}, {158, 100, 60, 60, 190, 50}, {236, 214, 170, 80, 190, 30}, {240, 190, 96, 56, 160, 220}, {176, 46, 38, 56, 190, 70}, {236, 124, 52, 66, 200, 0}, {250, 236, 206, 90, 180, 0}, {200, 34, 38, 60, 200, 0}};

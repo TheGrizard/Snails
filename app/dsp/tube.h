@@ -220,7 +220,7 @@ static void tube_wall(void)
 /* ---------------------------------------------------------- the prints --- */
 /* One foot, on the floor. The floor is kept, wax and all, by itself (B_.floor): what is trodden on it stays, and wears away a dot at a time. x, y: on the screen; way: which way it points,
  * in turns; side: -1 the left; kind: a shoe, a heel, a bare foot, a boot, a child's, a paw */
-static COLD_FN void trodden(float x, float y, float way, float side, uint32_t kind, uint32_t c, float size, uint32_t light)
+static OWN_FN void trodden(float x, float y, float way, float side, uint32_t kind, uint32_t c, float size, uint32_t light)
 {
     static const float SOLE[6][6] = {{4.6f, 2.5f, 1.1f, 3.0f, 1.9f, 5.0f}, {3.6f, 2.0f, 1.2f, 1.0f, 0.9f, 5.2f}, {3.9f, 2.3f, 0.9f, 1.9f, 1.6f, 4.6f}, {5.2f, 3.1f, 1.0f, 3.0f, 2.6f, 5.4f}, {3.3f, 1.8f, 0.8f, 1.8f, 1.4f, 3.5f}, {2.1f, 2.3f, 0.0f, 0.0f, 0.0f, 0.0f}};      /* the front of it: half its length, its width, how far on; the heel: and how far back */
     const float s = size * (0.55f + 0.75f * (y - EDGE) * (1.0f / (float)FLOOR)), co = cosine(way), si = sine(way), r = 9.5f * s;
@@ -307,7 +307,7 @@ static void enter(void)                              /* somebody comes down to w
     b->tx = 18.0f + 204.0f * unit();
     b->ty = span_(EDGE + 16.0f, EDGE + 46.0f);
 }
-static COLD_FN void walkers_on(float dt)
+static OWN_FN void walkers_on(float dt)
 {
     uint32_t i, busy = 0u;
     for (i = 0; i < NWALK; i++) {

@@ -359,7 +359,7 @@ static ear_t head(float hz, float side)
     return e;
 }
 /* as osc_run, each ear its own moment of the wave; the lateness itself glides, for a sound that moves */
-static COLD_FN void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, float *L, float *R)
+static OWN_FN void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, float *L, float *R)
 {
     uint32_t i, ph = o->ph, pl, pr;
     float l = o->l, r = o->r, dl = o->dl, dr = o->dr;
@@ -1697,7 +1697,7 @@ static struct { float t, blur, g, was; uint32_t left, born; } me = {0.0f, 0.0f, 
 static float deeper(void) { return E.want == 2u || E.state == SWAP || me.g < 1.0f ? me.blur : me.blur * me.blur; }
 /* The vast: what the room gives back goes on into four far longer mirrors, all slowly moving, so it swells up after the
  * sound instead of following it, for eight seconds to most of a minute (SIZE). */
-static COLD_FN void vast(const float *il, const float *ir, float *L, float *R, float amt)
+static OWN_FN void vast(const float *il, const float *ir, float *L, float *R, float amt)
 {
     static float y[4][N];
     float rt = 8.0f * fm_exp2f(2.5f * fm_maxf(E.fxk[FX_SIZE], 0.95f * me.blur)), in0 = E.vh[0], in1 = E.vh[1], lev = amt * 5.6f / fm_sqrtf(1.0f + rt * 0.16f);
@@ -1897,7 +1897,7 @@ void snail_place(uint32_t i, float side, float front, float dist)
 }
 typedef struct { uint32_t ph, ph2, late_l, late_r; float l, r, f, side, front, dist, on, lp[2], t; } place_t;
 static place_t stood[NPLACE];
-static COLD_FN void places(void)
+static OWN_FN void places(void)
 {
     static const int8_t STEP[NPLACE] = {0, 4, 2, 7, 5, 9};
     uint32_t i, k, heard = 0;
