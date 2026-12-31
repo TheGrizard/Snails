@@ -41,7 +41,7 @@ typedef struct {
 } night_t;
 #else
 #define Q one.night
-static void night_tune(void)                                 /* a waltz: down in the first bar, up in the second, the first again, and home. 127: nothing */
+static COLD_FN void night_tune(void)                                 /* a waltz: down in the first bar, up in the second, the first again, and home. 127: nothing */
 {
     static const int8_t MINOR[7] = {0, 2, 3, 5, 7, 8, 11};
     static const uint8_t BEATS[5] = {7, 5, 7, 4, 3};         /* (which of the three are played) */
@@ -113,7 +113,7 @@ static void thud(float hz, float a, float tau, float side, float far_, float wai
             return;
         }
 }
-static void night_born(void)
+static COLD_FN void night_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

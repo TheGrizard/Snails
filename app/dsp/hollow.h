@@ -51,7 +51,7 @@ static void hollow_next(void)
     Q.rooms++;
     bursts += Q.room == R_HALL;
 }
-static void hollow_born(void)
+static COLD_FN void hollow_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

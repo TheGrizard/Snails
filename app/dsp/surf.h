@@ -2,7 +2,9 @@
 /* SHORE (part of snail.c): the sea, and one breathes with it (shore.h is what is seen). (The owner's: "waves washing up on a beach ... could wash up shells?")
  *
  *   WAVES   the breath is a wave. As it goes in it comes, from one side: low at first, and further off, then nearer and brighter; it turns; and as it goes out it draws back over the sand, finer and
- *           finer. Far out there are others, that keep no time. All of it is soft: "breathing wind" was once too loud here, and this is the same thing with a reason
+ *           finer. Far out there are others, that keep no time. All of it is soft: "breathing wind" was once too loud here, and this is the same thing with a reason.
+ *           ("Very low bit rate, like a bad mp3; the waves are very rough": it was plain white noise at 11 kHz, all of it one. Now it is pink, at 22, and a wave is three swells over one another, each
+ *           a little later than the last, on its own side, opening and shutting by itself; and the fine of it a mist of its own over that)
  *   SHELLS  notes, like something of glass or shell touched with a finger: a few to a wave, while it comes, going down as it goes out. Each one is a shell on the sand
  *   SUN     two or three warm notes held under it all, that change with every fourth wave; and lowest of all one in each ear, the beat apart */
 #ifdef TYPES
@@ -11,12 +13,12 @@ typedef struct {
     struct { uint32_t ph[3], inc[3]; float a[3], now[3], l, r, wait; } v[NSHN];
     struct { uint32_t ph[4], inc[4]; float g, to, now, side; } w[4];           /* the held notes: two chords of two, one going as the other comes */
     uint32_t noise, waves, set, lph[2], left_, was_in;
-    float lp[2][3], far_[2][2], nowl, nowr, cutl, cutr, side, put_t, deg, fizz, sway, low, hiss, farg;
+    float pink[2][3], sw[3][2][2], late[3], g[3][2], cut[3], mist[2][3], deepest[2], mg[2], mto[2], far_[2][2], tilt[3], vary[3], side, put_t, deg, sway, low, hiss, farg;
     walk_t out[2];
 } surf_t;
 #else
 #define Q one.surf
-static void surf_note(float lg, float vel, float side)
+static COLD_FN void surf_note(float lg, float vel, float side)
 {
     static const float RATIO[3] = {1.0f, 2.756f, 5.404f}, LOUD[3] = {0.60f, 0.105f, 0.022f};
     uint32_t i, best = NSHN;
@@ -46,7 +48,7 @@ static void surf_note(float lg, float vel, float side)
     }
     tell(0u, hz, 0.6f * vel, 2.5f);
 }
-static void surf_sun(void)                                   /* other notes to hold */
+static COLD_FN void surf_sun(void)                                   /* other notes to hold */
 {
     static const uint8_t PAIR_[6][2] = {{0, 4}, {2, 5}, {1, 4}, {0, 3}, {3, 6}, {2, 4}};
     const uint32_t p = die(6);
@@ -64,7 +66,7 @@ static void surf_sun(void)                                   /* other notes to h
         tell(2u, hz, 0.35f, 14.0f);
     }
 }
-static void surf_born(void)
+static COLD_FN void surf_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);
@@ -74,6 +76,12 @@ static void surf_born(void)
     Q.side = die(2) ? 0.5f : -0.5f;
     Q.put_t = 0.5f;
     Q.deg = 7.0f;
+    for (i = 0; i < 3u; i++) {
+        Q.vary[i] = 0.7f + 0.6f * unit();
+        Q.tilt[i] = 0.6f * (2.0f * unit() - 1.0f);
+        Q.cut[i] = 0.03f;
+    }
+    Q.mg[0] = Q.mg[1] = Q.mto[0] = Q.mto[1] = 0.8f;
     for (i = 0; i < 2u; i++)
         Q.lph[i] = rnd();
     surf_sun();
@@ -82,7 +90,7 @@ static OWN_FN void surf(void)
 {
     const shell_t *s = S();
     const float dt = DT * E.rate, tide = E.tide;
-    float cl, cr, gl, gr, x, dl, dr, dcl, dcr, hiss0 = Q.hiss, fg0 = Q.farg;
+    float x;
     uint32_t i, k, n;
     for (i = 0; i < N; i++)
         send_l[i] = send_r[i] = 0.0f;
@@ -101,52 +109,73 @@ static OWN_FN void surf(void)
     } else if (E.tide_ph > 0.6f)
         Q.was_in = 0u;
     x = tide * tide * (3.0f - 2.0f * tide);
-    /* coming, it is low and full, and opens; going, it is less, and only the fine of it is left */
-    gl = faded(0u, 0.020f + (Q.sway * 0.175f + (1.0f - Q.sway) * 0.105f) * x);
-    gr = gl * (1.0f + 0.45f * Q.side * (2.0f * tide - 1.0f));
-    gl = gl * (1.0f - 0.45f * Q.side * (2.0f * tide - 1.0f));
-    cl = 0.030f + 0.20f * x * (0.55f + 0.45f * Q.sway);
-    cr = cl * (1.0f + 0.20f * Q.side);
-    cl = cl * (1.0f - 0.20f * Q.side);
-    dl = (gl - Q.nowl) * (1.0f / FN);
-    dr = (gr - Q.nowr) * (1.0f / FN);
-    dcl = (cl - Q.cutl) * (1.0f / FN);
-    dcr = (cr - Q.cutr) * (1.0f / FN);
-    Q.hiss = faded(0u, 0.020f * (1.0f - Q.sway) * tide * (1.0f - 0.4f * tide) * 2.0f);
-    Q.farg = 0.030f * (0.65f + 0.35f * wander(&Q.out[0]));
     {
-        const float dh = (Q.hiss - hiss0) * (1.0f / FN), df = (Q.farg - fg0) * (1.0f / FN);
-        float h = hiss0, f = fg0;
-        for (i = 0; i < N; i++) {
-            float a, b, l, r;
-            Q.noise = Q.noise * 1664525u + 1013904223u;
-            a = (float)(int32_t)Q.noise * (1.0f / 2147483648.0f);
-            Q.noise = Q.noise * 1664525u + 1013904223u;
-            b = (float)(int32_t)Q.noise * (1.0f / 2147483648.0f);
-            Q.nowl += dl;
-            Q.nowr += dr;
-            Q.cutl += dcl;
-            Q.cutr += dcr;
+        static const float LAG[3] = {0.12f, 0.75f, 1.60f}, OPEN[3] = {0.19f, 0.30f, 0.14f};
+        float g0[3][2], dg[3][2], dc[3], h = Q.hiss, dh, f = Q.farg, df, dm[2];
+        for (k = 0; k < 3u; k++) {                           /* three swells: each follows the breath a little later; coming it is low and full, going it is thinner */
+            const float to = x * (0.42f + 0.58f * Q.sway);
+            float side, g;
+            Q.late[k] += (to - Q.late[k]) * (1.0f - fm_expf(-DT / LAG[k]));
+            if (Q.was_in == 1u && x < 0.12f) {               /* (no two waves are alike) */
+                Q.vary[k] += (0.65f + 0.7f * unit() - Q.vary[k]) * 0.02f;
+                Q.tilt[k] += (0.85f * (2.0f * unit() - 1.0f) - Q.tilt[k]) * 0.02f;
+            }
+            side = fm_clampf(Q.tilt[k] + Q.side * (1.6f * tide - 0.8f), -0.8f, 0.8f);
+            g = faded(k & 1u, 0.006f + 0.120f * Q.late[k] * Q.vary[k]);
+            g0[k][0] = Q.g[k][0];
+            g0[k][1] = Q.g[k][1];
+            Q.g[k][0] = g * (1.0f - 0.55f * side);
+            Q.g[k][1] = g * (1.0f + 0.55f * side);
+            dg[k][0] = (Q.g[k][0] - g0[k][0]) * (0.5f / FN);
+            dg[k][1] = (Q.g[k][1] - g0[k][1]) * (0.5f / FN);
+            dc[k] = (0.030f + OPEN[k] * Q.late[k] * (0.7f + 0.3f * Q.vary[k]) - Q.cut[k]) * (0.5f / FN);
+        }
+        Q.hiss = faded(0u, 0.034f * tide * (1.0f - 0.45f * tide) * (1.35f - Q.sway));       /* the fine of it: most as it draws back */
+        Q.farg = 0.060f * (0.65f + 0.35f * wander(&Q.out[0]));
+        dh = (Q.hiss - h) * (0.5f / FN);
+        df = (Q.farg - f) * (0.5f / FN);
+        for (k = 0; k < 2u; k++) {                           /* (it comes and goes, softly, a few times a second) */
+            const float was = Q.mg[k];
+            if (die(24) == 0u)
+                Q.mto[k] = 0.45f + 0.75f * unit();
+            Q.mg[k] += (Q.mto[k] - Q.mg[k]) * 0.05f;
+            dm[k] = (Q.mg[k] - was) * (0.5f / FN);
+            Q.mg[k] = was;
+        }
+        for (i = 0; i < N2; i++) {
             h += dh;
             f += df;
-            Q.lp[0][0] += (a - Q.lp[0][0]) * Q.cutl;
-            Q.lp[0][1] += (Q.lp[0][0] - Q.lp[0][1]) * Q.cutl;
-            Q.lp[1][0] += (b - Q.lp[1][0]) * Q.cutr;
-            Q.lp[1][1] += (Q.lp[1][0] - Q.lp[1][1]) * Q.cutr;
-            Q.far_[0][0] += (a - Q.far_[0][0]) * 0.035f;
-            Q.far_[0][1] += (Q.far_[0][0] - Q.far_[0][1]) * 0.035f;
-            Q.far_[1][0] += (b - Q.far_[1][0]) * 0.035f;
-            Q.far_[1][1] += (Q.far_[1][0] - Q.far_[1][1]) * 0.035f;
-            Q.lp[0][2] += (a - Q.lp[0][2]) * 0.50f;
-            Q.lp[1][2] += (b - Q.lp[1][2]) * 0.50f;
-            l = Q.nowl * (0.35f * Q.lp[0][0] + 2.3f * Q.lp[0][1]);
-            r = Q.nowr * (0.35f * Q.lp[1][0] + 2.3f * Q.lp[1][1]);
-            near_l[i] += l + h * (Q.lp[0][2] - Q.lp[0][0]) * 0.5f;
-            near_r[i] += r + h * (Q.lp[1][2] - Q.lp[1][0]) * 0.5f;
-            far_l[i] += f * Q.far_[0][1] * 5.0f;
-            far_r[i] += f * Q.far_[1][1] * 5.0f;
-            send_l[i] += l * 0.22f;
-            send_r[i] += r * 0.22f;
+            for (k = 0; k < 3u; k++)
+                Q.cut[k] += dc[k];
+            for (n = 0; n < 2u; n++) {
+                float w, p, o, m;
+                Q.noise = Q.noise * 1664525u + 1013904223u;
+                w = (float)(int32_t)Q.noise * (1.0f / 2147483648.0f);
+                Q.pink[n][0] = 0.9953f * Q.pink[n][0] + w * 0.099f;
+                Q.pink[n][1] = 0.9270f * Q.pink[n][1] + w * 0.297f;
+                Q.pink[n][2] = 0.3250f * Q.pink[n][2] + w * 0.700f;
+                p = (Q.pink[n][0] + Q.pink[n][1] + Q.pink[n][2] + w * 0.185f) * 0.5f;
+                Q.deepest[n] += (p - Q.deepest[n]) * 0.045f;           /* (less of what is only rumble) */
+                p -= 0.82f * Q.deepest[n];
+                o = 0.0f;
+                for (k = 0; k < 3u; k++) {
+                    float *q = Q.sw[k][n];
+                    q[0] += (p - q[0]) * Q.cut[k];
+                    q[1] += (q[0] - q[1]) * Q.cut[k];
+                    g0[k][n] += dg[k][n];
+                    o += g0[k][n] * (q[1] + 0.25f * (q[0] - q[1]));
+                }
+                Q.mg[n] += dm[n];
+                Q.mist[n][0] += (w - Q.mist[n][0]) * 0.62f;               /* (above two and a half thousand, and nothing sharp at the top) */
+                Q.mist[n][1] += (Q.mist[n][0] - Q.mist[n][1]) * 0.52f;
+                m = Q.mist[n][1] - Q.mist[n][2];
+                Q.mist[n][2] += m * 0.45f;
+                Q.far_[n][0] += (p - Q.far_[n][0]) * 0.022f;
+                Q.far_[n][1] += (Q.far_[n][0] - Q.far_[n][1]) * 0.022f;
+                (n ? air_r : air_l)[i] = 1.55f * o + h * m * Q.mg[n];
+                (n ? far_r : far_l)[i >> 1] += f * Q.far_[n][1];
+                (n ? send_r : send_l)[i >> 1] += 0.20f * o;
+            }
         }
     }
     /* ---- what it brings: more while it comes, higher; fewer as it goes, going down */

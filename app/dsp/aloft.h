@@ -184,7 +184,7 @@ static void arow(int32_t x0, int32_t x1)
         A.next[x] = (uint8_t)(m << 4 | (uint32_t)l);
     }
 }
-static void aloft_born(void)
+static COLD_FN void aloft_born(void)
 {
     uint32_t i;
     float a, b;
@@ -321,7 +321,7 @@ static OWN_FN void aloft(const view_t *v, float dt)
     int32_t want;
     mark_t mk;
     if (A.fill < LOOK_W) {                           /* to begin with: all of it, in the dark, some rows a frame */
-        for (i = 0; i < 14u && A.fill < LOOK_W; i++, A.fill++) {
+        for (i = 0; i < (F.phase == F_DARK ? 60u : 14u) && A.fill < LOOK_W; i++, A.fill++) {
             arow(0, W);
             aon();
         }
@@ -385,6 +385,7 @@ static OWN_FN void aloft(const view_t *v, float dt)
                 for (n = 0; n < 3u; n++)
                     c[n] = fm_clampf(c[n] * fill * 0.90f, 0.0f, 214.0f);
                 A.lut[i * 16u + j] = (uint16_t)((uint32_t)(int32_t)(c[0] * (31.0f / 255.0f) + 0.5f) << 11 | (uint32_t)(int32_t)(c[1] * (63.0f / 255.0f) + 0.5f) << 5 | (uint32_t)(int32_t)(c[2] * (31.0f / 255.0f) + 0.5f));
+                A.wide[i * 16u + j] = (A.lut[i * 16u + j] | (uint32_t)A.lut[i * 16u + j] << 16) & 0x07E0F81Fu;
             }
         for (n = 0; n < 3u; n++)
             amb[n] = fm_clampf(fill * (255.0f * (amb[n] * 0.84f + lamp[n] * 0.50f) + haze[n] * 0.5f), 0.0f, 205.0f);
@@ -404,9 +405,14 @@ static OWN_FN void aloft(const view_t *v, float dt)
     A.thick += fm_clampf(A.thick_to - A.thick, -0.03f, 0.03f) * dt;
     A.cy += speed * 1.55f * dt;
     A.cx += dt * 0.9f;
-    for (i = 0; i < AG - 1; i++)
+    A.odd ^= 1u;                                     /* (every other row of them at a time) */
+    for (i = A.fill < LOOK_W ? 0u : A.odd; i < AG - 1; i += A.fill < LOOK_W ? 1u : 2u)
         for (j = 0; j < AG - 1; j++) {
             float x = ((float)j * 4.0f + A.cx), y = (A.cy - (float)i * 4.0f), a = 0.50f * anoise(x * (1.0f / 88.0f), y * (1.0f / 88.0f), 40u);
+            if ((a + 0.27f + 0.23f + A.thick - 1.0f) * 4.6f + 0.55f < -0.5f) {          /* (whatever the rest of it is, there is none here) */
+                A.cloud[i][j] = 0u;
+                continue;
+            }
             a += 0.27f * anoise(x * (1.0f / 37.0f), y * (1.0f / 37.0f), 41u);
             a = (a + 0.23f + A.thick - 1.0f) * 4.6f + 0.55f;
             if (a > -0.7f && a < 1.6f)
@@ -451,17 +457,23 @@ static OWN_FN void aloft_band(uint16_t *px, int32_t y0, int32_t rows)
             int32_t b0 = c0[j > 1 ? j - 2 : 0];                  /* (how thick it is a little towards the sun: thicker there, and this is its shaded side) */
             b = (b - a);
             a *= 4;
+            if (!a && !b && dark == 32u && !soft) {          /* (clear air, by day: most of it, mostly) */
+                for (k = 0; k < 4; k++) {
+                    uint32_t p = A.wide[q[k]];
+                    if (f)
+                        p = (p + (((A.wide[u[k]] - p) * f) >> 5)) & 0x07E0F81Fu;
+                    *px++ = (uint16_t)swap((p | p >> 16) & 0xFFFFu);
+                }
+                continue;
+            }
             for (k = 0; k < 4; k++, a += b) {
                 gr = gr * 1103515245u + 12345u;      /* (so that a cloud has no steps in it) */
-                uint32_t p = A.lut[q[k]], r = A.lut[u[k]], t = ((uint32_t)a + (gr >> 28)) >> 4;
-                p = (p | p << 16) & 0x07E0F81Fu;
+                uint32_t p = A.wide[q[k]], r = A.wide[u[k]], t = ((uint32_t)a + (gr >> 28)) >> 4;
                 if (f) {
-                    r = (r | r << 16) & 0x07E0F81Fu;
                     p = (p + (((r - p) * f) >> 5)) & 0x07E0F81Fu;
                 }
                 if (soft) {                          /* by night there are no edges down there, only where one thing is a little darker than another; but a lit window is a point */
-                    uint32_t e = A.lut[q2[k + (x < W - 8 ? 4 : 0)]], g_ = A.lut[q3[k + (x < W - 4 ? 2 : 0)]], h_ = A.lut[q4[k]], m;
-                    m = (((e | e << 16) & 0x07E0F81Fu) + ((g_ | g_ << 16) & 0x07E0F81Fu) * 2u + ((h_ | h_ << 16) & 0x07E0F81Fu)) >> 2 & 0x07E0F81Fu;
+                    uint32_t m = (A.wide[q2[k + (x < W - 8 ? 4 : 0)]] + A.wide[q3[k + (x < W - 4 ? 2 : 0)]] * 2u + A.wide[q4[k]]) >> 2 & 0x07E0F81Fu;
                     if ((q[k] & 0xF1u) != (ROOFS << 4 | 1u) && (u[k] & 0xF1u) != (ROOFS << 4 | 1u))
                         p = (p + (((m - p) * soft) >> 5)) & 0x07E0F81Fu;
                 }

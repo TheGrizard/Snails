@@ -21,7 +21,7 @@ static LK_POOL struct {
     /* the film */
     uint32_t round_, hold;               /* a hole that is round; and in the maze we stand still, until what we came out of hangs on its wall */
     float sx, sy, small, dive, near_z;                /* where on the screen it hangs, and how large (of the screen) */
-    uint32_t on, stay, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
+    uint32_t on, stay, quick, cover, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
     float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */
     float shade, near_, base, p, dark, wait, strong, to, x, y, vx, tall, tall_v, sway, tri;
@@ -32,7 +32,7 @@ static LK_POOL struct {
     int32_t pic, pic_x, pic_y, pic_d;
     uint8_t pu[LOOK_W], oldu[LOOK_W], oldw[LOOK_W];              /* (and what the old house's walls are, column by column) */
     uint32_t era, era_n;
-    float strip[3];
+    float strip[3], brisk;
     uint16_t paper[64];                  /* (a page's: leaf.h) */
     odd_t same;
     /* the rooms that are watched, while we are elsewhere */
@@ -41,7 +41,7 @@ static LK_POOL struct {
 
 /* ------------------------------------------------------------- the still --- */
 static uint32_t shade_of(uint32_t c) { return ((c >> 11) * 10u + (c >> 5 & 63u) * 10u + (c & 31u) * 4u) >> 5; }        /* how light a colour is, 0..33 */
-static OWN_FN void still_colours(void)                      /* sixteen, out of four hundred dots: each time the one that is least like any there is; then each the middle of those nearest it */
+static COLD_FN void still_colours(void)                      /* sixteen, out of four hundred dots: each time the one that is least like any there is; then each the middle of those nearest it */
 {
     const uint16_t *s = still.some;
     int32_t c[16][3], sum[16][4];

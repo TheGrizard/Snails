@@ -5,19 +5,25 @@
  * nearer to us is a little larger. The corner at the bottom leads. Light comes from the left: so a leaf is bright as it lifts, dark as it stands, with a little of the light coming through it, and
  * bright again. What is printed on it bends with it, and shows through from behind */
 #define LEAFN 18
-enum { P_BLANK, P_STILL, P_PLATE, P_SHELL };
+enum { P_BLANK, P_STILL, P_PLATE, P_SHELL, P_COVER, P_INSIDE };
 typedef struct {
     float hx, cy, len, tall;                         /* where it is held; how wide; half how high */
     float p;                                         /* 0 lying on the right .. 1 on the left */
     float u0, v0, iu, iv;                            /* where on it the print is: from u0, v0 (each 0..1 of it), one over how large */
     uint32_t front;
     uint32_t faint;                                  /* 0..4: not printed on it at all, but on what it lies on, and seen through it */
+    uint32_t back;                                   /* printed on the other side of it (0: what is on the front shows through) */
+    int stiff;                                       /* a board: it doesn't bend */
     int plain;                                       /* (not in a book: no shade in the fold) */
 } leaf_t;
 static uint32_t print_dot(uint32_t kind, float u, float v)           /* what is printed: its colour there */
 {
     if (kind == P_STILL)
         return still_dot(u, v);
+    if (kind >= P_COVER) {
+        const int32_t x = clamp_((int32_t)(u * 118.0f), 0, 117), y = clamp_((int32_t)(v * 192.0f), 0, 191);
+        return swap(M.book.lut[kind == P_COVER ? M.book.cover[y][x] : fb[(22 + y) * W + 119 - x]]);
+    }
     {
         const int32_t x = clamp_((int32_t)(u * (float)SW), 0, SW - 1), y = clamp_((int32_t)(v * (float)SW), 0, SW - 1);
         const uint32_t a = (uint32_t)(y * SW + x);
@@ -60,7 +66,7 @@ static OWN_FN void leaf_over(uint16_t *px, int32_t y0, int32_t rows, const leaf_
     }
     for (y = 0; y < rows; y++, px += W) {
         const float fy = (float)(y0 + y) + 0.5f - l->cy, pr = fm_clampf(l->p * 1.24f - 0.24f * fm_clampf(0.5f - fy / (2.2f * l->tall), 0.0f, 1.0f), 0.0f, 1.0f);
-        const float root = 0.5f * soft_(pr * 1.42f - 0.42f), tip = 0.5f * soft_(pr * 1.42f), each = (tip - root) * (1.0f / (float)LEAFN), dc = half_cosine(each), ds = half_sine(each);
+        const float root = 0.5f * (l->stiff ? l->p : soft_(pr * 1.42f - 0.42f)), tip = l->stiff ? root : 0.5f * soft_(pr * 1.42f), each = (tip - root) * (1.0f / (float)LEAFN), dc = half_cosine(each), ds = half_sine(each);
         float c = half_cosine(root), s = half_sine(root), X = 0.0f, Z = 0.0f, lo, hi;
         if (fm_fabsf(fy) > l->tall * 1.20f )
             continue;
@@ -112,7 +118,7 @@ static OWN_FN void leaf_over(uint16_t *px, int32_t y0, int32_t rows, const leaf_
                 if (inked_) {
                     const float pu = (u - l->u0) * l->iu;
                     if (pu >= 0.0f && pu < 1.0f)
-                        q = back && l->faint ? q : back ? mix565(q, print_dot(l->front, pu, v), 2u + (uint32_t)(int32_t)(7.0f * gs[i])) : l->faint ? mix565(q, print_dot(l->front, pu, v), l->faint) : mix565(0u, print_dot(l->front, pu, v), (uint32_t)clamp_((int32_t)(t * 37.4f), 5, 32));
+                        q = back && l->back ? mix565(0u, print_dot(l->back, pu, v), (uint32_t)clamp_((int32_t)(t * 37.4f), 5, 32)) : back && l->faint ? q : back ? mix565(q, print_dot(l->front, pu, v), 2u + (uint32_t)(int32_t)(7.0f * gs[i])) : l->faint ? mix565(q, print_dot(l->front, pu, v), l->faint) : mix565(0u, print_dot(l->front, pu, v), (uint32_t)clamp_((int32_t)(t * 37.4f), 5, 32));
                 }
                 px[x] = (uint16_t)swap(much < 32u ? mix565(swap(px[x]), q, much) : q);
             }
@@ -120,7 +126,7 @@ static OWN_FN void leaf_over(uint16_t *px, int32_t y0, int32_t rows, const leaf_
     }
 }
 /* paper, from nothing to all the light there is; it is laid out once a frame */
-static void paper_on(float warm, float lit)
+static COLD_FN void paper_on(float warm, float lit)
 {
     static const float R[2][4][3] = {{{0.05f, 0.05f, 0.09f}, {0.30f, 0.32f, 0.40f}, {0.66f, 0.68f, 0.70f}, {0.92f, 0.92f, 0.88f}}, {{0.09f, 0.045f, 0.04f}, {0.44f, 0.29f, 0.19f}, {0.80f, 0.63f, 0.43f}, {1.00f, 0.90f, 0.70f}}};
     uint32_t i, k;

@@ -31,7 +31,7 @@ void snail_leaf(uint32_t how, float secs)
     leaf_secs = secs;
     leaf_n++;
 }
-static void paper_chord(void)                                /* another chord, on the strings that have been quiet longest */
+static COLD_FN void paper_chord(void)                                /* another chord, on the strings that have been quiet longest */
 {
     static const uint8_t VOICE[5][NSG] = {{0, 4, 7, 9, 14}, {0, 4, 8, 11, 13}, {0, 3, 7, 10, 14}, {0, 5, 7, 11, 16}, {0, 4, 6, 9, 15}};
     static const int8_t MOVE[6] = {2, -2, 3, -3, 1, -1};
@@ -54,7 +54,7 @@ static void paper_chord(void)                                /* another chord, o
         tell(i ? 0u : 2u, hz, 0.4f, 7.0f);
     }
 }
-static void paper_page(uint32_t how, float secs)
+static COLD_FN void paper_page(uint32_t how, float secs)
 {
     uint32_t i, best = 0u;
     for (i = 0; i < NPG; i++) {
@@ -83,7 +83,7 @@ static void paper_page(uint32_t how, float secs)
     if ((how == 2u && die(3)) || (how == 1u && die(5) == 0u))
         Q.creak_t = fm_minf(Q.creak_t, span(0.2f, 0.9f));    /* (the binding) */
 }
-static void paper_creak(void)
+static COLD_FN void paper_creak(void)
 {
     static const float WOOD[4][3] = {{196.0f, 437.0f, 905.0f}, {148.0f, 392.0f, 760.0f}, {233.0f, 521.0f, 1130.0f}, {171.0f, 338.0f, 842.0f}};
     const uint32_t w = die(4);
@@ -100,7 +100,7 @@ static void paper_creak(void)
         Q.cr.k[i] = r * r;
     }
 }
-static void paper_born(void)
+static COLD_FN void paper_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);
@@ -144,8 +144,10 @@ static OWN_FN void paper(void)
     Q.last += DT;
     if (Q.seen != leaf_n) {
         Q.seen = leaf_n;
-        if (E.age > 0.3f)
-            paper_page(leaf_how, leaf_secs);
+        if (E.age > 0.3f && leaf_how < 5u)
+            paper_page(leaf_how == 4u ? 1u : leaf_how, leaf_secs);
+        if (leaf_how == 4u)
+            Q.creak_t = 0.25f;                               /* (its cover) */
         Q.since = 0.0f;
         Q.own = 0u;
     }

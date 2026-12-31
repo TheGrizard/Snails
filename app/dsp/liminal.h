@@ -55,7 +55,7 @@ static void buzz_new(void)                                   /* its overtones, 1
 static const int8_t EASY[8][5] = {{0, 4, 7, 11, 14}, {9, 0, 4, 7, 11}, {2, 5, 9, 0, 4}, {7, 0, 5, 9, 14}, {5, 9, 0, 4, 7}, {4, 7, 11, 2, 0}, {10, 2, 5, 8, 0}, {5, 8, 0, 2, 7}};       /* one, six, two, five, four, three, flat seven, minor four: easy listening's */
 static const int8_t EASY_ROUND[6][4] = {{0, 1, 2, 3}, {0, 5, 4, 7}, {4, 5, 2, 3}, {0, 6, 4, 7}, {4, 7, 0, 1}, {2, 3, 5, 1}};
 
-static void tune_new(void)
+static COLD_FN void tune_new(void)
 {
     static const uint8_t CELL[6][7] = {{0, 6, 8, 16}, {4, 6, 10, 16}, {0, 3, 6, 12, 16}, {2, 4, 6, 8, 16}, {0, 10, 12, 14, 16}, {6, 8, 16}};
     uint32_t b, i, c0 = die(6), c1 = die(6);
@@ -77,7 +77,7 @@ static void tune_new(void)
 }
 /* a string, struck: its partials a little sharp of where they should be, the high ones first to go, all of them fast at first and then
  * slow. The key is where the tuner left it; `late` is in blocks, 6 ms */
-static void ep(float semis, float vel, float secs, uint32_t late, uint32_t who)          /* 0 the left hand, 1 the right, 2 the bass */
+static COLD_FN void ep(float semis, float vel, float secs, uint32_t late, uint32_t who)          /* 0 the left hand, 1 the right, 2 the bass */
 {
     ep_t *v = 0;
     const uint32_t bass = who == 2u;
@@ -171,7 +171,7 @@ static void knock(uint32_t n, float amp, float hz, float secs, float side)      
     Q.khz[n] = hz;
     Q.pan[n] = side;
 }
-static void liminal_born(void)
+static COLD_FN void liminal_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

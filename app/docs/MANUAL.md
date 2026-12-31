@@ -2,11 +2,12 @@
 
 Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. You grow a shell and listen.
 
-![A shell](img/screen.png)
+![The book it begins with](img/screen.png)
 
 ## The controls
 
-- **REC** grows a new shell. The one playing dissolves over a couple of seconds, the new one rises out of the quiet and its
+- Switched on, it is a **book** with its name on the cover. It opens, some pages turn, and from one of them you go in. (That is with PICTURE and SOUND at AUTO, as it comes.)
+- **REC**, there, takes you on: the next place and the next sound, at once. With a PICTURE and a SOUND of your own choosing, it grows a new shell instead. The one playing dissolves over a couple of seconds, the new one rises out of the quiet and its
   name shows for a moment. No two are the same, and a shell you leave behind is gone.
 - **PLAY** stops the sound with a slow breath out, and starts it again from where it was.
 - **MASTER** is the volume.
@@ -27,7 +28,7 @@ One voice at a time wakes in the first minute and a half, so a shell you aren't 
 
 Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.
 
-![Triangles, the cameras, from the air, the drowned city, the wood, rain, the maze, sand, lids and trails](img/shells.png)
+![A book called Snails, a page of it turning, the maze, the mansion, triangles, the shore, the cameras, rain, from the air, the station, the wood, the dark, the shell, the drowned city, the lift, sand, lids and trails](img/shells.png)
 
 - **Lids**: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.
 - **Aloft**: straight down, from very high up; the top of the screen is forwards. Farmland and villages, woods, rivers, lakes and mountains come over the edge and
@@ -67,7 +68,7 @@ only with MAZE on the screen.
 - **K2, SPEED**: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or
   faster with it, and the breath is counted in beats. The page says how: *breathe in for 4 beats, out for 6*. It starts a little quick and slows, a beat at a
   time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.
-- **K3, SOUND**: **AUTO** (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift), HOLLOW, LIFT, SHORE or BOOK. Where either is at AUTO, **REC** takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.
+- **K3, SOUND**: **AUTO** (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift), HOLLOW, LIFT, SHORE, BOOK, RUSH, TUBE or MANSION. Where either is at AUTO, **REC** takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.
 - **K4, DRIFT**: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and
   crowd together, jump an octave, and slide a little out of tune and out of time.
 
@@ -153,6 +154,17 @@ wear away. While the train stands there something on the wall behind it is chang
 Bare walls, one weak torch and nothing else. The place changes size while you are in it: a passage, a hall where there is only floor, a hole to crawl through, and a stair that goes down and round for a long time. HOLLOW is its sound and
 leads the picture: soft footsteps, and the echo that tells you how large it has become before you can see it; the air of the place; in the largest rooms a few long notes. Sometimes you stop to listen. **It is dark and lonely, and
 meant to be a little frightening, though never sudden.**
+
+### SHORE, BOOK and LIFT
+
+SHORE is the edge of the sea from just over it, painted in dots. A wave comes up as you breathe in and draws back as you breathe out; what it leaves are the notes you have just heard, as shells, and sometimes something else, damp,
+that dries. BOOK turns a page with each breath, nearly all of them blank; at AUTO, a print in it is always the place you are about to be. LIFT goes up and down and opens its doors on one floor after another; both it and its tune are
+in order at first. Each has a sound of its own name, and at AUTO they come together.
+
+### RUSH, TUBE and MANSION, to listen to
+
+RUSH climbs and gets quicker the whole time and never arrives: as the fastest notes fade out, slow ones have come in underneath. TUBE is the air in a tunnel, a train that slows, stands and leaves with the one you see, and somebody
+playing far down a passage, the same few notes, nearly. MANSION is a clock, a fire and a lute in another room. Now and then the clock strikes. It isn't always the right hour.
 
 ### ALOFT by night
 

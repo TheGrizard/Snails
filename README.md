@@ -3,13 +3,13 @@
 **A hypnotic drone machine for the M-VAVE FM-1, made for the snail in your ear.** Press REC and it grows a shell: an
 endless piece with its own tuning, breath, pulse and colours. Press PLAY to stop it, and PLAY to go on. That's all.
 
-*Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Each shell brings its own small
-world to the screen: shapes in the murk behind your eyelids that are nearly faces, then blur apart; snails writing the drone down as they crawl; shapes
-heaped by the wind, in a screen full of sand; neon paint dripping into dark water, a drop to a note; a path through a wood,
-cut in lino; or an empty building with no way out, neon where
-there should be none, and somebody just ahead of you in it.
+*Cochlea*, the coiled organ you hear with, is Latin for snail. This is made for that one. Switch it on and it is a book, shut. It opens; the pages
+turn; there is nothing on them. Then there is a small picture on one, and you go in.
 
-![Triangles, the cameras, from the air, the drowned city, the wood, rain, the maze, sand, lids and trails](docs/shells.png)
+There are seventeen places to be, each with a life of its own, and seventeen sounds. Left alone, one goes over into another, and nothing comes twice: a mansion you can't
+get out of, a station in wax crayon, a drowned city, a lift whose numbers stop making sense, neon paint dripping into dark water, a beach made of dots. You are never quite alone in any of them.
+
+![A book called Snails, a page of it turning, the maze, the mansion, triangles, the shore, the cameras, rain, from the air, the station, the wood, the dark, the shell, the drowned city, the lift, sand, lids and trails](docs/shells.png)
 
 **[Play it in your browser](https://thegrizard.github.io/Snails/emu/)** ·
 **[Install it](https://thegrizard.github.io/Snails/install/)** ·
@@ -32,10 +32,10 @@ before using it, and stop if it feels wrong. Nothing on the screen flashes (meas
 
 | | |
 |---|---|
-| **REC** | a new shell, with its own roll of the effects; the old one dissolves into it |
+| **REC** | the next place, and the next sound, at once. (With PICTURE and SOUND both fixed: a new shell, with its own roll of the effects) |
 | **PLAY** | stop (three slow seconds) and go on from there |
 | **MASTER** | volume |
-| **GLO** | PICTURE (AUTO: all of them, one into another; or LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, LIFT, SHORE or BOOK), SPEED (FREE, or 30 to 150 BPM), SOUND (AUTO: one after another; or DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, HOLLOW, LIFT, SHORE or BOOK) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are |
+| **GLO** | PICTURE (AUTO: all of them, one into another; or LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, LIFT, SHORE or BOOK), SPEED (FREE, or 30 to 150 BPM), SOUND (AUTO: one after another; or DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT, HOLLOW, LIFT, SHORE, BOOK, RUSH, TUBE or MANSION) and DRIFT (how far it strays). Again: LIGHTS, how bright the keys and buttons are |
 | **FX** | reverb (SPACE, SIZE), tape delay (TAPE) and a cloud of grains (GRAIN) |
 | **ARP** | USB AUDIO, for recording on a computer: OUTPUT (MIX, CLEAN), CONTROL (MASTER, FIXED), GAIN. Again: MIDI, with CLOCK (INT, IN, OUT) and NOTES out |
 | **HOME** | held or tapped: how busy the processor is, sound dropouts, frames a second, whether saving works |
@@ -90,16 +90,15 @@ last is hanging on a wall. Some last a minute and some are only a glimpse.
 **AUTO**, the first on SOUND, never stays what it is. Every minute or so the sound sinks into its own echo, and out of the echo comes another: other notes, another rhythm, usually another sound
 altogether. Nothing is stored and nothing loops. Both at AUTO is the way to get lost, and REC then takes you straight on to the next.
 
-**MANSION** is a panelled hall that doesn't end: oak, candles, armour, stuffed animals, a clock. It and MAZE are one place. Sometimes every turning is to the right, and the rooms you come back to are not the ones you left.
+**MANSION** is a panelled hall that doesn't end: oak, candles, armour, stuffed animals, a clock. It and MAZE are one place. Sometimes every turning is to the right, and the rooms you come back to are not the ones you left. Its sound, also MANSION, is a tall clock, a fire, a board that gives upstairs, and
+a lute some rooms away, going round and round eight chords and stopping to turn a page.
 
-**TUBE** is an underground station in wax crayon. Trains come and go. You never see anybody, only their footprints, each in a colour of its own, crossing and wearing away. Look at the posters again when the train has gone.
+**TUBE** is an underground station in wax crayon. Trains come and go. You never see anybody, only their footprints, each in a colour of its own, crossing and wearing away. Look at the posters again when the train has gone. Its sound, also TUBE, is the tunnel, the train that you see, and somebody playing a long way down a passage.
 
 **VOID** is dark, and you have one weak torch. It is a passage, and a hall too large to see the walls of, and a hole, and a stair down, round and round, that is far too long. **HOLLOW** is how it sounds: your own soft steps,
 and how large the place is from what comes back of them.
 
-**ALOFT** goes round from day to night, with lit windows, headlights on the lanes and the fields only soft shapes.
-
-**RUSH** is flying, very fast, down the inside of a snail's shell: a tunnel, wound, that bends as you go. What is wound round it is everything you have just heard.
+**RUSH** is flying, very fast, down the inside of a snail's shell: a tunnel, wound, that bends as you go. What is wound round it is everything you have just heard. Its sound, also RUSH, is glass, climbing and getting faster, for ever, without arriving.
 
 Something is a turn behind you. It has been in all of the pictures. REC is the way out, for a while.
 

@@ -61,7 +61,7 @@ static void lot(int32_t ax, int32_t ay, int32_t bx, int32_t by, float base, floa
         }
 }
 
-static void sunken_born(void)
+static COLD_FN void sunken_born(void)
 {
     uint8_t road[2][UN];
     int32_t i, j, k, x0, y0, x1, y1;

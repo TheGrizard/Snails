@@ -81,7 +81,7 @@ static void path_new(void)                                   /* four turns of th
     for (i = 0; i < 4u; i++)
         Q.path[i] = i == 2u && die(2) ? Q.path[0] : rnd();
 }
-static void adder_born(void)
+static COLD_FN void adder_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

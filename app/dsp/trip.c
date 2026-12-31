@@ -209,6 +209,8 @@ uint32_t shell_sound(uint32_t seed)
         return SOUND_SHORE;
     if (((h ^ h >> 7) * 0x7FEB352Du >> 9) % 8u == 0u)
         return SOUND_BOOK;
+    if (((h ^ h >> 6) * 0xB5297A4Du >> 9) % 4u == 0u)
+        return SOUND_RUSH + ((h * 0x68E31DA5u >> 11) % 3u);
     return ((h ^ h >> 15) * 0x2C1B3C6Du >> 16) % SOUND_FATHOM;
 }
 void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
@@ -257,13 +259,19 @@ void shell_fx(uint32_t seed, uint32_t sound, uint8_t *fx)
         fx[FX_SPACE] = (uint8_t)(30u + pick(&d, 28));
         fx[FX_SIZE] = (uint8_t)(55u + pick(&d, 40));
         fx[FX_TAPE] = (uint8_t)pick(&d, 30);
-        fx[FX_GRAIN] = (uint8_t)pick(&d, 16);
+        fx[FX_GRAIN] = (uint8_t)(pick(&d, 16) & 0u);                /* (grains of a wave are what a bad recording is made of) */
     }
     if (sound == SOUND_BOOK) {                               /* a long quiet room; it has echoes of its own */
         fx[FX_SPACE] = (uint8_t)(36u + pick(&d, 26));
         fx[FX_SIZE] = (uint8_t)(58u + pick(&d, 38));
         fx[FX_TAPE] = (uint8_t)pick(&d, 34);
         fx[FX_GRAIN] = (uint8_t)pick(&d, 14);
+    }
+    if (sound == SOUND_RUSH || sound == SOUND_TUBE || sound == SOUND_MANSION) {          /* somewhere without an end; a tunnel; a hall */
+        fx[FX_SPACE] = (uint8_t)((sound == SOUND_MANSION ? 28u : 40u) + pick(&d, 22));
+        fx[FX_SIZE] = (uint8_t)((sound == SOUND_MANSION ? 40u : 62u) + pick(&d, 34));
+        fx[FX_TAPE] = (uint8_t)((sound == SOUND_RUSH ? 20u : 0u) + pick(&d, sound == SOUND_TUBE ? 34 : 22));
+        fx[FX_GRAIN] = 0u;
     }
     if (sound == SOUND_LIFT) {                               /* (it has a room of its own on every floor) */
         fx[FX_SPACE] = (uint8_t)(24u + pick(&d, 26));

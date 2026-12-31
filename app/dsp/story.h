@@ -2,7 +2,7 @@
 /* The film's director, and the one a turn behind (part of look.c; what they lay over the picture is in film.h) */
 
 /* ------------------------------------------------------------- the film --- */
-static uint32_t film_next(void)                      /* what next: not what there has just been; and some things lead to others */
+static COLD_FN uint32_t film_next(void)                      /* what next: not what there has just been; and some things lead to others */
 {
     uint32_t n, w = K.world;
     n = F.want;
@@ -38,11 +38,13 @@ static uint32_t film_next(void)                      /* what next: not what ther
         F.back = w;
     return n;
 }
-static void film_live(int glimpse)
+static COLD_FN void film_live(int glimpse)
 {
     F.now = F.hold = F.round_ = 0u;
     F.phase = F_LIVE;
     F.t = 0.0f;
+    F.brisk = F.quick ? 1.2f : 0.0f;
+    F.quick = 0u;
     F.left = glimpse ? span_(6.0f, 11.0f) : span_(38.0f, 75.0f);
     if (K.world == W_VOID && !glimpse)
         F.left += 40.0f;                             /* (it is long. That is what it is) */
@@ -53,7 +55,7 @@ static void film_live(int glimpse)
     if (K.world == W_RUSH)
         F.left = span_(15.0f, 24.0f);
 }
-static void find_window(void)                        /* in the still, a small light thing not too near its edge */
+static COLD_FN void find_window(void)                        /* in the still, a small light thing not too near its edge */
 {
     int32_t x, y, best = -1;
     F.cx = F.cy = 120.0f;
@@ -83,7 +85,7 @@ static void find_window(void)                        /* in the still, a small li
         }
     }
 }
-static void born(uint32_t seed);
+static COLD_FN void born(uint32_t seed);
 static void film_count(void)
 {
     F.was[2] = F.was[1];
@@ -106,7 +108,7 @@ static float hanging(float near_, float far_, float *y)
     return PIC * s;
 }
 /* what has shrunk is to hang somewhere: where that is */
-static void film_hang(void)
+static COLD_FN void film_hang(void)
 {
     float y = 120.0f, h = 0.0f;
     F.sx = 120.0f;
@@ -122,8 +124,8 @@ static void film_hang(void)
     F.sy = y;
     F.small = h > 0.0f ? h * 0.91f * (1.0f / 120.0f) : 0.0f;
 }
-static int film_ready(void) { return F.t >= 9.0f || !(F.frames < 3u || (F.world == W_WATCH && M.watch.first) || (F.world == W_LIDS && F.t < 1.2f)); }          /* (can it be seen yet) */
-static OWN_FN void film(const view_t *v, float dt)
+static int film_ready(void) { return F.t >= 9.0f || !(F.frames < 3u || (F.world == W_WATCH && M.watch.first) || (F.world == W_ALOFT && M.aloft.fill < LOOK_W) || (F.world == W_LIDS && F.t < 1.2f)); }          /* (can it be seen yet) */
+static COLD_FN void film(const view_t *v, float dt)
 {
     F.t += dt;
     if (F.phase == F_LIVE) {
@@ -155,11 +157,29 @@ static OWN_FN void film(const view_t *v, float dt)
             } else if (F.left > -26.0f)
                 return;
         }
-        if (K.world == W_BOOK) {                     /* it is on one of the next pages; and there we go in */
-            const uint32_t asked = F.want;
+        if (F.now == 2u && !(K.world == W_BOOK && M.book.right == P_PLATE)) {        /* REC. ("It freezes or slows down a bit and goes blurry": it took the picture, softened it, and held it while the next was made.) So: dark, and there */
             F.next = film_next();
-            if (M.book.right == P_PLATE && !asked && F.back == 99u && M.book.plate != K.world)
+            F.back = 99u;
+            F.by = BY_DARK;
+            F.g = F.linger = 0.0f;
+            F.now = 0u;
+            F.quick = 1u;
+            still_begin();
+            F.phase = F_DIM;
+            F.t = 0.0f;
+            return;
+        }
+        if (K.world == W_BOOK) {                     /* it is on one of the next pages; and there we go in */
+            uint32_t k = 0;
+            F.next = film_next();
+            while ((F.next == M.book.from || F.next == W_BOOK) && ++k < 40u) {           /* (not where we came from: that has been turned over) */
+                F.next = (rnd() >> 9) % NPLATE;
+                F.back = 99u;
+            }
+            if (M.book.right == P_PLATE) {           /* (one is there already: that one, whatever was wanted. It used to be turned, and another fetched) */
                 F.next = M.book.plate;
+                F.back = 99u;
+            }
             book_want(F.next, F.now);
             F.g = F.linger = 0.0f;
             F.phase = F_LEAF;
@@ -202,7 +222,7 @@ static OWN_FN void film(const view_t *v, float dt)
     }
     if (F.phase == F_DARK) {
         F.frames++;
-        if (F.t < 0.25f || !film_ready())
+        if (F.t < (F.quick ? 0.0f : 0.25f) || !(film_ready() || (F.quick && F.world == W_LIDS && F.frames > 7u)))
             return;
         film_live(F.back != 99u);
         return;
@@ -369,7 +389,7 @@ static OWN_FN void film(const view_t *v, float dt)
 
 /* ------------------------------------------------------------ the story --- */
 /* where it might be, in each of the pictures */
-static void lurk(void)
+static COLD_FN void lurk(void)
 {
     const float more = 0.85f + 0.5f * F.p;
     F.blob = 0u;
@@ -393,7 +413,7 @@ static void lurk(void)
     default: F.tall = 0.0f; break;                   /* (the tiles have a triangle; the watched rooms somebody of their own) */
     }
 }
-static OWN_FN void story(const view_t *v, float dt)
+static COLD_FN void story(const view_t *v, float dt)
 {
     const int awake = v->vol > 0.6f && K.rest < 0.3f;
     if (F.shade <= 0.0f) {
@@ -430,6 +450,11 @@ static OWN_FN void story(const view_t *v, float dt)
     ease(&F.tri, F.p > 0.12f ? fm_minf(1.0f, 0.35f + F.p) : 0.0f, dt * 0.15f);
 }
 /* ------------------------------------------------------------- from app --- */
+void look_cut(void)
+{
+    if (F.on)
+        F.now = 2u;
+}
 void look_next(void)                                 /* REC, where PICTURE is AUTO: the next one now */
 {
     if (F.on)

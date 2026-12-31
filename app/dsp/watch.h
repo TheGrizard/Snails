@@ -149,7 +149,7 @@ static void put_at(uint32_t n, uint32_t kind, uint32_t spot)
     o->turn = (uint8_t)(s->turn + (kind == X_CHAIR ? wdice(9u) - 4u : 0u));
 }
 /* the rooms, as they are to begin with */
-static void rooms_new(void)
+static COLD_FN void rooms_new(void)
 {
     uint32_t i, k;
     for (i = 0; i < sizeof V_.room; i++)
@@ -259,7 +259,7 @@ static void sizes(void)
 typedef struct { float o[3], d[3]; } wray_t;
 typedef struct { float t, n[3]; uint32_t shade, thing; } whit_t;
 /* the nearest thing along a line; or (any) whether there is one at all before h->t */
-static int things(const wray_t *y, whit_t *h, int any)
+static COLD_FN int things(const wray_t *y, whit_t *h, int any)
 {
     uint32_t i, j;
     int found = 0;
@@ -735,7 +735,7 @@ static uint32_t free_spot(const wroom_t *r, const wob_t *o)
     }
     return NSPOT;
 }
-static int moved(wroom_t *r, wob_t *o)
+static COLD_FN int moved(wroom_t *r, wob_t *o)
 {
     uint32_t s = free_spot(r, o);
     if (s >= NSPOT)
@@ -960,7 +960,7 @@ static void next_room(void)
     room_light();
 }
 /* where on the screen something in that room is: 0, a window, or a door, or what hangs there; 1, what may be on the board. How large its half is; 0, it isn't to be seen */
-static float watch_place(uint32_t n, uint32_t board, float *x, float *y)
+static COLD_FN float watch_place(uint32_t n, uint32_t board, float *x, float *y)
 {
     static const float AT[NROOM][4] = {{1.5f, 6.95f, 1.45f, 0.55f}, {2.1f, 5.15f, 1.84f, 0.36f}, {4.0f, 1.45f, 1.52f, 0.42f}, {6.13f, 2.4f, 1.46f, 0.49f}, {2.0f, 4.2f, 1.45f, 0.50f}, {0.0f, 3.4f, 1.5f, 0.50f}};
     const uint32_t k = n < NROOM ? V_.room[n].kind : 0u;
@@ -981,7 +981,7 @@ static float watch_place(uint32_t n, uint32_t board, float *x, float *y)
 }
 /* ------------------------------------------------------------------- the picture --- */
 /* gone from for a while (the film): the rooms are as they were left. Or nearly */
-static void watch_keep(void)
+static COLD_FN void watch_keep(void)
 {
     uint32_t i;
     if (V_.turns < NROOM && V_.now > 5u)
@@ -994,7 +994,7 @@ static void watch_keep(void)
     F.kept.tone = V_.tone;
     F.kept.ok = 1u;
 }
-static void watch_born(void)
+static COLD_FN void watch_born(void)
 {
     uint32_t i;
     for (i = 0; i < sizeof V_; i++)
@@ -1053,7 +1053,7 @@ static OWN_FN void watch(const view_t *v, float dt)
         V_.pull = fm_minf(V_.pull + 0.10f, 0.7f);
     ease(&V_.pull, 0.0f, dt * 0.9f);
     /* the next room, a few hundred dots of it: it is to be there in about seven seconds */
-    n = (int32_t)(57600.0f * dt * pace * ((F.phase == F_HOLD || F.phase == F_DARK) && V_.first ? 0.9f : V_.first ? 0.36f : 0.145f)) + 1;
+    n = (int32_t)(57600.0f * dt * pace * ((F.phase == F_HOLD || F.phase == F_DARK) && V_.first ? (F.quick ? 3.0f : 0.9f) : V_.first ? 0.36f : 0.145f)) + 1;
     for (; n > 0 && V_.at < W * W; n--, V_.at++)
         keep((uint32_t)V_.at, wdot(V_.at % W, V_.at / W));
     V_.left -= dt * pace;

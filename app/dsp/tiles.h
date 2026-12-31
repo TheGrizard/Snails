@@ -40,7 +40,7 @@ static uint32_t paper_next(void)                     /* (and which of the four i
     paper_at = (uint8_t)(paper_at == 255u ? (rnd() >> 9) % NPAPER : (paper_at + 1u) % NPAPER);
     return paper_at | (rnd() >> 9 & 3u) << 8;
 }
-static void tiles_born(void)
+static COLD_FN void tiles_born(void)
 {
     uint32_t i;
     T_.pal = paper_next();

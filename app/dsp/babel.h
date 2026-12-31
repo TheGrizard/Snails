@@ -94,7 +94,7 @@ static void add_word_to(say_t *p, uint32_t w)
         p->up[i] = (int8_t)((j == stress && w > 4u ? 4 + (int32_t)die(5) : (int32_t)die(4) - 2) - (int32_t)i);     /* a voice sinks as it goes on */
     }
 }
-static void phrase(say_t *p, uint32_t words)
+static COLD_FN void phrase(say_t *p, uint32_t words)
 {
     uint32_t i;
     p->n = 0;
@@ -217,7 +217,7 @@ static void act_to(uint32_t a)
     B.reps = 0;
     B.gap = a == TALK ? 1.2f : 0.5f;
 }
-static void babel_born(void)
+static COLD_FN void babel_born(void)
 {
     static const float BASE[NBEING] = {2.02f, 1.42f, 0.12f, 2.78f, 2.36f, 3.55f}, SIZE[NBEING] = {1.10f, 0.96f, 0.74f, 1.32f, 1.17f, 1.62f},
                        PACE[NBEING] = {1.0f, 0.92f, 0.16f, 1.15f, 1.04f, 3.6f}, SIDE[NBEING] = {-0.92f, 0.92f, 0.0f, 0.45f, -0.4f, 0.8f};

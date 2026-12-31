@@ -4,6 +4,11 @@
  * 22, and both brought up to the FM-1's 44.1 at the end: a quarter of the work, none of the sound; nothing in here ever starts or stops sharply. */
 /* a function by itself. (Everything that is only called from one place ends up in one place; past 128 KB the FM-1's compiler can't jump across it, and gives up) */
 #define OWN_FN __attribute__((noinline))
+#ifdef __clang__                                  /* and one that is only wanted once in a while: small rather than quick (at -O2 the program was 2 KB short of all the room there is) */
+#define COLD_FN __attribute__((noinline, minsize))
+#else
+#define COLD_FN __attribute__((noinline))
+#endif
 #include "snail.h"
 #include "fastmath.h"
 #if defined(PLAT_HOST) || defined(SNAIL_TOOL) || defined(SNAIL_WEB)
@@ -253,7 +258,7 @@ int snail_mark(mark_t *m)
 /* What is heard, for the picture that draws its wave */
 static SN_POOL int8_t scope[2][512];
 static uint32_t scope_w;
-void snail_wave(int8_t *l, int8_t *r)
+COLD_FN void snail_wave(int8_t *l, int8_t *r)
 {
     uint32_t i, at = scope_w;
     for (i = 0; i < 512u; i++) {
@@ -266,7 +271,7 @@ void snail_wave(int8_t *l, int8_t *r)
 static void grid_note(float x, float y);
 static note_t notes[NNOTE];
 static uint32_t note_w, note_r;
-static void tell(uint32_t ch, float hz, float vel, float secs)               /* secs 0: let go of it */
+static COLD_FN void tell(uint32_t ch, float hz, float vel, float secs)               /* secs 0: let go of it */
 {
     note_t *n = &notes[note_w % NNOTE];
     int32_t k = (int32_t)(12.0f * fm_log2f(hz * (1.0f / 440.0f)) + 69.5f);
@@ -354,7 +359,7 @@ static ear_t head(float hz, float side)
     return e;
 }
 /* as osc_run, each ear its own moment of the wave; the lateness itself glides, for a sound that moves */
-static void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, float *L, float *R)
+static COLD_FN void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, float *L, float *R)
 {
     uint32_t i, ph = o->ph, pl, pr;
     float l = o->l, r = o->r, dl = o->dl, dr = o->dr;
@@ -381,7 +386,7 @@ static void osc_head(osc_t *o, uint32_t *was, const ear_t *e, const float *t, fl
 }
 
 static void eden_tables(void);
-void sn_tables(void)
+COLD_FN void sn_tables(void)
 {
     uint32_t i;
     for (i = 0; i <= SN_TAB; i++)
@@ -402,7 +407,7 @@ static float step_lg(const shell_t *s, int32_t k)
 }
 
 #include "grid.h"
-void snail_grid(grid_t *g, float *way)
+COLD_FN void snail_grid(grid_t *g, float *way)
 {
     typedef uint32_t __attribute__((may_alias)) four;
     uint32_t was, i;
@@ -418,20 +423,21 @@ void snail_grid(grid_t *g, float *way)
 
 /* --------------------------------------------------------------- a new life --- */
 static void inverse_born(void);
-static void eden_born(void);
-static void babel_born(void);
-static void runes_born(void);
-static void liminal_born(void);
-static void fathom_born(void);
-static void stratus_born(void);
-static void adder_born(void);
-static void night_born(void);
-static void hollow_born(void);
+static COLD_FN void eden_born(void);
+static COLD_FN void babel_born(void);
+static COLD_FN void runes_born(void);
+static COLD_FN void liminal_born(void);
+static COLD_FN void fathom_born(void);
+static COLD_FN void stratus_born(void);
+static COLD_FN void adder_born(void);
+static COLD_FN void night_born(void);
+static COLD_FN void hollow_born(void);
 static void lift_begin(void);
-static void surf_born(void);
-static void paper_born(void);
+static COLD_FN void surf_born(void);
+static COLD_FN void paper_born(void);
+static COLD_FN void scenes_born(void);
 static float send_l[N], send_r[N];
-static void born(void)                            /* the shell just swapped in: everything at its beginning */
+static COLD_FN void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
     uint32_t g, i, j;
@@ -549,8 +555,10 @@ static void born(void)                            /* the shell just swapped in: 
         surf_born();
     if (E.mode == SOUND_BOOK)
         paper_born();
+    if (E.mode >= SOUND_RUSH)
+        scenes_born();
     hush();
-    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS || E.mode == SOUND_SHORE ? 0.012f : E.mode == SOUND_ADDER ? 0.014f : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode == SOUND_BOOK ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
+    E.ms = E.mode == SOUND_EDEN ? 0.022f : E.mode == SOUND_LIMINAL ? 0.008f : E.mode == SOUND_FATHOM ? 0.014f : E.mode == SOUND_STRATUS || E.mode == SOUND_SHORE ? 0.012f : E.mode == SOUND_ADDER ? 0.014f : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode >= SOUND_BOOK ? 0.008f : 0.0f;                 /* (an orchestra may be quiet: it is not turned up for it) */
     E.lev = 1.0f;
 }
 
@@ -968,7 +976,7 @@ static void air(void)
 }
 
 /* ---------------------------------------------------------- foot and drops --- */
-static void pluck(float hz, float amp, float tau, float m2, float r2, float pan, uint32_t wait, uint32_t far)
+static COLD_FN void pluck(float hz, float amp, float tau, float m2, float r2, float pan, uint32_t wait, uint32_t far)
 {
     uint32_t i, best = 0;
     float lo = 1e9f;
@@ -1215,7 +1223,7 @@ static void beads(void)
         p->inc[0] = i0; p->inc[1] = i1;
     }
 }
-static void inverse_deal(void)                    /* a chapter: how the two ears share it, and in what voices */
+static COLD_FN void inverse_deal(void)                    /* a chapter: how the two ears share it, and in what voices */
 {
     static const float RATIO[7] = {1.0f, 2.0f, 0.5f, 3.0f, 1.41421f, 2.756f, 1.5f};
     static const uint32_t LEN[6] = {5, 7, 8, 9, 11, 13};
@@ -1418,8 +1426,9 @@ static OWN_FN void inverse(void)
 #include "muzak.h"
 #include "surf.h"
 #include "paper.h"
+#include "scenes.h"
 #undef TYPES
-static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; adder_t adder; night_t night; hollow_t hollow; lift_t lift; surf_t surf; paper_t paper; } one;
+static union { eden_t eden; babel_t babel; runes_t runes; liminal_t liminal; fathom_t fathom; stratus_t stratus; adder_t adder; night_t night; hollow_t hollow; lift_t lift; surf_t surf; paper_t paper; scenes_t scenes; } one;
 static void clear(void *p, uint32_t n) { uint8_t *b = p; while (n--) *b++ = 0u; }
 #include "eden.h"
 #include "turning.h"
@@ -1688,7 +1697,7 @@ static struct { float t, blur, g, was; uint32_t left, born; } me = {0.0f, 0.0f, 
 static float deeper(void) { return E.want == 2u || E.state == SWAP || me.g < 1.0f ? me.blur : me.blur * me.blur; }
 /* The vast: what the room gives back goes on into four far longer mirrors, all slowly moving, so it swells up after the
  * sound instead of following it, for eight seconds to most of a minute (SIZE). */
-static OWN_FN void vast(const float *il, const float *ir, float *L, float *R, float amt)
+static COLD_FN void vast(const float *il, const float *ir, float *L, float *R, float amt)
 {
     static float y[4][N];
     float rt = 8.0f * fm_exp2f(2.5f * fm_maxf(E.fxk[FX_SIZE], 0.95f * me.blur)), in0 = E.vh[0], in1 = E.vh[1], lev = amt * 5.6f / fm_sqrtf(1.0f + rt * 0.16f);
@@ -1888,7 +1897,7 @@ void snail_place(uint32_t i, float side, float front, float dist)
 }
 typedef struct { uint32_t ph, ph2, late_l, late_r; float l, r, f, side, front, dist, on, lp[2], t; } place_t;
 static place_t stood[NPLACE];
-static OWN_FN void places(void)
+static COLD_FN void places(void)
 {
     static const int8_t STEP[NPLACE] = {0, 4, 2, 7, 5, 9};
     uint32_t i, k, heard = 0;
@@ -1971,6 +1980,7 @@ static OWN_FN void places(void)
 #include "muzak.h"
 #include "surf.h"
 #include "paper.h"
+#include "scenes.h"
 /* DREAM (the owner's: "regenerate and shift like a fever dream and blur together"). One sound becomes another without a silence between: the room gets larger until there is nothing but the
  * room, what made the sound goes, and while the room is still full of it everything that made it is grown afresh; that comes up through it, and the room draws in again */
 static void dreaming(void)                               /* once a block */
@@ -2079,6 +2089,8 @@ static void block(void)
         surf();
     else if (E.mode == SOUND_BOOK)
         paper();
+    else if (E.mode >= SOUND_RUSH)
+        scenes();
     else if (E.mode == SOUND_INVERSE) {
         for (i = 0; i < N2; i++)
             air_l[i] = air_r[i] = 0.0f;
@@ -2137,8 +2149,8 @@ static void block(void)
     ms *= 0.25f / FN;
     if (me.blur <= 0.0f || (E.want != 2u && E.state != SWAP && me.g >= 1.0f))       /* (one becoming another: what is left of it isn't turned up) */
         E.ms += (ms - E.ms) * (DT / (E.mode == SOUND_EDEN || E.mode == SOUND_LIMINAL || E.mode >= SOUND_FATHOM ? 45.0f : E.age < 12.0f ? 2.0f : 7.0f));    /* slower than a breath: the breath stays */
-    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.66f * TARGET : E.mode == SOUND_BOOK ? 0.58f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER || E.mode == SOUND_SHORE ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
-    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode == SOUND_BOOK ? 1.0f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
+    want = (E.mode == SOUND_INVERSE ? 0.62f * TARGET : E.mode == SOUND_EDEN ? 0.85f * TARGET : E.mode == SOUND_LIMINAL ? 0.46f * TARGET : E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT ? 0.66f * TARGET : E.mode == SOUND_BOOK ? 0.58f * TARGET : E.mode == SOUND_RUSH ? 0.66f * TARGET : E.mode == SOUND_TUBE ? 0.62f * TARGET : E.mode == SOUND_MANSION ? 0.50f * TARGET : E.mode == SOUND_FATHOM ? 0.80f * TARGET : E.mode == SOUND_STRATUS || E.mode == SOUND_ADDER || E.mode == SOUND_SHORE ? 0.78f * TARGET : E.mode >= SOUND_BABEL ? 0.74f * TARGET : TARGET) / fm_sqrtf(E.ms + 1e-5f);
+    want = fm_clampf(want, 0.45f - 0.35f * (1.0f - wet_was * dry_was), E.mode == SOUND_RUNES ? 1.15f + 0.9f * E.fxk[FX_GRAIN] : E.mode == SOUND_EDEN ? 1.25f : E.mode == SOUND_LIMINAL || E.mode == SOUND_NIGHT || E.mode == SOUND_HOLLOW || E.mode == SOUND_LIFT || E.mode >= SOUND_BOOK ? 1.0f : E.mode >= SOUND_FATHOM ? 1.4f : 1.9f);       /* (a long reverb alone piles up: it may be turned down further) */
     if (low_to > 0.0f || low_g > 0.0005f)
         low();
     l0 = E.lev;
@@ -2179,7 +2191,7 @@ static void up(const float *in, uint32_t n, float *hist, float *out)
 }
 
 /* ------------------------------------------------------------------- outside --- */
-void snail_init(uint32_t seed)
+COLD_FN void snail_init(uint32_t seed)
 {
     sn_tables();
     E.cur = 0;
@@ -2238,7 +2250,7 @@ int snail_new(uint32_t seed)
 }
 int snail_ready(void) { return E.want != 1u && E.state != SWAP; }
 int snail_melting(void) { return E.want != 0u || E.state == SWAP || me.g < 1.0f; }
-int snail_melt(uint32_t seed)
+COLD_FN int snail_melt(uint32_t seed)
 {
     static const float KIN[7] = {1.0f, 1.125f, 1.2f, 1.3333333f, 1.5f, 1.6666667f, 1.7777778f};
     const float was = shells[E.cur].root;
@@ -2267,7 +2279,7 @@ void snail_panic(void)
     E.playing = 0;
     E.fade = 0.0f;
 }
-void snail_view(view_t *v)
+COLD_FN void snail_view(view_t *v)
 {
     v->tide = E.v_tide;
     v->depth = E.v_depth;
@@ -2301,7 +2313,7 @@ static uint32_t put(float *hz, float *amp, uint32_t n, uint32_t max, const osc_t
     }
     return n;
 }
-uint32_t snail_partials(float *hz, float *amp, uint32_t max)
+COLD_FN uint32_t snail_partials(float *hz, float *amp, uint32_t max)
 {
     uint32_t i, j, n = 0;
     for (i = 0; i < SN_GROUPS; i++)
@@ -2397,6 +2409,16 @@ uint32_t snail_partials(float *hz, float *amp, uint32_t max)
                 const float c = one.paper.z[i / NSG][i % NSG].c[0], s = one.paper.z[i / NSG][i % NSG].s[0];
                 hz[n] = SN_SR * (1.0f / 6.2831853f) * (s * (1.0f + s * s * (1.0f / 6.0f)) + 0.0f * c);
                 amp[n++] = 1.6f * fm_sqrtf(q);
+            }
+        }
+        return n;
+    }
+    if (E.mode >= SOUND_RUSH) {
+        for (i = 0; i < NSV * 2u && n < max; i++) {
+            const uint32_t k = i & 1u;
+            if (one.scenes.v[i >> 1].now[k] > 0.004f && one.scenes.v[i >> 1].wait <= 0.0f) {
+                hz[n] = (float)one.scenes.v[i >> 1].inc[k] * (1.0f / TURN);
+                amp[n++] = 1.6f * one.scenes.v[i >> 1].now[k];
             }
         }
         return n;

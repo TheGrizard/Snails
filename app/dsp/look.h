@@ -9,6 +9,7 @@ void look_init(void);
 uint32_t look_world(uint32_t seed);
 void look_pick(int world);                         /* always this one; -1: the shell's own. Set once before look_init */
 #define LOOK_FILM (-2)                              /* look_pick: all of them, one into another */
+void look_cut(void);                               /* the same, and at once: a dip to black, and there it is */
 void look_next(void);                              /* REC, where PICTURE is AUTO: the next one, now */
 void look_want(int world);                         /* and there, the next is to be this one (-1: any) */
 void look_leave(void);                             /* a new shell is coming: a last look at this picture is kept */

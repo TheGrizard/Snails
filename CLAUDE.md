@@ -119,6 +119,11 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 - v2.0-test3 published (30 December, 11:35). Then: "Another idea for a visual is a book with pages turning but blank pages and then have an image of one of the other shells and you can zoom into it in auto mode to switch. Or even turn
   the page as a screen wipe transition. Sound could be delayed papery wooshes and creaks binaural": BOOK (book.h, leaf.h, plates.h; paper.h), the last on both knobs, always together in AUTO; BY_PAGE, a page turned as a cut (his own wish: the one wipe
   there is). Mostly blank: keep it so. Pages about 10 dB under the chords; the reader's shadow fainter than elsewhere. Not seen or heard by him yet.
+- v2.0-test4 published (30 December), then (31 December) "Let's move to the main build now it's all working"; and, while that was being done: the book "will show the image on the page then turn a page and reload it again" (at AUTO there is one print a visit, and it is where we go);
+  "it could be front cover of the book says snails and then the book open up on to that" (cover_paint, F.cover: switched on, with both at AUTO); "pressing rec on auto ... freezes or slows down a bit and goes blurry" (look_cut: a dip to black, half a second; look_next, with the still, is only for when it goes on by itself);
+  "frame rate is dipping to 15 on some shells" (SAND 40 %, ALOFT, RAIN 20 % lighter by x86 count; MANSION and MAZE as they were: ask for HOME there); "the breathing lights on the keys is the wrong way round ... brighter as it expands to the outer sides, bright there, and only hits full brightness in the middle when it's hit the sides,
+  then collapse back to dim in the middle" (lights); RUSH, TUBE and MANSION "don't have their own sound on the sound knob" (scenes.h); SHORE's sound "very low bit rate sounding like a bad mp3 the waves are very rough" (noise is made at 22 kHz and pink, never plain white at 11; no GRAIN on it). None of it heard or seen by him yet.
+- THE PROGRAM'S LIMIT IS 581,564 BYTES (APP_SLOT), not 581 KB: test 4 was 579,420. So what is only wanted once in a while is COLD_FN (small, not quick): mark new born-code so, and look at the trial build's image size.
 - Settings version 7 is out (in v2.0-test1): PICTURE's and SOUND's stored numbers are fixed; the knob's order is apart from them (knob_of, picture_at): new pictures are added at the end of PICTURE.
 - Found on the way: from EDEN on, DRONE or INVERSE after any other sound kept its last block going round in the reverb (born clears it now).
 - v0.6's release has no files: refused for 244 bytes of pool (tests/run_tests.sh now counts memory).
@@ -143,4 +148,4 @@ A generative, hypnotic, psychedelic drone and meditation machine for the M-VAVE 
 
 ## Map
 
-docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus, 8 Adder, 9 Night shift, 10 Hollow, 11 Lift, 12 Shore, 13 Book] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.
+docs/MACHINE.md. `app/tools/render SEED SECONDS OUT.wav [organ 0-7 | -1] [skip s] [0 drone 1 inverse 2 Eden 3 Babel 4 Runes 5 Liminal, 6 Fathom, 7 Stratus, 8 Adder, 9 Night shift, 10 Hollow, 11 Lift, 12 Shore, 13 Book, 14 Rush, 15 Tube, 16 Mansion] [SPACE SIZE TAPE GRAIN] [SPEED DRIFT]` for one shell or one organ alone.

@@ -48,7 +48,7 @@ static void wood_on(uint32_t i)
     M.wood.kap[k] = K.w_kap;
     M.wood.id[k] = rnd() | 1u;
 }
-static void wood_born(void)
+static COLD_FN void wood_born(void)
 {
     int32_t x, y;
     uint32_t i, o;
@@ -117,7 +117,7 @@ static void stroke(float x0, float y0, float x1, float y1, float sag, float w0, 
     o->hi = (uint8_t)(int32_t)fm_clampf(hi, 0.0f, 255.0f);
     o->v = (uint8_t)v;
 }
-static void strokes(uint32_t i, uint32_t end)
+static COLD_FN void strokes(uint32_t i, uint32_t end)
 {
     const int32_t top = M.wood.top, stop = M.wood.end;
     for (; i < end; i++) {

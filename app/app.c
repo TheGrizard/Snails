@@ -40,7 +40,7 @@ static struct {
 enum { PG_NONE, PG_USB, PG_GLO, PG_FX, PG_CPU, PG_MIDI, PG_GLO2 };
 enum { CLOCK_INT, CLOCK_IN, CLOCK_OUT, NCLOCK };          /* as on the siblings */
 static const char *const CLOCK[NCLOCK] = {"INT", "IN", "OUT"};
-static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW", "LIFT", "SHORE", "BOOK"};
+static const char *const SOUND[NSOUND] = {"DRONE", "INVERSE", "EDEN", "BABEL", "RUNES", "LIMINAL", "FATHOM", "STRATUS", "ADDER", "NIGHT", "HOLLOW", "LIFT", "SHORE", "BOOK", "RUSH", "TUBE", "MANSION"};
 /* PICTURE's choices, in the owner's order. (0 was REC PICKS: "let's remove rec picks I don't think we need it if auto is playing and you can press rec to move to the next scene") */
 #define NPICTURE 19
 static const char *const PICTURE[NPICTURE] = {"", "LIDS", "TRAILS", "SAND", "MAZE", "RAIN", "WOOD", "SUNKEN", "ALOFT", "TILES", "WATCH", "RUSH", "MANSION", "TUBE", "VOID", "AUTO", "LIFT", "SHORE", "BOOK"};
@@ -237,14 +237,14 @@ static uint32_t sound_of(uint32_t seed)  /* (AUTO begins with the shell's own; b
     const uint32_t own = shell_sound(seed);
     return set.sound < NSOUND ? set.sound : own == SOUND_BABEL ? SOUND_STRATUS : own;
 }
-static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : sound == SOUND_LIFT ? W_LIFT : sound == SOUND_SHORE ? W_SHORE : sound == SOUND_BOOK ? W_BOOK : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
+static int belongs(uint32_t sound) { return sound == SOUND_LIMINAL ? W_MAZE : sound == SOUND_FATHOM ? W_SUNKEN : sound == SOUND_STRATUS ? W_ALOFT : sound == SOUND_ADDER ? W_TILES : sound == SOUND_NIGHT ? W_WATCH : sound == SOUND_HOLLOW ? W_VOID : sound == SOUND_LIFT ? W_LIFT : sound == SOUND_SHORE ? W_SHORE : sound == SOUND_BOOK ? W_BOOK : sound == SOUND_RUSH ? W_RUSH : sound == SOUND_TUBE ? W_TUBE : sound == SOUND_MANSION ? W_HOUSE : -1; }        /* (left to REC, LIMINAL is always in the maze and FATHOM in the drowned city: what is heard there has a place; and STRATUS in the air) */
 static uint32_t world_of(uint32_t seed) { return belongs(sound_of(seed)) >= 0 ? (uint32_t)belongs(sound_of(seed)) : look_world(seed); }
 static void ways(uint32_t seed)          /* the picture and the sound that shell is to have. (Some belong together: where both are AUTO, the one brings the other) */
 {
     look_pick(WORLD[set.picture]);
     if (set.picture == P_AUTO && set.sound == SOUND_DREAM)
         look_want(belongs(sound_of(seed)));
-    snail_sound((int)sound_of(seed));
+    snail_sound(!snail_seed() && set.picture == P_AUTO && set.sound == SOUND_DREAM ? SOUND_BOOK : (int)sound_of(seed));          /* (switched on, it is a book, and opens) */
 }
 static void chosen(uint32_t seed)        /* GLO's and FX's settings, to the picture and the sound */
 {
@@ -387,7 +387,7 @@ static void go_on(void)
             ui.saved = 0;
         }
     }
-    look_next();
+    look_cut();
 }
 static int32_t way(int32_t d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
 /* USB AUDIO, knob for knob as on the siblings: K1 OUTPUT, K3 CONTROL, K4 GAIN (FIXED's alone) */
@@ -696,24 +696,40 @@ static void keep(void)                       /* the shell and USB AUDIO remember
     ui.saved = 1;
 }
 
-/* the keys breathe: the light spreads from the middle as the breath comes in, and draws back; none ever blinks */
+/* the keys breathe. (The owner's, the third time: "I want it to get brighter as it expands to the outer sides, bright there, and only hits full brightness in the middle when it's hit the sides, then collapse
+ * back to dim in the middle".) So as the breath comes in the light goes out to both sides, brightest where it has got to; there it is full, and that fills back in to the middle; and as the breath
+ * goes out it draws in from the sides, dimmer and dimmer, and is last seen, faint, in the middle. None ever blinks */
 static void lights(const view_t *v)
 {
+    static float was;
+    static int up;
     float still = 1.0f - v->vol, own = 0.5f - 0.5f * fm_cosf(FM_TWO_PI * ui.t), tide = v->tide * v->vol + own * still * 0.35f;
-    int32_t k, r = (int32_t)(tide * 13.6f), dim;
+    int32_t k, dim;
     uint32_t keys = 0u, half_ = 0u, full = 0u, menu = 1u << B_REC | 1u << B_ARP | 1u << B_GLO | 1u << B_FX | (snail_playing() ? 0u : 1u << B_PLAY);
-    /* (the lamps have a faint light, that can be any strength up to a 24th of all they have; then an eighth, which is what the menu's buttons have; then all. The owner's, twice: "the keys not the edit menu
-     * buttons are not very bright". So from 20 only the edge of what has spread is faint, and what is inside it is as bright as the buttons; from 55 the middle of it goes on to all there is, more of it the
-     * further LIGHTS is up: each key goes up through the three as the breath comes in, and down again) */
-    const int32_t to_half = set.lights < 20u ? 99 : 1, to_full = set.lights < 55u ? 99 : 9 - (int32_t)(set.lights - 55u) / 8;
+    /* (the lamps have a faint light, that can be any strength up to a 24th of all they have; then an eighth, which is what the menu's buttons have; then all: LIGHTS says from where on each of them has it) */
+    const float to_half = set.lights < 20u ? 9.0f : 0.30f, to_full = set.lights < 55u ? 9.0f : 0.62f + 0.005f * (float)(100u - (set.lights < 100u ? set.lights : 100u));
+    if (tide > was + 1e-4f)
+        up = 1;
+    else if (tide < was - 1e-4f)
+        up = 0;
+    was = tide;
     for (k = 0; k < NKEYS; k++) {
-        const int32_t in = r - (k > 13 ? k - 13 : 13 - k);
-        keys |= in >= 0 ? 1u << k : 0u;
-        half_ |= in >= to_half && in < to_full ? 1u << k : 0u;
-        full |= in >= to_full ? 1u << k : 0u;
+        const float d = (float)(k > 13 ? k - 13 : 13 - k), r = up ? tide * 17.6f : tide * 14.2f, in = r - d;          /* (going out they are at the sides three quarters of the way through the breath) */
+        float l;
+        if (in < 0.0f || tide < 0.02f)
+            continue;
+        if (up)
+            l = tide > 0.76f && d >= 13.0f - (tide - 0.76f) * 68.0f ? 1.0f : fm_minf(tide * 1.32f, 0.97f) - 0.055f * in;
+        else
+            l = tide * 1.12f - 0.22f * (1.0f - d * (1.0f / 13.0f));
+        keys |= 1u << k;
+        if (l >= to_full)
+            full |= 1u << k;
+        else if (l >= to_half)
+            half_ |= 1u << k;
     }
     /* the menu's buttons, steady, at the lamps' own middle strength, of which there are two (the owner's: "the menu buttons breathe too I want them to be solid
-     * medium brightness"). The keys: brighter the further they have spread, dimmer as they fall back to the middle (his too). They share one faint light with
+     * medium brightness"). The keys share one faint light with
      * PLAY's green, which has no middle */
     dim = set.lights < 35u ? 1 : 2;
     if (dim != ui.lamps) {                       /* (which of the two strengths is only taken when the faint light is handed back) */
@@ -826,7 +842,7 @@ static void draw_page(uint32_t y0, uint16_t *px)     /* over the band from row y
             number(n, all - in);
             text(186, top + 27, &FONT_XS, n, val);
         } else
-            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_LIFT ? "MIND THE DOORS" : now_ == SOUND_SHORE ? "THE SEA BREATHES WITH YOU" : now_ == SOUND_BOOK ? "ALL OF IT IS PAPER" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
+            text(6, top + 27, &FONT_XS, set.sound == SOUND_DREAM ? "IT NEVER SETTLES" : now_ == SOUND_INVERSE ? "NO DRONE: EACH EAR ITS OWN" : now_ == SOUND_EDEN ? "THE WHOLE ORCHESTRA" : now_ == SOUND_BABEL ? "VOICES, FAR OFF" : now_ == SOUND_RUNES ? "YOU ARE HEARING DRAWINGS" : now_ == SOUND_LIMINAL ? "THERE IS NOBODY HERE" : now_ == SOUND_FATHOM ? "A LONG WAY DOWN" : now_ == SOUND_STRATUS ? "LIE BACK" : now_ == SOUND_ADDER ? "YOU ARE HEARING THE TILES" : now_ == SOUND_HOLLOW ? "IT IS LARGER THAN IT WAS" : now_ == SOUND_LIFT ? "MIND THE DOORS" : now_ == SOUND_SHORE ? "THE SEA BREATHES WITH YOU" : now_ == SOUND_BOOK ? "ALL OF IT IS PAPER" : now_ == SOUND_RUSH ? "FASTER, FOR EVER" : now_ == SOUND_TUBE ? "SOMEBODY PLAYS, FAR DOWN" : now_ == SOUND_MANSION ? "A CLOCK, A FIRE, A LUTE" : now_ == SOUND_NIGHT ? "KEEP AN EYE ON THE ROOMS" : "ONE LONG DRONE", lab);
         text(10, top + 50, &FONT_XS, "PICTURE", lab);
         page_text(10, top + 64, 54, PICTURE[set.picture], val);
         text(126, top + 50, &FONT_XS, "SOUND", lab);

@@ -25,7 +25,7 @@ typedef struct {
 } lift_t;
 #else
 #define Q one.lift
-static void lift_tune(void)
+static COLD_FN void lift_tune(void)
 {
     static const uint8_t CELL[7][8] = {{0, 3, 6, 10, 16}, {2, 4, 6, 8, 11, 16}, {0, 4, 6, 9, 12, 16}, {1, 3, 6, 8, 16}, {0, 3, 4, 7, 10, 12, 16}, {2, 6, 8, 16}, {0, 6, 16}};
     uint32_t b, i, c0 = die(5), c1 = die(5);
@@ -46,7 +46,7 @@ static void lift_tune(void)
     }
 }
 /* a note: 0 the guitar, 1 the bass, 2 the vibraphone, 3 the flute */
-static void lift_note(uint32_t who, float semis, float vel, float secs, uint32_t late)
+static COLD_FN void lift_note(uint32_t who, float semis, float vel, float secs, uint32_t late)
 {
     static const float RATIO[4][NLP] = {{1.0f, 2.001f, 3.003f, 4.007f, 5.012f}, {1.0f, 2.0f, 3.0f, 4.0f, 0.0f}, {1.0f, 3.98f, 9.9f, 1.003f, 0.0f}, {1.0f, 2.0f, 3.0f, 0.0f, 0.0f}};
     static const float LOUD[4][NLP] = {{0.60f, 0.42f, 0.16f, 0.09f, 0.05f}, {0.80f, 0.34f, 0.12f, 0.05f, 0.0f}, {0.42f, 0.10f, 0.015f, 0.30f, 0.0f}, {0.50f, 0.085f, 0.03f, 0.0f, 0.0f}};

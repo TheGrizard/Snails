@@ -115,7 +115,7 @@ static float near_tone(float lg, uint32_t from)
     }
     return is;
 }
-static void sect_new(sect_t *v, uint32_t n, float lg, float wait, float pan, float wide)
+static COLD_FN void sect_new(sect_t *v, uint32_t n, float lg, float wait, float pan, float wide)
 {
     uint32_t i;
     v->on = 1;
@@ -205,7 +205,7 @@ static void eden_chord(void)
         next_note(D.br[i], &D.bn[i], 2u, at, 0.04f * unit(), 0.62f - 0.36f * (float)i, 0.12f);
     }
 }
-static void theme_new(void)                                /* a tune: a bar, the bar answered, somewhere else, and home */
+static COLD_FN void theme_new(void)                                /* a tune: a bar, the bar answered, somewhere else, and home */
 {
     static const uint8_t CELL[7][6] = {{0, 6, 8, 16, 0, 0}, {0, 8, 12, 16, 0, 0}, {0, 4, 8, 16, 0, 0}, {0, 6, 8, 12, 16, 0}, {0, 4, 6, 8, 16, 0}, {0, 12, 16, 0, 0, 0}, {0, 3, 6, 8, 12, 16}};
     uint32_t b, i, k[4];
@@ -373,7 +373,7 @@ static void score(void)                                    /* once a sixteenth *
     D.want = D.scene == RISE ? (D.turns ? 0.50f : 0.18f) + (D.turns ? 0.42f : 0.70f) * t : D.scene == TUTTI ? 1.0f - 0.12f * (b == 0u && D.bar == 4u ? 1.0f : 0.0f) : D.scene == REST ? 0.30f - 0.16f * t : D.scene == SOLO ? 0.24f + 0.12f * t : 0.38f + 0.24f * t;
     D.step++;
 }
-static void eden_born(void)
+static COLD_FN void eden_born(void)
 {
     uint32_t i;
     clear(&D, sizeof D);

@@ -62,7 +62,7 @@ typedef struct {
 #else
 #define R one.runes
 
-static uint32_t some_rune(void) { return (uint32_t)(int32_t)(unit() * unit() * (float)NRUNE); }
+static COLD_FN uint32_t some_rune(void) { return (uint32_t)(int32_t)(unit() * unit() * (float)NRUNE); }
 
 /* ---- PLUCK ---- */
 static void ring_new(ring_t *g, float hz, float amp, float secs, uint32_t c, float side, uint32_t wait)
@@ -264,7 +264,7 @@ static void stones(void)
 }
 
 /* ---- the strings nobody plays ---- */
-static float sweet(int32_t st)                                /* how gladly this step sits with the ground: 1 the octave and the fifth .. 0.25 */
+static COLD_FN float sweet(int32_t st)                                /* how gladly this step sits with the ground: 1 the octave and the fifth .. 0.25 */
 {
     static const float GOOD[6] = {0.0f, 0.584963f, 0.415037f, 0.321928f, 0.263034f, 0.736966f};
     float f = step_lg(S(), st), is = 0.25f;
@@ -607,7 +607,7 @@ static void ground(float amp)                                  /* a low stone or
     int32_t n = (int32_t)S()->ndeg;
     plink(R.home ? n / 2 : 0, 0.0f, amp, 1.0f, 8u + die(12), 0u, 6u);
 }
-static void runes_born(void)
+static COLD_FN void runes_born(void)
 {
     uint32_t i, j;
     clear(&R, sizeof R);

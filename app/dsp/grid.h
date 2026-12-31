@@ -17,7 +17,7 @@ static uint32_t grnd(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^
 static const uint8_t TL[3] = {TILE_L0, TILE_L1, TILE_L2};
 static uint8_t *tile_row(grid_t *g, uint32_t layer) { return layer ? layer == 1u ? g->mid : g->big : g->fine; }
 /* a byte is two tiles: the one that points down (bits 0, 1) and the one that points up beside it on the right (bits 2, 3) */
-static void grid_turn(uint32_t layer)
+static COLD_FN void grid_turn(uint32_t layer)
 {
     const uint32_t n = TL[layer], m = n - 1u;
     uint8_t *c = tile_row(&TT, layer), was[TILE_L0 * TILE_L0];

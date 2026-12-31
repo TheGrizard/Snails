@@ -63,12 +63,103 @@ static void book_paint(void)
             B_.pressed[y][x] = (int8_t)(int32_t)(fm_clampf(h[1] - h[0], -1.0f, 1.0f) * 26.0f);
         }
 }
+/* Its cover. ("It could be front cover of the book says snails and then the book open up on to that.") Cloth, a line round it, the word, and one of them */
+static void cover_line(const int8_t *p, uint32_t n, float x0, float y0, float k, float half_)          /* gold, along so many points; laid on where it is brighter than what is there */
+{
+    uint32_t i;
+    for (i = 0; i + 1u < n; i++, p += 2) {
+        const float ax = x0 + k * (float)p[0] * 0.1f, ay = y0 + k * (float)p[1] * 0.1f, bx = x0 + k * (float)p[2] * 0.1f, by = y0 + k * (float)p[3] * 0.1f, dx = bx - ax, dy = by - ay, il = 1.0f / (dx * dx + dy * dy + 1e-3f);
+        const int32_t xa = clamp_((int32_t)(fm_minf(ax, bx) - 2.0f), 0, 117), xb = clamp_((int32_t)(fm_maxf(ax, bx) + 3.0f), 0, 118), ya = clamp_((int32_t)(fm_minf(ay, by) - 2.0f), 0, 191), yb = clamp_((int32_t)(fm_maxf(ay, by) + 3.0f), 0, 192);
+        int32_t x, y;
+        for (y = ya; y < yb; y++)
+            for (x = xa; x < xb; x++) {
+                const float qx = (float)x + 0.5f - ax, qy = (float)y + 0.5f - ay, t = fm_clampf((qx * dx + qy * dy) * il, 0.0f, 1.0f), ex = qx - t * dx, ey = qy - t * dy, c = fm_clampf(half_ + 0.5f - fm_sqrtf(ex * ex + ey * ey), 0.0f, 1.0f);
+                const float worn = 0.85f + 0.15f * (float)speck((uint32_t)x, (uint32_t)y) * (1.0f / 15.0f), sheen = 0.76f + 0.20f * sine(((float)x * 0.6f - (float)y) * 0.006f + 0.3f);
+                const int32_t q = 128 + (int32_t)(127.0f * c * worn * sheen);
+                if (c > 0.22f && q > B_.cover[y][x])
+                    B_.cover[y][x] = (uint8_t)q;
+            }
+    }
+}
+static COLD_FN void cover_paint(void)
+{
+    static const int8_t LS[28] = {86, 25, 74, 7, 50, 0, 26, 6, 13, 24, 16, 42, 33, 55, 64, 68, 83, 82, 88, 100, 76, 120, 50, 127, 24, 121, 10, 103};
+    static const int8_t LN[8] = {10, 127, 10, 0, 90, 127, 90, 0}, LA[6] = {0, 127, 50, 0, 100, 127}, LA2[4] = {19, 86, 81, 86}, LI[4] = {30, 0, 30, 127}, LL[6] = {10, 0, 10, 127, 84, 127};
+    static const int8_t FOOT[4] = {-7, 0, 27, 0}, FOOT2[4] = {-14, 0, 14, 0};
+    static const int8_t BODY[22] = {-34, 26, -14, 23, 8, 25, 22, 23, 29, 14, 32, 3, 38, -3, 43, 1, 41, 10, 35, 21, 26, 30};
+    static const int8_t UNDER[6] = {-34, 26, -4, 31, 26, 30}, HORN[4] = {37, -2, 34, -15}, HORN2[4] = {41, -2, 45, -13};
+    const float k = 1.12f, y0 = 34.0f;
+    int32_t x, y;
+    for (y = 0; y < 240; y++)                        /* (the table, where the book isn't yet) */
+        for (x = 0; x < 60; x++) {
+            const float a = anoise((float)x * 0.026f, (float)y * 0.17f, 77u), b = anoise((float)x * 0.10f + 9.0f, (float)y * 0.7f, 78u), g = (float)speck((uint32_t)x, (uint32_t)y) * (1.0f / 15.0f) - 0.5f;
+            B_.table[y][x] = (uint8_t)(int32_t)(95.0f * fm_clampf((0.42f + 0.34f * a + 0.16f * b + 0.10f * g - (y % 60 == 7 ? 0.25f : 0.0f)) * 0.90f, 0.0f, 1.0f));
+        }
+    for (y = 0; y < 192; y++)
+        for (x = 0; x < 118; x++) {
+            const int32_t rim = x < 191 - y ? (x < y ? 117 - x < x ? 117 - x : x : y) : (117 - x < 191 - y ? 117 - x : 191 - y);
+            const float weave = ((x ^ y) & 1 ? 0.05f : -0.05f) + 0.10f * ((float)speck((uint32_t)x, (uint32_t)y) * (1.0f / 15.0f) - 0.5f), old = anoise((float)x * 0.05f, (float)y * 0.05f, 81u);
+            float v = 0.56f + weave + 0.14f * old - 0.0011f * (float)y + 0.0008f * (float)(60 - x);
+            v += rim < 1 ? 0.22f : rim < 3 ? 0.10f : 0.0f;
+            v -= x >= 7 && x < 10 ? 0.22f : x == 10 ? -0.10f : 0.0f;                 /* (where it bends) */
+            B_.cover[y][x] = (uint8_t)(96 + (int32_t)(31.0f * fm_clampf(v, 0.0f, 1.0f)));
+        }
+    for (x = 0; x < 2; x++) {                        /* two lines round it */
+        const float in = x ? 9.5f : 7.0f, half_ = x ? 0.25f : 0.65f, l = 10.0f + in, r = 118.0f - in, t = in, b = 192.0f - in;
+        const int8_t H[4] = {0, 0, 100, 0}, V[4] = {0, 0, 0, 100};
+        cover_line(H, 2u, l, t, (r - l) * 0.1f, half_);
+        cover_line(H, 2u, l, b, (r - l) * 0.1f, half_);
+        cover_line(V, 2u, l, t, (b - t) * 0.1f, half_);
+        cover_line(V, 2u, r, t, (b - t) * 0.1f, half_);
+    }
+    {                                                /* S N A I L S */
+        const float X[6] = {22.0f, 36.5f, 51.5f, 65.5f, 75.5f, 88.0f};
+        const float w = 1.15f;
+        cover_line(LS, 14u, X[0], y0, k, w);
+        cover_line(LN, 4u, X[1], y0, k, w);
+        cover_line(LA, 3u, X[2], y0, k, w);
+        cover_line(LA2, 2u, X[2], y0, k, 0.55f);
+        cover_line(LI, 2u, X[3], y0, k, w);
+        cover_line(LL, 3u, X[4], y0, k, w);
+        cover_line(LS, 14u, X[5], y0, k, w);
+        cover_line(FOOT2, 2u, X[3] + 3.3f, y0, k, 0.4f);              /* (their feet) */
+        cover_line(FOOT2, 2u, X[3] + 3.3f, y0 + 14.2f, k, 0.4f);
+        cover_line(FOOT, 2u, X[1], y0, k, 0.4f);
+        cover_line(FOOT2, 2u, X[1] + 1.1f, y0 + 14.2f, k, 0.4f);
+        cover_line(FOOT2, 2u, X[1] + 10.1f, y0, k, 0.4f);
+        cover_line(FOOT2, 2u, X[2], y0 + 14.2f, k, 0.4f);
+        cover_line(FOOT2, 2u, X[2] + 11.2f, y0 + 14.2f, k, 0.4f);
+        cover_line(FOOT2, 2u, X[4] + 1.1f, y0, k, 0.4f);
+    }
+    {                                                /* and one of them */
+        const float cx = 60.0f, cy = 122.0f;
+        float a, px = 0.0f, py = 0.0f;
+        int first = 1;
+        for (a = 0.0f; a < 3.05f; a += 0.045f) {     /* its shell: three times round, as they grow */
+            const float r = 24.5f * fm_expf(-0.62f * a), x1 = cx + r * cosine(0.17f - a + 4.0f), y1 = cy + r * sine(0.17f - a + 4.0f);
+            if (!first) {
+                const int8_t S_[4] = {0, 0, (int8_t)(int32_t)((x1 - px) * 10.0f), (int8_t)(int32_t)((y1 - py) * 10.0f)};
+                cover_line(S_, 2u, px, py, 1.0f, 0.60f + 0.03f * r);
+            }
+            px = x1;
+            py = y1;
+            first = 0;
+        }
+        cover_line(BODY, 11u, cx, cy + 3.0f, 9.0f, 0.75f);
+        cover_line(UNDER, 3u, cx, cy + 3.0f, 9.0f, 0.75f);
+        cover_line(HORN, 2u, cx, cy + 3.0f, 9.0f, 0.6f);
+        cover_line(HORN2, 2u, cx, cy + 3.0f, 9.0f, 0.6f);
+    }
+}
 static void book_born(void)
 {
     uint32_t i;
     for (i = 0; i < NLEAF; i++)
         B_.leaf[i].on = 0u;
-    B_.right = still.ok && still.world != W_BOOK ? P_STILL : P_BLANK;             /* (what we came from) */
+    B_.right = F.on && !F.cover && still.ok && still.world != W_BOOK ? P_STILL : P_BLANK;             /* (what we came from) */
+    B_.from = B_.right == P_STILL ? still.world : 99u;
+    B_.shut = F.cover || !F.on ? 6.6f : 0.0f;        /* (one that is only now taken up is shut) */
+    B_.off = 0.0f;
     B_.behind = P_BLANK;
     B_.through = 0.0f;
     B_.zoom = 1.0f;
@@ -82,6 +173,9 @@ static void book_born(void)
     B_.was = K.tide;
     B_.gap = 0.0f;
     book_paint();
+    if (B_.shut > 0.0f)
+        cover_paint();
+    F.cover = 0u;
 }
 static void book_plate(uint32_t w)                   /* the next page is to have that on it */
 {
@@ -97,7 +191,7 @@ static int book_busy(void)
     return (int)n;
 }
 /* a page goes: 1 over, 2 only half way and back again, 3 the other way: one that had been turned comes back */
-static void book_turn(uint32_t how, float secs)
+static COLD_FN void book_turn(uint32_t how, float secs)
 {
     uint32_t i;
     for (i = 0; i < NLEAF && B_.leaf[i].on; i++)
@@ -135,7 +229,7 @@ static void book_want(uint32_t w, uint32_t fast)     /* AUTO: this is where we a
     B_.want = w + 1u;
     B_.fast = fast;
 }
-static OWN_FN void book(const view_t *v, float dt)
+static COLD_FN void book(const view_t *v, float dt)
 {
     const float pace = fm_clampf(v->pace, 0.7f, 1.5f);
     uint32_t i;
@@ -171,6 +265,14 @@ static OWN_FN void book(const view_t *v, float dt)
             B_.leaf[i].on = 0u;
         }
     }
+    if (B_.shut > 0.0f) {                            /* the cover: it lies there; and then it opens */
+        const float was = B_.shut;
+        B_.shut = fm_maxf(0.0f, B_.shut - dt);
+        if (was > 3.9f && B_.shut <= 3.9f)
+            snail_leaf(4u, 3.9f);
+        B_.since = 0.0f;
+        return;
+    }
     if (F.hold || F.phase == F_DIVE)
         return;
     if (B_.due) {                                    /* (several, one after another) */
@@ -203,12 +305,12 @@ static OWN_FN void book(const view_t *v, float dt)
     }
     if (B_.right == P_PLATE && B_.rest < 9.0f)
         return;                                      /* (it may be looked at) */
-    if (!B_.till && B_.right != P_PLATE && !book_busy()) {        /* something under this one */
+    if (!F.on && !B_.till && B_.right != P_PLATE && !book_busy()) {        /* (at AUTO there is only ever the one we go into) */        /* something under this one */
         if (B_.through <= 0.0f) {
             uint32_t w;
             do
                 w = (rnd() >> 9) % NPLATE;
-            while (w == B_.plate);
+            while (w == B_.plate || w == B_.from);
             book_plate(w);
         }
         B_.through = fm_minf(1.0f, B_.through + dt * 0.25f);
@@ -233,7 +335,7 @@ static OWN_FN void book(const view_t *v, float dt)
             book_turn(1u, span_(2.7f, 3.5f) / pace);
     }
 }
-static void book_ink(void)                           /* the 256: a table, a cover, paper */
+static COLD_FN void book_ink(void)                           /* the 256: a table, a cover, paper */
 {
     static const float COVER[5][3] = {{0.52f, 0.12f, 0.10f}, {0.10f, 0.32f, 0.27f}, {0.16f, 0.20f, 0.46f}, {0.42f, 0.27f, 0.10f}, {0.34f, 0.12f, 0.36f}};
     const float lit = K.lit * (0.95f + 0.05f * K.tide), warm = 0.5f + 0.5f * sine(B_.warm) * 0.8f + 0.1f, *c = COVER[B_.hue];
@@ -251,6 +353,28 @@ static OWN_FN void book_band(uint16_t *px, int32_t y0, int32_t rows)
     const float z = B_.zoom, iz = 1.0f / z, mx = z > 1.001f ? F.sx : PLX, my = z > 1.001f ? F.sy : PLY;
     int32_t x, y, i, n;
     leaf_t l;
+    if (B_.shut > 0.0f) {                            /* shut, or opening: it lies in the middle, and goes over to the right to make room */
+        const float x_ = fm_clampf(1.0f - B_.shut * (1.0f / 3.9f), 0.0f, 1.0f), p = 0.0006f + 0.9988f * (0.25f * x_ + 0.75f * soft_(x_));
+        const int32_t off = (int32_t)(58.5f * (1.0f - soft_(x_ * 1.15f)));
+        const leaf_t c = {120.0f - (float)off, BY_, 118.0f, 96.0f, p, 0.0f, 0.0f, 1.0f, 1.0f, P_COVER, 0u, P_INSIDE, 1, 1};
+        for (y = 0; y < rows; y++) {
+            const uint8_t *q = fb + (y0 + y) * W, *t = B_.table[y0 + y];
+            const float ay = fm_fabsf((float)(y0 + y) - BY_ - 3.0f) - 96.0f;
+            for (x = 0; x < W; x++) {
+                const int32_t wx = x + off;
+                uint32_t k;
+                if (wx >= 120 && wx < 240)
+                    k = q[wx];
+                else {                               /* (the table; darker by the book) */
+                    const float d = wx < 120 ? (float)(120 - wx) : (float)(wx - 236), e = fm_clampf(fm_maxf(d, ay) * (1.0f / 15.0f), 0.0f, 1.0f);
+                    k = (uint32_t)(int32_t)((float)t[wx < 120 ? wx >> 1 : clamp_((299 - wx) >> 1, 0, 59)] * (0.25f + 0.75f * e));
+                }
+                px[y * W + x] = B_.lut[k];
+            }
+        }
+        leaf_over(px, y0, rows, &c);
+        return;
+    }
     if (z > 1.001f) {                                /* going in */
         for (y = 0; y < rows; y++) {
             const float fy = fm_clampf(((float)(y0 + y) + 0.5f - my) * iz + PLY - 0.5f, 0.0f, 238.9f);
@@ -306,7 +430,8 @@ static OWN_FN void book_band(uint16_t *px, int32_t y0, int32_t rows)
     l.v0 = (PLY - PLH - BY_ + BH) / (2.0f * BH);
     l.iu = BL / (2.0f * PLH);
     l.iv = BH / PLH;
-    l.plain = 0;
+    l.plain = l.stiff = 0;
+    l.back = 0u;
     for (n = 0; n < 2; n++)                          /* those still on the right, the last to lift first; then those that are over, the first first */
         for (i = 0; i < (int32_t)NLEAF; i++) {
             int32_t k, best = -1;

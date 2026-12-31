@@ -385,9 +385,45 @@ wait 100
 tap GLO
 wait 100
 turn K3 1
+wait 9000
+expect sound 14
+shot rushsound.png
+tap GLO
 wait 100
-expect sound 13
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 9000
+expect sound 15
+shot tubesound.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 9000
+expect sound 16
+shot mansionsound.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+tap GLO
+wait 100
+turn K3 1
+wait 100
+expect sound 16
 # back to the second
+turn K3 -1
+wait 60
+turn K3 -1
+wait 60
+turn K3 -1
+wait 60
 turn K3 -1
 wait 60
 turn K3 -1

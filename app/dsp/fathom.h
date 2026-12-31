@@ -57,7 +57,7 @@ static void fbody(uint32_t i, uint32_t kind, float hz, float secs, float side, f
     }
 }
 /* a low note of the shell's, between these two */
-static float fnote(float lo, float hi)
+static COLD_FN float fnote(float lo, float hi)
 {
     float hz = S()->root * fm_exp2f(step_lg(S(), (int32_t)die(S()->ndeg)));
     uint32_t i;
@@ -71,7 +71,7 @@ static void fpush(uint32_t i, float a, float secs)           /* a blow: so much 
     Q.b[i].push = fm_minf(Q.b[i].push + a, 1.6f);
     Q.b[i].dp = fm_expf(-1.0f / (secs * SN_SR));
 }
-static uint32_t fquiet(void)                                 /* the body that has died away most */
+static COLD_FN uint32_t fquiet(void)                                 /* the body that has died away most */
 {
     uint32_t i, k, n = 0;
     float best = 1e9f;
@@ -88,7 +88,7 @@ static uint32_t fquiet(void)                                 /* the body that ha
     }
     return n;
 }
-static void fstrike(int answer)
+static COLD_FN void fstrike(int answer)
 {
     uint32_t i = fquiet(), kind = answer ? (die(3) ? 0u : 2u) : die(20), seen = places_used && place_to[0].dist >= 0.0f;
     float side = seen ? place_to[0].side : span(-0.95f, 0.95f), dist = seen ? place_to[0].dist : span(4.0f, 11.0f), a;
@@ -137,7 +137,7 @@ static void fstrike(int answer)
             bursts++;
     }
 }
-static void fathom_born(void)
+static COLD_FN void fathom_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

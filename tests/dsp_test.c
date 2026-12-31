@@ -20,8 +20,8 @@ static double tone(const float *x, unsigned n, double hz)      /* how much of on
     }
     return sqrt(re * re + im * im) * 4.0 / n;
 }
-static const char *const NAME[NSOUND] = {"drone", "inverse", "Eden", "Babel", "Runes", "Liminal", "Fathom", "Stratus", "Adder", "Night shift", "Hollow", "Lift", "Shore", "Book"};
-#define QUIET(s_) ((s_) == SOUND_LIMINAL || (s_) == SOUND_NIGHT || (s_) == SOUND_HOLLOW || (s_) == SOUND_LIFT || (s_) == SOUND_BOOK)
+static const char *const NAME[NSOUND] = {"drone", "inverse", "Eden", "Babel", "Runes", "Liminal", "Fathom", "Stratus", "Adder", "Night shift", "Hollow", "Lift", "Shore", "Book", "Rush", "Tube", "Mansion"};
+#define QUIET(s_) ((s_) == SOUND_LIMINAL || (s_) == SOUND_NIGHT || (s_) == SOUND_HOLLOW || (s_) == SOUND_LIFT || (s_) >= SOUND_BOOK)
 /* the tiles: left alone, they come home; and half way there are seven of each */
 static void tiles_test(void)
 {
@@ -314,7 +314,7 @@ int main(void)
     snail_speed(50); snail_drift(0);
     /* SPEED in beats a minute: exactly that many, whatever the sound and DRIFT; and the breath turns on a beat, both ways */
     for (seed = 0; seed < NSOUND; seed++) {
-        static const uint32_t BPM[NSOUND] = {60, 30, 72, 150, 100, 45, 61, 66, 124, 54, 80, 96, 52, 58};
+        static const uint32_t BPM[NSOUND] = {60, 30, 72, 150, 100, 45, 61, 66, 124, 54, 80, 96, 52, 58, 66, 74, 62};
         double off = 0, was = 0;
         uint32_t b0 = 0, breaths = 0, in_, n;
         snail_sound((int)seed); snail_drift(seed == 2 ? 100 : 0); snail_bpm(BPM[seed]);

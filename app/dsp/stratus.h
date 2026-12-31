@@ -47,7 +47,7 @@ static void bowl_take(uint32_t i, float push, int struck)    /* taken up, or tap
     }
     tell(b->lg < 1.9f ? 2u : b->lead ? 1u : 0u, hz, push, 6.0f);
 }
-static void bowls_tune(void)                                 /* which notes: low to high, no two next to each other; and now and then others */
+static COLD_FN void bowls_tune(void)                                 /* which notes: low to high, no two next to each other; and now and then others */
 {
     static const uint8_t UP_[NBOWL] = {0, 2, 3, 5, 6, 8, 10};
     uint32_t i, n = S()->ndeg;
@@ -63,7 +63,7 @@ static void bowls_tune(void)                                 /* which notes: low
         b->rimd = span(0.10f, 0.30f) * (die(2) ? 1.0f : -1.0f);
     }
 }
-static void stratus_born(void)
+static COLD_FN void stratus_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);

@@ -97,7 +97,7 @@ static float shore_top(float x, uint32_t n, float q)
     }
     return w;
 }
-static void shell_put(float x, float y)
+static COLD_FN void shell_put(float x, float y)
 {
     uint32_t i, k, best = 0u;
     float old = -1.0f;
@@ -136,7 +136,7 @@ static void shell_put(float x, float y)
         s->gone = 0u;
     }
 }
-static void shore_born(void)
+static COLD_FN void shore_born(void)
 {
     uint8_t *q = (uint8_t *)(void *)&H_;
     uint32_t i;

@@ -70,7 +70,7 @@ static void rush_spark(rspark_t *q, float u, float z)
     q->v = span_(0.75f, 1.35f);
     q->l = span_(0.6f, 1.0f);
 }
-static void rush_born(void)
+static COLD_FN void rush_born(void)
 {
     uint32_t i, j;
     for (i = 0; i < RL; i++) {

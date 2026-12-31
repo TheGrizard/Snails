@@ -19,6 +19,7 @@ EX(shade) void shade(uint32_t s) { look_story(s, LOOK_SAME, 0u); }
 EX(leave) void leave(void) { look_leave(); look_deeper(); }
 EX(deeper) void deeper(void) { look_deeper(); }
 EX(next) void next(void) { look_next(); }
+EX(cut) void cut(void) { look_cut(); }
 EX(want) void want(int w) { look_want(w); }
 EX(over) int over(void) { return look_over(); }
 EX(near) uint32_t near_(void) { uint32_t b; return look_near(&b); }

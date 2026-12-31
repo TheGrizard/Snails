@@ -11,7 +11,7 @@
 #define VFOC 178.0f
 #define NMOTE 30u
 enum { V_PASSAGE, V_HALL, V_STAIR, V_HOLE };
-static void void_born(void)
+static COLD_FN void void_born(void)
 {
     uint32_t i, j, k;
     uint8_t *t;
