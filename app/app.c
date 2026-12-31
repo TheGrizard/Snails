@@ -959,7 +959,8 @@ void app_ui_init(void)
     look_init();
     if (!once) {
         once = 1;
-        words("SNAILS", 4500u);
+        if (set.picture != P_AUTO)           /* (there it is on the cover) */
+            words("SNAILS", 4500u);
     }
     ui.last = plat_ms();
     ui.dt = 0.034f;

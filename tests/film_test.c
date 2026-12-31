@@ -38,6 +38,18 @@ int main(void)
             if (MAZY(K.world)) kinds |= 1u << OLD((int32_t)K.mx, (int32_t)K.my);
         }
     }
+    {                                                /* switched on, it is a book, and shut; and it opens */
+        uint32_t f, shut = 0;
+        F.on = 0u;
+        look_init(); look_pick(LOOK_FILM); snail_sound(SOUND_BOOK); snail_init(77u); look_want(W_BOOK); snail_play(1);
+        for (f = 0; f < 25 * 12; f++) {
+            for (seed = 0; seed < 7; seed++) snail_render(lr, 256, 1.0f);
+            snail_view(&v);
+            look_frame(&v, 0.04f);
+            if (K.world == W_BOOK && M.book.shut > 0.0f) shut++;
+        }
+        CHECK(shut > 25 * 5 && shut < 25 * 10 && K.world == W_BOOK && M.book.shut <= 0.0f, "it doesn't begin with a book, shut, that opens (%u)", shut);
+    }
     printf("the film: %u cuts in half an hour (melted %u, in the dark %u, through a window %u, seen to be a picture %u; and walked on %u; turned over like a page %u; into a picture %u times, and %u came to hang on a wall); a picture on the maze's wall for %.0f s\n", cuts, ways[0], ways[1], ways[2], ways[3], ways[4], ways[5], dives, hung, pics / 23.0);
     for (seed = 0; seed < NWORLD; seed++) if (!seen[seed]) printf("(picture %u never came)\n", seed);
     CHECK(cuts > 20 && ways[0] && ways[1] && ways[2] && ways[5], "the film doesn't cut");

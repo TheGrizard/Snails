@@ -3052,7 +3052,7 @@ COLD_FN void look_frame(const view_t *v, float dt)
     want = wanted(v->shell->seed);
     ease(&K.rest, snail_playing() ? 0.0f : 1.0f, dt * 2.2f);
     if (v->shell->seed != K.seed && (K.rest + v->vol < 0.05f || !K.seed))        /* another shell: taken up in the dark */
-        born(v->shell->seed);
+        born(v->shell->seed), want = K.world;        /* (it used to be made twice over, the first time: and a book that is made twice is open) */
     else if (v->shell->seed != K.seed && v->vol > 0.5f && snail_playing() && v->melted) {           /* (it became another while it sounded: the picture stays what it is) */
         K.seed = v->shell->seed;
         if (!F.on) {
@@ -3074,6 +3074,8 @@ COLD_FN void look_frame(const view_t *v, float dt)
         change = 1u;
     ease(&K.lit, change ? 0.0f : (v->vol * (0.86f + 0.14f * K.tide) + 0.26f * quiet * K.rest) * (1.0f - 0.12f * v->depth) * (1.0f - F.dark), dt * (change ? (F.quick ? 12.0f : 5.0f) : F.brisk > 0.0f ? 6.0f : 1.8f));
     F.brisk = fm_maxf(0.0f, F.brisk - dt);
+    if (K.world == W_BOOK && M.book.shut > 0.0f && !change && snail_playing())          /* (a book that is shut is to be seen, though there is nothing to hear yet) */
+        ease(&K.lit, fm_maxf(K.lit, 0.86f), dt * 3.0f);
     slow = dt * go;
     K.t += slow;
     if (K.seed == v->shell->seed) {

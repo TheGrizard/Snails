@@ -158,7 +158,7 @@ static void book_born(void)
         B_.leaf[i].on = 0u;
     B_.right = F.on && !F.cover && still.ok && still.world != W_BOOK ? P_STILL : P_BLANK;             /* (what we came from) */
     B_.from = B_.right == P_STILL ? still.world : 99u;
-    B_.shut = F.cover || !F.on ? 6.6f : 0.0f;        /* (one that is only now taken up is shut) */
+    B_.shut = F.cover || !F.on ? 7.0f : 0.0f;        /* (one that is only now taken up is shut) */
     B_.off = 0.0f;
     B_.behind = P_BLANK;
     B_.through = 0.0f;
