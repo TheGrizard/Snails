@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNAILS: User guide</title>
+<meta name="description" content="User guide for SNAILS, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<main id="content" tabindex="-1">
+<a class="home" href="../">SNAILS</a>
+<h1>User guide</h1>
+<p>Snails turns the M-VAVE FM-1 into a hypnotic drone machine. You don't play it. You grow a shell and listen.</p>
+<div class="figs"><figure class="shot"><img src="img/screen.png" alt="The book it begins with" loading="lazy"><figcaption>The book it begins with</figcaption></figure></div>
+<h2 id="the-controls">The controls</h2>
+<ul><li>Switched on, it is a <strong>book</strong> with its name on the cover. It opens, some pages turn, and from one of them you go in. (That is with PICTURE at AUTO, as it comes. If you have chosen a picture, the book opens on to that.)</li><li><strong>REC</strong>, there, takes you on: the next place and the next sound, at once. With a PICTURE and a SOUND of your own choosing, it grows a new shell instead. The one playing dissolves over a couple of seconds, the new one rises out of the quiet and its name shows for a moment. No two are the same, and a shell you leave behind is gone.</li><li><strong>PLAY</strong> stops the sound with a slow breath out, and starts it again from where it was.</li><li><strong>MASTER</strong> is the volume.</li><li><strong>GLO</strong> opens the picture and the kind of sound, <strong>FX</strong> the effects, <strong>ARP</strong> USB AUDIO, for recording (all below). Each button also shuts its page, as HOME does; left alone, a page shuts itself after twenty seconds.</li><li><strong>HOME</strong>, held or tapped, shows how the FM-1 is doing (below).</li></ul>
+<p>Nothing else does anything. The keys' lights spread and draw back with the breath, and the buttons that do something glow: REC, PLAY, ARP, GLO, FX.</p>
+<h2 id="listening">Listening</h2>
+<p>Use headphones, get comfortable, keep it quiet. Each shell begins near an ordinary resting breath and slows to about six a minute over five minutes or so, while its pulse sinks from eight a second to four or five. After that it drifts, for as long as you like. One voice at a time wakes in the first minute and a half, so a shell you aren't sure of may be worth a minute more.</p>
+<h2 id="the-screen">The screen</h2>
+<p>Each new shell brings a different kind of picture from the last. None is a loop; each is a small system left to itself.</p>
+<div class="figs"><figure class="shot"><img src="img/shells.png" alt="A book called Snails, a page of it turning, the maze, the mansion, triangles, the shore, the cameras, rain, from the air, the station, the wood, the dark, the shell, the drowned city, the lift, sand, lids and trails" loading="lazy"><figcaption>A book called Snails, a page of it turning, the maze, the mansion, triangles, the shore, the cameras, rain, from the air, the station, the wood, the dark, the shell, the drowned city, the lift, sand, lids and trails</figcaption></figure></div>
+<ul><li><strong>Lids</strong>: what you see with your eyes shut. Murk, and shapes that come up out of it, some of them nearly a face, then blur and slide apart.</li><li><strong>Aloft</strong>: straight down, from very high up; the top of the screen is forwards. Farmland and villages, woods, rivers, lakes and mountains come over the edge and never come round again. Clouds pass under you, with their shadows. The time of day goes round in about nine minutes: in the dark the villages are lit. A note is something down there catching the light.</li><li><strong>Sunken</strong>: a drowned city, in the gloom, drifted through, over the roofs and down into the streets. Now and then a ring of light goes out through the water, and behind it the windows come on for a few seconds. Something very large goes by between the towers.</li><li><strong>Trails</strong>: snails, each following part of the sound. The louder it is, the wider the trail. Old trails dry and fade.</li><li><strong>Sand</strong>: a whole screen of it, in a low light, heaped up round something that never keeps its shape: ridges open, swell with what is sounding, run together and part. You see its grains, each with the light or without it, and where it is too steep to lie they slide. The edges carry the wave of what you are hearing, live.</li><li><strong>Maze</strong>: a building with nobody in it. Smooth walls, damp carpet, a tiled ceiling, strip lights that are on here and dead there; a new one with each shell, and no way out. You can't steer; the music does. Neon has got in from somewhere: on a wall, it is a map, the way you have just walked, and a dot where you were. There are things that shouldn't be there. Now and then, as you come round a corner, something dark is just leaving by the next, the one you are about to take, and its shadow goes after it; you may never notice. At big moments the whole screen fills with a colour, and fades. If it makes you queasy or uneasy, pick another picture.</li></ul>
+<ul><li><strong>Rain</strong>: neon paint, dripping into dark water. Each note is a drop, falling in where the note is: the low ones heavy, with wide rings, the high ones small. A drop spreads, and pushes what was there aside, thinner and thinner, round it; a slow current pulls it all into folds until it is mixed. Now and then one is clear water, and opens a dark hole. Each shell has five colours of its own.</li></ul>
+<ul><li><strong>Wood</strong>: a winding path through a wood at night, walked, and cut in lino. Everything is black until it is cut: rings round the trunks on the side the moon is, long strokes down the path, and in the sky the grain of the block, that parts round the moon as it would round a knot. The path leans to the side the music is on; you can't steer. Where it bends, now and then, a shadow that was a trunk isn't one for a moment, and goes round ahead of you. SPEED can slow the walk, but hardly hurries it.</li></ul>
+<p>When you stop, with PLAY or from a sequencer, it dims and stands still.</p>
+<p><strong>In the maze, use headphones.</strong> Six pieces of neon hang in it, and each hums from where it is: far off it is faint and mostly echo, and round a corner fainter still; then it comes nearer, goes past one ear and is left behind you. This goes on under whatever SOUND you have chosen, and only with MAZE on the screen.</p>
+<h2 id="glo-picture-speed-sound-drift">GLO: picture, speed, sound, drift</h2>
+<div class="figs"><figure class="shot"><img src="img/glo.png" alt="The GLOBAL page" loading="lazy"><figcaption>The GLOBAL page</figcaption></figure></div>
+<ul><li><strong>K1, PICTURE</strong>: <strong>AUTO</strong> (all of them: one melts into another, about once a minute, some for a long time and some only for a glimpse; from MANSION you walk round a corner into MAZE), or always LIDS, TRAILS, SAND, MAZE, RAIN, WOOD, SUNKEN, ALOFT, TILES, WATCH, RUSH, MANSION, TUBE, VOID, LIFT, SHORE or BOOK.</li><li><strong>K2, SPEED</strong>: FREE is the shell as it was grown, sinking by itself. Turn it right and it is in beats a minute, 30 to 150, exactly: everything else goes slower or faster with it, and the breath is counted in beats. The page says how: <em>breathe in for 4 beats, out for 6</em>. It starts a little quick and slows, a beat at a time, to about six breaths a minute, whatever the tempo. Left of 30 is FREE again. A clock followed (ARP twice, CLOCK IN) counts the breath in the same way.</li><li><strong>K3, SOUND</strong>: <strong>AUTO</strong> (it never settles: every minute or so the sound sinks into its own reverb and another comes up through it, grown on the spot), or always DRONE, INVERSE, EDEN, BABEL, RUNES, LIMINAL, FATHOM, STRATUS, ADDER, NIGHT (night shift), HOLLOW, LIFT, SHORE, BOOK, RUSH, TUBE or MANSION. Where either is at AUTO, <strong>REC</strong> takes you on to the next picture and the next sound at once, and nothing stops. The shell you are on dissolves into its other self.</li><li><strong>K4, DRIFT</strong>: how far it strays. At 0 it doesn't. Turned up, parts fade away and come back, lean to one side or the other, thin out and crowd together, jump an octave, and slide a little out of tune and out of time.</li></ul>
+<p>Press GLO again for <strong>LIGHTS</strong>: K1, how bright the keys and the buttons are, down to OFF. The buttons that open something are steady; the keys spread out and get brighter as the breath goes in, and dim as it goes out. (PLAY's green light breathes with the keys: it has no steady middle.)</p>
+<p>Something is a turn behind you, in whatever picture you are in. The longer you stay the nearer it is; REC leaves it behind for a while. If it ever comes, nothing jumps out at you: the lights go down, and you are back where you began.</p>
+<p>LIDS, TRAILS, SAND and WOOD change colour as you watch: every half a minute or so they melt into other inks.</p>
+<p><strong>INVERSE</strong> has no drone in it. Each ear gets different sounds: beads of tone, small drops circling your head, things that pass, a snail eating close by. Neither ear is given the whole rhythm; you hear it only because your brain puts the halves together. Use headphones.</p>
+<p><strong>EDEN</strong> is a full orchestra: strings in six parts, horns and trombones, trumpets, flute and oboe, timpani, a harp and a choir. Each shell makes up a theme of its own and keeps to it. It goes in a great arch, a minute or two long, then on in another key: everything gathers, with trembling strings and a drum roll; everybody has the theme; it falls away, and a horn remembers it; one player has it alone; the strings take it up, short bows start driving underneath, and it grows again. It is meant to be loud when it is loud: leave the volume a little lower than usual.</p>
+<p><strong>BABEL</strong> is a crowd of beings a very long way off, talking in a language grown for this shell alone. It comes fully wet, so there is nothing near you: only what the reverb and the echoes have made of them. You may think you hear words. They aren't there. Turning to BABEL sets SPACE to 100 and TAPE high, and turning away puts your own settings back; REC keeps it wet. If hearing voices has ever been a trouble to you, leave this one alone.</p>
+<p><strong>RUNES</strong> is drawings, heard. A shell has twelve runes, each one line made of one to three letters. A shower of plinks runs along the line the way a hand would draw it, slower round the bends: left and right is where you hear it, up and down is pitch. The same rune comes back tiny or enormous, on its side, upside down or in a mirror. Nothing is held, nothing loops, there is no beat to follow and nothing slides. What rings on is fourteen strings nobody touches, set going by the rest.</p>
+<p>It has seven ways to go on, in no fixed order:</p>
+<ul><li><strong>Dust</strong>: things dropped, each bouncing quicker and quicker until it lies still. Some fall upwards.</li><li><strong>Writing</strong>: runes, one at a time or crossing.</li><li><strong>A knot</strong>: four or five runes set out at different moments and speeds so as to arrive all at once. Then almost nothing.</li><li><strong>A burst</strong>: the same turned round. Everything from one point, slowing as it goes.</li><li><strong>Orbits</strong>: one rune, three hands, three speeds, quicker each time round and a quarter turned.</li><li><strong>A storm</strong>: a plink may set off its neighbours, and they theirs. Mostly that dies at once. Now and then it doesn't.</li><li><strong>Hush</strong>.</li></ul>
+<p>As a knot tightens, the corridors of the MAZE stretch away.</p>
+<p><strong>LIMINAL</strong> is a building with nobody in it. Two rooms away a tune is playing for no one, on an old upright piano nobody has tuned: easy chords, a melody that means well. The shell writes it, and has it played on to a tape that has been going round for thirty years. All you hear is what comes through the walls: more when a door opens, less when it shuts. It sticks, and plays one bar over and over. It stops in the middle, and there is next to nothing, a strip light perhaps; then it starts again, somewhere else, and one note of it has changed. Somebody walks about upstairs, and stops. A telephone rings, a long way off, and nobody answers it. With both at AUTO you are mostly in the MAZE, and there the tune has a place: you walk towards it, and away.</p>
+<p><strong>FATHOM</strong> is the bottom of the sea. A drone lies under everything, dark, each of its voices let up over a quarter of a minute and let down again, with a true binaural beat beneath. Over it, a long way off, things are struck: a hull, a pipe, a hatch that bounces, a chain running out. Nothing has an edge; the water keeps it. Each blow is heard again off the bottom and off the surface, and sometimes something answers from the other side. In between, metal leans on metal and creaks, and now and then something very large goes past, purring. With both at AUTO you are mostly in the city, SUNKEN, and there each blow comes from the tower the light comes from. With another sound on, SUNKEN's rings are set off by its notes.</p>
+<p><strong>STRATUS</strong> is a sound bath. Seven bowls, tuned to the shell; they are rubbed, hardly ever struck, so one takes some seconds to begin to sing and half a minute to stop. The sound goes round each bowl's rim, and so round your head, and the one that leads gives each ear its own note, a true binaural beat. A bowl is taken up as the breath goes in and let go of as it goes out. About once a minute there is a large soft gong: nothing at first, then the low of it, then the rest, opening upward. With both at AUTO you are mostly ALOFT.</p>
+<p><strong>ADDER</strong> plays the picture called TILES, and with both at AUTO that is mostly what you see. The screen is tiled with flat triangles at three sizes, one over another. There is one rule: at each turn every triangle folds what it has out over its three sides into the three beside it. Two colours make a third; two the same cancel. A few tiles go to pieces, fill the screen with lace, are several copies of themselves half way, and at the sixteenth turn are home again, with one thing about them changed. A reader goes across them, eight steps to a turn, and where it meets a tile that tile sounds and lights up: its colour is the instrument (wood, soft reeds, or small and bright), its height the note. The largest tiles choose the chord. Every REC has its own colours: there are 24 sets, and all of them come before any does again. A turn is one bar of four beats (two bars past 125 BPM). With another sound on, its notes land on the tiles and light them.</p>
+<p><strong>NIGHT SHIFT</strong> is what you would hear in the room where the cameras are watched, and with both at AUTO you see them, mostly: WATCH. Dark drones, slightly too loud for themselves, and the static of the screens, which comes up a little as one room becomes the next. Now and again there is music a long way down a corridor: LIMINAL's old piano, or a slow waltz that plays by itself, and each time it comes round a note of it may have moved or gone, until there is hardly any left; the time after that it is whole again. Somebody walks about upstairs, in socks. Now and then something is put down, a long way off.</p>
+<h3 id="maze-and-mansion">MAZE and MANSION</h3>
+<p>They are one place. MAZE is an empty office, MANSION an old panelled hall with candles, suits of armour and stuffed animals. In both there are stretches where every turning is to the right, and each time round the rooms have become the other's. A picture on a wall is of the last place you were in, or of the next: at AUTO you may hear it first, and then walk up to it, and in. Things you have passed come back, not quite as they were.</p>
+<h3 id="tube">TUBE</h3>
+<p>An underground station, in wax crayon. A train comes every half a minute or so. Nobody is seen; but wherever somebody has walked, to the doors or from them, there are footprints in a colour of their own, over other people's, and they wear away. While the train stands there something on the wall behind it is changed.</p>
+<h3 id="void-and-hollow">VOID and HOLLOW</h3>
+<p>Bare walls, one weak torch and nothing else. The place changes size while you are in it: a passage, a hall where there is only floor, a hole to crawl through, and a stair that goes down and round for a long time. HOLLOW is its sound and leads the picture: soft footsteps, and the echo that tells you how large it has become before you can see it; the air of the place; in the largest rooms a few long notes. Sometimes you stop to listen. <strong>It is dark and lonely, and meant to be a little frightening, though never sudden.</strong></p>
+<h3 id="shore-book-and-lift">SHORE, BOOK and LIFT</h3>
+<p>SHORE is the edge of the sea from just over it, painted in dots. A wave comes up as you breathe in and draws back as you breathe out; what it leaves are the notes you have just heard, as shells, and sometimes something else, damp, that dries. BOOK turns a page with each breath, nearly all of them blank; at AUTO, a print in it is always the place you are about to be. LIFT goes up and down and opens its doors on one floor after another; both it and its tune are in order at first. Each has a sound of its own name, and at AUTO they come together.</p>
+<h3 id="rush-tube-and-mansion-to-listen-to">RUSH, TUBE and MANSION, to listen to</h3>
+<p>RUSH climbs and gets quicker the whole time and never arrives: as the fastest notes fade out, slow ones have come in underneath. TUBE is the air in a tunnel, a train that slows, stands and leaves with the one you see, and somebody playing far down a passage, the same few notes, nearly. MANSION is a clock, a fire and a lute in another room. Now and then the clock strikes. It isn't always the right hour.</p>
+<h3 id="aloft-by-night">ALOFT by night</h3>
+<p>The flight goes round from day to night and back in about eight minutes, and may begin at either. By night there are lit towns and farms, and cars along the lanes.</p>
+<h3 id="watch-the-memory-game">WATCH, the memory game</h3>
+<p>Six places in one building, a camera in each: the hall with the front door, the staircase, the kitchen, the meeting room, the office, and a room of small chairs. The small squares at the bottom left say which one you are looking at. First you are shown all six. Nothing you can see ever moves, but a place you have seen before may have changed while you were away: something stands elsewhere, is turned round, is gone, or has come from another room; a door or a cupboard is open; a light is out; there is one more mark on the board. In NIGHT SHIFT a soft knock says that something has been changed; with any other sound nobody says. You are never told what it was. The longer it goes on the odder it gets, and it is meant to be frightening, though never sudden. After some ten minutes everything is as it was in the beginning. <strong>Not for young children, or if you frighten easily.</strong> REC, or another PICTURE, is always the way out.</p>
+<h2 id="fx-reverb-and-tape">FX: reverb and tape</h2>
+<div class="figs"><figure class="shot"><img src="img/fx.png" alt="The EFFECTS page" loading="lazy"><figcaption>The EFFECTS page</figcaption></figure></div>
+<p>REC rolls all four with each new shell; the knobs change them from there. Turning SOUND leaves them alone, but for BABEL.</p>
+<ul><li><strong>K1, SPACE</strong>: a vast reverb that swells up behind the sound. <strong>K2, SIZE</strong>: how long it lasts, from eight seconds to most of a minute.</li><li><strong>K3, TAPE</strong>: a tape delay with four heads, in time with the pulse, wandering a little as tape does.</li><li><strong>K4, GRAIN</strong>: slices of what has just been played, thrown round your head: up an octave, down, backwards, or the same one stuttering. It works by itself, and it breaks up the tape's echoes too.</li></ul>
+<p>Up to 60, SPACE and TAPE add to the plain sound; GRAIN takes a little of its place from the start. Past 60 the plain sound begins to go, and at <strong>100 there is none left</strong>: only reverb, only echoes, or only grains.</p>
+<p>At SPACE 0, TAPE 0 and GRAIN 0 you hear the shell as it was grown. Recording with OUTPUT at CLEAN leaves both out.</p>
+<h2 id="switching-off">Switching off</h2>
+<p>Press PLAY and wait until it has gone quiet and dim, about five seconds. The FM-1 then remembers it, and wakes with it next time.</p>
+<h2 id="recording-usb-audio">Recording: USB AUDIO</h2>
+<div class="figs"><figure class="shot"><img src="img/usb.png" alt="The USB AUDIO page" loading="lazy"><figcaption>The USB AUDIO page</figcaption></figure></div>
+<p>Plugged into a computer by USB, the FM-1 is a stereo audio input: choose it in your DAW and record. <strong>ARP</strong> opens its page, the same one as on After Images, Expectation Reality, Wavers and Bubble Gardens. The picture carries on above it.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: Recording: USB AUDIO (Knob, Setting)"><table><thead><tr><th>Knob</th><th>Setting</th></tr></thead><tbody><tr><td>K1</td><td><strong>OUTPUT</strong>: MIX (all of it), or CLEAN (without the reverb and the trail's echoes, to add your own; the speaker hears the same)</td></tr><tr><td>K3</td><td><strong>CONTROL</strong>: MASTER (the volume knob sets the recording's level too), or FIXED (GAIN does, whatever the volume knob says)</td></tr><tr><td>K4</td><td><strong>GAIN</strong>: the level when FIXED, 0 to 100. 80 leaves your DAW some headroom</td></tr></tbody></table></div>
+<p>For most recording, set CONTROL to FIXED: you can then turn the speaker down, or off, and the recording doesn't change. GAIN turns the speaker down too, under the volume knob. ARP again or HOME closes the page; left alone, it closes after twenty seconds. Your choices on every page are kept with the shell when you stop with PLAY. The FM-1 doesn't play the computer's sound.</p>
+<p>Record in stereo, and keep it stereo: the binaural part is lost in mono.</p>
+<h2 id="midi">MIDI</h2>
+<div class="figs"><figure class="shot"><img src="img/midi.png" alt="The MIDI page" loading="lazy"><figcaption>The MIDI page</figcaption></figure></div>
+<p>Press <strong>ARP</strong> twice. (A third press shuts it.)</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: MIDI (Knob, Setting)"><table><thead><tr><th>Knob</th><th>Setting</th></tr></thead><tbody><tr><td>K1</td><td><strong>CLOCK</strong>: INT (its own time), IN (follow a clock, from USB or the MIDI jack), OUT (send its own, over USB)</td></tr><tr><td>K2</td><td><strong>NOTES</strong>: ON sends what it plays, over USB</td></tr><tr><td>K3</td><td><strong>CHANNELS</strong>: the three it uses, one after another</td></tr></tbody></table></div>
+<div class="table" tabindex="0" role="region" aria-label="Table: MIDI (, first channel, second, third)"><table><thead><tr><th></th><th>first channel</th><th>second</th><th>third</th></tr></thead><tbody><tr><td>DRONE</td><td>the low steps</td><td>the drops</td><td>the slow line</td></tr><tr><td>INVERSE</td><td>the left ear</td><td>the right ear</td><td>the low pair</td></tr><tr><td>EDEN</td><td>the strings</td><td>harp and short bows</td><td>the theme</td></tr><tr><td>BABEL</td><td>one voice</td><td>another</td><td>the lowest</td></tr><tr><td>RUNES</td><td>plinks on the left</td><td>plinks on the right</td><td>the low ones</td></tr><tr><td>LIMINAL</td><td>the chords</td><td>the tune</td><td>the bass</td></tr><tr><td>FATHOM</td><td>the drone</td><td>what is struck</td><td></td></tr><tr><td>STRATUS</td><td>the bowls</td><td>the one that leads</td><td>the low ones and the gong</td></tr><tr><td>ADDER</td><td>wood and reeds</td><td>small and bright, and the glass</td><td>the bass</td></tr><tr><td>NIGHT SHIFT</td><td>the tune</td><td>what is put down</td><td>the low notes</td></tr></tbody></table></div>
+<ul><li>One pulse of Snails' is a sixteenth note. Following a fast clock it may take eighths instead, so that it stays a pulse you can rest on.</li><li>By itself, Snails slows down as it sinks. With CLOCK at OUT, everything following it slows down too.</li><li>With CLOCK at IN, start and stop from the other end start and stop it, and SPEED leaves the pulse alone. If the clock goes away, it goes back to its own.</li><li>Its tunings fall between a piano's keys. NOTES sends the nearest key, so another instrument won't be exactly in tune with it.</li><li>The FM-1 has no MIDI out jack: notes and clock go out over USB only.</li></ul>
+<h2 id="home-how-the-fm-1-is-doing">HOME: how the FM-1 is doing</h2>
+<div class="figs"><figure class="shot"><img src="img/cpu.png" alt="The PROCESSOR page" loading="lazy"><figcaption>The PROCESSOR page</figcaption></figure></div>
+<p>Hold HOME to keep it up, or tap it for a few seconds' look. If a page is open, HOME shuts that first.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: HOME: how the FM-1 is doing (Reading, What it says)"><table><thead><tr><th>Reading</th><th>What it says</th></tr></thead><tbody><tr><td><strong>CPU %</strong></td><td>how much of its time the processor needs for the sound, now</td></tr><tr><td><strong>PEAK %</strong></td><td>the most it has needed since this shell began</td></tr><tr><td><strong>DROPS</strong></td><td>times the sound has missed its moment since you switched on: a click or a gap. It should stay at 0</td></tr><tr><td><strong>FRAMES</strong></td><td>pictures a second</td></tr></tbody></table></div>
+<p>The line above them says whether your settings are being saved. If you hear crackles, these are the numbers to report.</p>
+<h2 id="take-care">Take care</h2>
+<p>Never while driving, in the bath, or doing anything that needs you awake. Snails is an instrument, not a medical device. If you have epilepsy, psychosis or a dissociative condition, ask someone who knows you before using it. If it feels wrong, stop.</p>
+<h2 id="installing">Installing</h2>
+<p>Open the <a href="../install/">installer</a> in Chrome or Edge on a computer, connect the FM-1 by USB and follow the page. It can also put M-VAVE's own firmware back. You install it at your own risk.</p>
+</main>
+</div>
+</body>
+</html>

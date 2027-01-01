@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNAILS · a hypnotic drone machine for the snail in your ear</title>
+<meta name="description" content="SNAILS, a hypnotic drone machine for the snail in your ear for SNAILS, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<main id="content" tabindex="-1">
+<a class="home" href="../">SNAILS</a>
+<h1>Snails</h1>
+<p><strong>A hypnotic drone machine for the M-VAVE FM-1, made for the snail in your ear.</strong> REC grows a new shell: an endless piece with its own tuning, breath, pulse and colours. PLAY stops it and starts it. That's all there is to play.</p>
+<div class="figs"><figure class="shot"><img src="img/screen.png" alt="The maze on the FM-1&#x27;s screen" loading="lazy"><figcaption>The maze on the FM-1's screen</figcaption></figure></div>
+<p><strong>Version 2.0</strong> · <strong><a href="install/">Install it</a></strong> · <strong><a href="manual/">User guide</a></strong> · <a href="emu/">Play it in your browser</a> · <a href="https://github.com/TheGrizard/Snails">Source</a></p>
+<ul><li><strong>It breathes</strong>, slowing to about six a minute.</li><li><strong>It pulses</strong>, sinking to four or five a second, as thirty-five oscillators fall into step.</li><li><strong>It surrounds you</strong> on headphones: true binaural tones, and sounds that circle your head.</li><li><strong>It records</strong> straight into a computer over USB, in stereo.</li><li><strong>It draws in the air</strong>: RUNES is shapes made of plinks, traced round your head.</li><li><strong>It gets you lost</strong>: an empty building in 3D, steered by the music: dead strip lights, neon that maps where you have walked and hums past your ears, things that shouldn't be there, and somebody always just ahead.</li><li><strong>It leaves the music on</strong>: LIMINAL is a tune for nobody, through the walls of a place that ought to have people in it.</li><li><strong>It flies</strong>: ALOFT looks straight down on fields, rivers and mountains that never repeat, with STRATUS, a sound bath of singing bowls.</li><li><strong>It adds up</strong>: TILES is flat triangles that mix and cancel at three sizes at once, and ADDER is the music they make, tile by tile.</li><li><strong>It watches</strong>: WATCH is six camera views where nothing ever moves, except while you are looking at another one. A memory game, and a frightening one.</li><li><strong>It counts your breath</strong>: set a tempo and it tells you how many beats to breathe in and out for.</li><li><strong>It goes under</strong>: FATHOM is the bottom of the sea, with clangs a long way off, and a drowned city whose windows light up as each one passes.</li><li><strong>It fills a hall</strong>: EDEN is a full orchestra, with a theme of its own in every shell, and a climax worth waiting for.</li><li><strong>It turns inside out</strong>: INVERSE has no drone; each ear hears something different, and your brain makes the rhythm.</li><li><strong>It opens up</strong>: a vast reverb, a tape delay and a cloud of grains.</li><li><strong>It shows you a small world</strong>: shapes behind your eyelids that are nearly faces, and blur apart, snail trails, windblown sand in shapes that never settle, neon paint dripping into water with every note a drop, a wood cut in lino, an empty building, a city under the sea.</li><li><strong>It never repeats</strong>, and never does anything suddenly.</li></ul>
+<p>Never while driving. It is an instrument, not a medical device.</p>
+<p>You install it at your own risk, and the installer can put M-VAVE's own firmware back. M-VAVE and FM-1 are trademarks of their owners. Snails is not affiliated with M-VAVE. Built on fm1-base and felucca-bsp.</p>
+</main>
+</div>
+</body>
+</html>
