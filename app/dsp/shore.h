@@ -91,9 +91,9 @@ static float shore_wave(float x, uint32_t n, float q)          /* (q: how far it
 static float shore_top(float x, uint32_t n, float q)
 {
     float w = shore_wave(x, n, q);
-    if (H_.fig == 1u && n == H_.n) {
+    if ((H_.fig == 1u || H_.let > 0.0f) && n == H_.n) {
         const float d = (x - H_.fx) * (H_.over ? 1.0f / 46.0f : 1.0f / 62.0f), b = smooth_(fm_clampf(1.25f - d * d, 0.0f, 1.0f)) * smooth_(fm_clampf(q * 1.6f, 0.0f, 1.0f));
-        w += (1.02f - w) * b;
+        w += (1.02f - w) * b * (H_.fig == 1u ? 1.0f : smooth_(H_.let));          /* (and lets go of it slowly: the whole shape went at once) */
     }
     return w;
 }
@@ -148,7 +148,10 @@ static COLD_FN void shore_born(void)
     H_.way = unit() < 0.5f ? 1.0f : -1.0f;
     H_.n = 1u + (rnd() >> 20);
     H_.day = 4.0f * unit();
-    H_.q = 0.1f;
+    H_.q = 0.06f + 0.6f * unit();
+    if (!foreseen())                                 /* (the sea is where the breath is) */
+        H_.q = fm_clampf(K.tide * 1.06f - 0.02f, 0.0f, 1.0f);
+    H_.top = H_.q;
     for (i = 0; i < HC; i++)
         H_.reach[i] = 60.0f;
     for (i = 0; i < 6u; i++) {                       /* (there have been waves before) */
@@ -178,7 +181,8 @@ static OWN_FN void shore(const view_t *v, float dt)
     for (i = 0; i < 6; i++)
         H_.sun[i] = (DAY[k & 3u][i] + (DAY[(k + 1u) & 3u][i] - DAY[k & 3u][i]) * f) * l;
     /* the sea goes by the breath */
-    ease(&H_.q, fm_clampf(K.tide * 1.06f - 0.02f, 0.0f, 1.0f), dt * 2.6f);
+    if (!foreseen() || F.phase == F_LIVE)
+        ease(&H_.q, fm_clampf(K.tide * 1.06f - 0.02f, 0.0f, 1.0f), dt * 2.6f);
     if (H_.q > H_.top)
         H_.top = H_.q;
     while (snail_mark(&m))                           /* a note, while it comes up: something it has with it */
@@ -188,6 +192,7 @@ static OWN_FN void shore(const view_t *v, float dt)
         H_.fell = 1u;
         if (H_.fig == 1u) {                          /* (there) */
             H_.fig = 2u;
+            H_.let = 1.0f;
             H_.foot = 34.0f + H_.top * (92.0f + 96.0f * 1.02f) - 11.0f;
             H_.ftall = fm_minf(H_.foot - 46.0f, span_(128.0f, 158.0f));
             if (H_.over)                             /* (their feet are to the sea, or their head: they are never upside down) */
@@ -222,6 +227,7 @@ static OWN_FN void shore(const view_t *v, float dt)
         }
     }
     H_.turn_ = fm_maxf(0.0f, H_.turn_ - dt * 0.7f);
+    H_.let = fm_maxf(0.0f, H_.let - dt * 0.75f);
     /* how far it is, column by column; how far it has been */
     c = (int32_t)fm_floorf(H_.x * 0.5f);
     for (i = c - 3; i < c + 124; i++) {
@@ -419,7 +425,7 @@ static uint32_t shore_at(uint32_t j, float x, float y, int32_t wx, uint32_t h)
         b += ((0.70f - 0.16f * deep + 0.08f * swell + 0.26f * light) * s[2] - b) * sea;
         if (e < 16.0f)                               /* foam: its edge; lace behind it, thinner the further back; and further out, where the next one is breaking */
             foam = fm_maxf(foam, fm_clampf(1.5f - fm_fabsf(e - 2.0f) * (0.08f + 0.17f * big), 0.0f, 1.0f) * (0.80f + 0.30f * (1.0f - up_)));
-        white = fm_clampf(1.0f - (e - 8.0f) * 0.05f, 0.62f, 1.0f);               /* (what lies behind it is not so white: a white dot that goes by is a flash) */
+        white = fm_clampf(0.91f - (e - 8.0f) * 0.05f, 0.58f, 0.91f);             /* (what lies behind it is not so white: a white dot that goes by is a flash) */
         if (up_ < th)
             foam = fm_maxf(foam, (1.0f - up_ / th) * (0.62f + 0.75f * back));
         if (two > -30.0f && two < 8.0f) {

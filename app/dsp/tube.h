@@ -462,7 +462,7 @@ static COLD_FN void tube_born(void)
         B_.wob[i] = (int8_t)((B_.wob[i] * 2 + B_.wob[(i + 1u) & 63u] + B_.wob[(i + 63u) & 63u]) / 4);
     B_.phase = T_EMPTY;
     B_.t = 0.0f;
-    B_.wait = 6.0f;
+    B_.wait = span_(5.2f, 15.0f);
     B_.x = 400.0f;
     B_.turn = unit();
     B_.curl = B_.curl_to = 0.05f + 0.5f * F.curl;
@@ -470,11 +470,32 @@ static COLD_FN void tube_born(void)
     B_.quiet = tdice(4u);
     for (i = 0; i < 3u; i++)
         B_.poster[i] = (uint8_t)((i ? tdice(8u) : 0u) | tdice(6u) << 3);
-    for (i = 0; i < 90u; i++) {                      /* (they have been coming and going for a while) */
+    K.make = 90;
+}
+static COLD_FN void tube_make(uint32_t n)            /* (they have been coming and going for a while: so much of it) */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
         walkers_on(0.4f);
         wearing(0.4f);
         if (!(i & 7u))
             enter();
+    }
+}
+static COLD_FN void tube_now(void)
+{
+    uint32_t i;
+    i = tdice(5u);                                   /* and there may be a train in already, or one that is just going */
+    if (i > 2u) {
+        tube_changes();
+        B_.x = TUBE_AT;
+        B_.open = 1.0f;
+        B_.phase = T_BUSY;
+        B_.t = i == 3u ? span_(0.0f, 5.0f) : 12.0f;
+        if (i == 4u) {
+            B_.phase = T_SHUT;
+            B_.t = 0.0f;
+        }
     }
 }
 static OWN_FN void station(const view_t *v, float dt)

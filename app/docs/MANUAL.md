@@ -142,7 +142,7 @@ down, a long way off.
 ### MAZE and MANSION
 
 They are one place. MAZE is an empty office, MANSION an old panelled hall with candles, suits of armour and stuffed animals. In both there are stretches where every turning is to the right, and each time round the rooms have become the
-other's. A picture on a wall is of the last place you were in. Things you have passed come back, not quite as they were.
+other's. A picture on a wall is of the last place you were in, or of the next: at AUTO you may hear it first, and then walk up to it, and in. Things you have passed come back, not quite as they were.
 
 ### TUBE
 

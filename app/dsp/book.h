@@ -13,10 +13,10 @@
 #define PLX 175.0f                                   /* a print's middle, and half how large it is */
 #define PLY 112.0f
 #define PLH 38.0f
-static void book_paint(void)
+static COLD_FN void book_paint(int32_t from, int32_t to)           /* (so many rows of it at a time: all of it at once took a third of a second, and everything stood still) */
 {
     int32_t x, y;
-    for (y = 0; y < W; y++)
+    for (y = from; y < to; y++)
         for (x = 0; x < W; x++) {
             const float dx = (float)x + 0.5f - 120.0f, ax = fm_fabsf(dx), fy = (float)y + 0.5f - BY_, ay = fm_fabsf(fy), g = (float)speck((uint32_t)x, (uint32_t)y) * (1.0f / 15.0f) - 0.5f;
             const float lx = ((float)x - 84.0f) * (1.0f / 240.0f), ly = ((float)y - 62.0f) * (1.0f / 240.0f), pool = 1.0f - 0.62f * (lx * lx + ly * ly);
@@ -49,7 +49,7 @@ static void book_paint(void)
             }
             fb[y * W + x] = (uint8_t)(base + (uint32_t)(int32_t)(fm_clampf(v, 0.0f, 1.0f) * (float)wide));
         }
-    for (y = 0; y < 64; y++)                         /* and what is pressed into some of the pages: only its light side and its dark one */
+    for (y = to < W ? 64 : 0; y < 64; y++)           /* and what is pressed into some of the pages: only its light side and its dark one */
         for (x = 0; x < 64; x++) {
             float h[2];
             int32_t k;
@@ -158,6 +158,7 @@ static void book_born(void)
         B_.leaf[i].on = 0u;
     B_.right = F.on && !F.cover && still.ok && still.world != W_BOOK ? P_STILL : P_BLANK;             /* (what we came from) */
     B_.from = B_.right == P_STILL ? still.world : 99u;
+    B_.pale = 2.99f;
     B_.shut = F.cover || !F.on ? 7.0f : 0.0f;        /* (one that is only now taken up is shut) */
     B_.off = 0.0f;
     B_.behind = P_BLANK;
@@ -172,7 +173,7 @@ static void book_born(void)
     B_.up = 0u;
     B_.was = K.tide;
     B_.gap = 0.0f;
-    book_paint();
+    K.make = W;
     if (B_.shut > 0.0f)
         cover_paint();
     F.cover = 0u;
@@ -201,7 +202,7 @@ static COLD_FN void book_turn(uint32_t how, float secs)
     B_.leaf[i].on = how;
     B_.leaf[i].t = 0.0f;
     B_.leaf[i].len = secs;
-    B_.leaf[i].p = how == 3u ? 1.0f : 0.0f;
+    B_.leaf[i].p = how == 3u ? 0.9994f : 0.0006f;    /* (at nothing at all it isn't drawn: and for one frame, as it began to turn, what is on it was gone) */
     B_.leaf[i].nth = B_.turns++;
     B_.leaf[i].faint = 0u;
     B_.leaf[i].front = how == 3u ? P_BLANK : B_.right;
@@ -273,6 +274,8 @@ static COLD_FN void book(const view_t *v, float dt)
         B_.since = 0.0f;
         return;
     }
+    if (B_.want && B_.right == P_PLATE)              /* (what shows through from the page before is gone by when we go in: it would go all at once) */
+        B_.pale = fm_maxf(0.0f, B_.pale - 2.2f * dt);
     if (F.hold || F.phase == F_DIVE)
         return;
     if (B_.due) {                                    /* (several, one after another) */
@@ -400,8 +403,8 @@ static OWN_FN void book_band(uint16_t *px, int32_t y0, int32_t rows)
         for (n = 0; n < 2; n++) {                    /* what is on the page on the right; and what shows through, on either */
             const uint32_t here = n ? B_.right : B_.behind == P_SHELL ? (uint32_t)P_BLANK : B_.behind, see = n ? B_.right == P_BLANK && B_.through > 0.0f : here != P_BLANK, kind = n && see ? (uint32_t)P_PLATE : here;
             const int32_t left = (int32_t)(n ? PLX - PLH : 240.0f - PLX - PLH), top = (int32_t)(PLY - PLH), a = top > y0 ? top : y0, b = top + 76 < y0 + rows ? top + 76 : y0 + rows;
-            const uint32_t much = n ? (uint32_t)(int32_t)(3.99f * soft_(B_.through)) : 2u;
-            if (kind == P_BLANK || (kind == P_STILL && (!still.ok || still.cap)) || (see && !much))
+            const uint32_t much = n ? (uint32_t)(int32_t)(3.99f * soft_(B_.through)) : (uint32_t)(int32_t)B_.pale;
+            if (kind == P_BLANK || (kind == P_STILL && (!still.ok || still_cap)) || (see && !much))
                 continue;
             for (y = a; y < b; y++) {
                 uint16_t *o = px + (y - y0) * W + left;
@@ -450,7 +453,7 @@ static OWN_FN void book_band(uint16_t *px, int32_t y0, int32_t rows)
             if (best < 0)
                 break;
             l.p = B_.leaf[best].p;
-            l.front = B_.leaf[best].front == P_SHELL || (B_.leaf[best].front == P_STILL && (!still.ok || still.cap)) ? (uint32_t)P_BLANK : B_.leaf[best].front;
+            l.front = B_.leaf[best].front == P_SHELL || (B_.leaf[best].front == P_STILL && (!still.ok || still_cap)) ? (uint32_t)P_BLANK : B_.leaf[best].front;
             l.faint = 0u;
             if (B_.leaf[best].faint && l.p < 0.16f) {
                 l.faint = (uint32_t)(int32_t)(3.99f * (1.0f - l.p * 6.25f));

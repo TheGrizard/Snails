@@ -76,7 +76,7 @@ static COLD_FN void sunken_born(void)
     for (j = 0; j < UN; j++)
         for (i = 0; i < UN; i++) {
             for (k = 0; k < 4; k++)                  /* (silt, in heaps) */
-                U.h[uat(i, j)][k] = (uint8_t)((umix((uint32_t)(((i + (k & 1)) & (UN - 1)) * 71 + ((j + (k >> 1)) & (UN - 1)) * 1237) + K.seed) & 31u) == 0u ? 4u : 0u);
+                U.h[uat(i, j)][k] = (uint8_t)((umix((uint32_t)(((i + (k & 1)) & (UN - 1)) * 71 + ((j + (k >> 1)) & (UN - 1)) * 1237) + K.own) & 31u) == 0u ? 4u : 0u);
             U.kind[uat(i, j)] = 0u;
         }
     for (y0 = 0; y0 < UN; y0 = y1) {                 /* each block of it, in one to four lots */
@@ -132,11 +132,11 @@ static COLD_FN void sunken_born(void)
             U.a = a;
         }
     }
-    U.z = 5.4f;
+    U.z = unit() < 0.25f ? span_(3.6f, 5.4f) : span_(1.1f, 2.5f);          /* (over the roofs, or down between them) */
     U.va = U.vz = U.roll = 0.0f;
     U.look_t = 0.0f;
-    U.deep = 2.4f;
-    U.deep_t = 26.0f;
+    U.deep = U.z > 3.5f ? span_(1.0f, 3.2f) : span_(1.2f, 4.6f);
+    U.deep_t = span_(14.0f, 30.0f);
     U.go = 0.45f;
     U.hues = (rnd() >> 9) % 5u;
     for (i = 0; i < 3; i++)
@@ -644,7 +644,7 @@ static void uweed(void)
     U.nweed = 0u;
     for (j = -5; j <= 5; j++)
         for (i = -5; i <= 5; i++) {
-            uint32_t at = uat(bx + i, by + j), id = umix(at + (K.seed & 0xFFFFu) * 4096u), m;
+            uint32_t at = uat(bx + i, by + j), id = umix(at + (K.own & 0xFFFFu) * 4096u), m;
             float wx, wy, t, x, h, pale;
             if ((id & 15u) > 1u || (h = most4(U.h[at])) > U.z + 0.6f || h - (float)U.h[at][0] * UZ > 0.3f)
                 continue;

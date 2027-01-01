@@ -51,15 +51,17 @@ static void hollow_next(void)
     Q.rooms++;
     bursts += Q.room == R_HALL;
 }
+static const float SIZE[4] = {0.34f, 1.0f, 0.60f, 0.0f};          /* how large each of them is */
 static COLD_FN void hollow_born(void)
 {
     uint32_t i;
     clear(&Q, sizeof Q);
     Q.noise = rnd() | 1u;
-    Q.room = R_PASSAGE;
-    Q.left = span(16.0f, 24.0f);
-    Q.size = 0.35f;
-    Q.rooms = 1u;
+    Q.room = die(5);
+    Q.room = Q.room > R_HOLE ? (uint32_t)R_STAIR : Q.room;   /* (not always the passage. "It always starts at the same part of the tunnel") */
+    Q.left = span(16.0f, 30.0f) * (Q.room == R_STAIR ? 1.8f : 1.0f);
+    Q.size = SIZE[Q.room];
+    Q.rooms = 1u + die(3);
     Q.walk = 1.0f;
     Q.pause_t = span(28.0f, 44.0f);
     Q.low_t = span(40.0f, 60.0f);
@@ -75,7 +77,7 @@ static COLD_FN void hollow_born(void)
 }
 static OWN_FN void hollow(void)
 {
-    static const float SIZE[4] = {0.34f, 1.0f, 0.60f, 0.0f}, AT[NAIR] = {0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f}, OPEN[NAIR] = {0.62f, 0.46f, 0.24f, 0.10f, 0.03f, 0.0f}, SHUT[NAIR] = {0.0f, 0.10f, 0.22f, 0.40f, 0.20f, 0.11f};
+    static const float AT[NAIR] = {0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f}, OPEN[NAIR] = {0.62f, 0.46f, 0.24f, 0.10f, 0.03f, 0.0f}, SHUT[NAIR] = {0.0f, 0.10f, 0.22f, 0.40f, 0.20f, 0.11f};
     const float dt = DT * E.rate;
     const shell_t *s = S();
     uint32_t i, n, j;

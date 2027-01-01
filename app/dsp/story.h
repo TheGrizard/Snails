@@ -7,6 +7,7 @@ static COLD_FN uint32_t film_next(void)                      /* what next: not w
     uint32_t n, w = K.world;
     n = F.want;
     F.want = 0u;
+    F.redo.own = 0u;
     if (n && n - 1u != w) {                          /* (what is heard has a picture of its own) */
         F.back = 99u;
         return n - 1u;
@@ -14,6 +15,7 @@ static COLD_FN uint32_t film_next(void)                      /* what next: not w
     if (F.back != 99u) {                             /* (it was only a glimpse) */
         n = F.back;
         F.back = 99u;
+        F.redo = F.then;                             /* (and it is the same place still) */
         return n;
     }
     if (w != W_RUSH && F.was[0] != W_RUSH && F.was[1] != W_RUSH && F.count && unit() < 0.16f) n = W_RUSH;          /* (very fast, to somewhere else) */
@@ -34,13 +36,15 @@ static COLD_FN uint32_t film_next(void)                      /* what next: not w
     }
     if (n == w)
         n = (w + 1u) % NWORLD;
-    if (!F.now && unit() < (w == W_WATCH ? 0.5f : 0.28f) && F.count > 1u && w != W_RUSH && n != W_RUSH && w != W_TUBE)
+    if (!F.now && unit() < (w == W_WATCH ? 0.5f : 0.28f) && F.count > 1u && w != W_RUSH && n != W_RUSH && w != W_TUBE && w != W_BOOK && n != W_BOOK && !MAZY(w) && !MAZY(n)) {
         F.back = w;
+        F.then = F.here;
+    }
     return n;
 }
 static COLD_FN void film_live(int glimpse)
 {
-    F.now = F.hold = F.round_ = 0u;
+    F.now = F.hold = F.round_ = F.alike = F.sharp = 0u;
     F.phase = F_LIVE;
     F.t = 0.0f;
     F.brisk = F.quick ? 1.2f : 0.0f;
@@ -54,6 +58,8 @@ static COLD_FN void film_live(int glimpse)
         F.left += 14.0f;                             /* (its rooms take their time; so does a train) */
     if (K.world == W_RUSH)
         F.left = span_(15.0f, 24.0f);
+    if (K.world == W_BOOK && M.book.shut > 0.0f)
+        F.left = 24.0f;
 }
 static COLD_FN void find_window(void)                        /* in the still, a small light thing not too near its edge */
 {
@@ -86,6 +92,72 @@ static COLD_FN void find_window(void)                        /* in the still, a 
     }
 }
 static COLD_FN void born(uint32_t seed);
+static int film_ready(void) { return F.since >= 9.0f || !(F.frames < 3u || K.make || (F.world == W_WATCH && M.watch.first) || (F.world == W_ALOFT && M.aloft.fill < LOOK_W) || (F.world == W_LIDS && F.since < 1.2f) || ((MAZY(F.world) || F.world == W_TRAILS) && F.frames < 9u)); }          /* (can it be seen yet) */
+/* There, and if it is somewhere with pictures in it, first to where those lead, unseen: then there are two births, and a few frames more behind the still, or in the dark */
+static int ahead_slow(uint32_t w) { return w == W_LIDS || w == W_WATCH || w == W_ALOFT; }        /* (a second or more, before there is anything to see) */
+static int ahead_not(uint32_t w) { return w == W_BOOK || w == W_TILES || w == W_TRAILS; }        /* (the tiles are the sound's, and never the same again; the trails are too thin for so small a picture) */
+static COLD_FN void arrive(void)
+{
+    const uint32_t host = F.world, was = K.world, from = F.was[0], want = F.want, back = F.back;
+    uint32_t n, k = 0;
+    ahead.ok = 0u;
+    F.hung = 0u;
+    if (host != W_BOOK && (!MAZY(host) || F.quick || back != 99u)) {
+        born(K.seed);
+        return;
+    }
+    F.host = host;
+    F.hosts = F.redo;
+    K.world = host;
+    do {
+        F.want = 0u;
+        F.back = 99u;
+        n = film_next();
+    } while ((n == host || n == from || ahead_not(n) || (MAZY(n) && MAZY(host)) || (F.quick && ahead_slow(n))) && ++k < 60u);
+    if (k >= 60u)
+        n = from == W_SHORE ? W_WOOD : W_SHORE;
+    F.want = want;
+    F.back = back;
+    F.redo.own = 0u;
+    K.world = was;
+    F.world = n;
+    F.hold = 0u;
+    F.scout = 1u;
+    born(K.seed);
+}
+static COLD_FN int scouting(void)
+{
+    if (!F.scout)
+        return 0;
+    if (F.scout == 1u) {
+        if (film_ready()) {
+            taken = &ahead;
+            still_cap = 1u;
+            F.scout = 2u;
+        }
+        return 1;
+    }
+    if (still_cap)
+        return 1;
+    F.there = F.here;
+    F.seen = F.frames;
+    F.world = F.host;
+    F.hold = F.phase == F_HOLD && F.by == BY_BACK;
+    F.redo = F.hosts;
+    born(K.seed);
+    F.scout = 0u;
+    if (F.phase == F_DARK)
+        K.lit = 0.0f;
+    return 1;
+}
+static void ahead_is_still(void)
+{
+    uint32_t i;
+    uint8_t *o = (uint8_t *)(void *)&still;
+    const uint8_t *q = (const uint8_t *)(const void *)&ahead;
+    for (i = 0; i < sizeof still; i++)
+        o[i] = q[i];
+}
 static void film_count(void)
 {
     F.was[2] = F.was[1];
@@ -124,10 +196,11 @@ static COLD_FN void film_hang(void)
     F.sy = y;
     F.small = h > 0.0f ? h * 0.91f * (1.0f / 120.0f) : 0.0f;
 }
-static int film_ready(void) { return F.t >= 9.0f || !(F.frames < 3u || (F.world == W_WATCH && M.watch.first) || (F.world == W_ALOFT && M.aloft.fill < LOOK_W) || (F.world == W_LIDS && F.t < 1.2f)); }          /* (can it be seen yet) */
 static COLD_FN void film(const view_t *v, float dt)
 {
     F.t += dt;
+    F.since += F.phase == F_HOLD || F.phase == F_DARK ? 0.04f : dt;
+    F.frames++;
     if (F.phase == F_LIVE) {
         int now;
         if (F.linger > 0.0f) {                       /* the last one, still faintly there */
@@ -135,26 +208,46 @@ static COLD_FN void film(const view_t *v, float dt)
             ease(&F.g, F.linger > 3.0f ? 0.20f + 0.16f * K.tide : 0.0f, dt * 0.8f);
             F.zoom += dt * 0.004f;
         } else
-            F.g = 0.0f;
+            F.g = fm_maxf(0.0f, F.g - dt * (F.now ? 4.0f : 0.5f));           /* (never all at once) */
         if (!F.on || K.rest > 0.3f || (v->vol < 0.9f && !F.now))
             return;
         F.left -= dt * fm_clampf(v->pace, 0.7f, 1.5f);
+        if (MAZY(K.world) && ahead.ok && !F.hung && (F.pic < 0 || (!still.ok && F.pic_lit < 0.04f)) && F.left < 25.0f) {        /* (what we came from hung there; the next time it is something else) */
+            ahead_is_still();
+            F.hung = 1u;
+            F.pic = -1;
+            F.pic_t = 0.0f;
+        }
+        if (MAZY(K.world) && ahead.ok && F.now == 1u && F.want == ahead.world + 1u) {         /* (it is heard already; and it is there, on a wall ahead: we walk up to it, and in) */
+            F.now = 0u;
+            F.left = fm_minf(F.left, 0.0f);
+        }
         if (F.left > 0.0f && !F.now)
             return;
-        if (MAZY(K.world) && !F.now && still.ok && !MAZY(still.world) && !F.want) {      /* a picture on the wall of what was before: towards it, and in ("zoom into a picture on a wall") */
+        if (MAZY(K.world) && ahead.ok && !F.hung && !F.now && F.left > -40.0f) {              /* (what still hangs there, of before, goes first) */
+            still.ok = 0u;
+            return;
+        }
+        if (F.linger > 0.0f || F.g > 0.02f) {        /* (first what is still there of the one before goes) */
+            F.linger = 0.0f;
+            return;
+        }
+        if (MAZY(K.world) && !F.now && F.hung && (!F.want || F.want == ahead.world + 1u)) {      /* a picture on the wall, of where we are going: towards it, and in ("zoom into a picture on a wall") */
             float y, h = hanging(0.75f, 1.35f, &y);
             if (F.pic < 0)
                 F.pic_t = 0.0f;                      /* (there is to be one, at the end of the next stretch) */
             else if (h > 0.0f && F.pic_lit > 0.6f) {
-                F.next = still.world;
+                F.next = ahead.world;
                 F.back = 99u;
+                F.want = 0u;
+                F.tint = 1.0f;
                 F.g = F.linger = 0.0f;
                 F.phase = F_DIVE;                    /* up to it, instead of round the corner; until there is nothing else to be seen */
                 F.t = 0.0f;
                 F.near_z = F.dive = PIC * K.foc / h;
                 F.cx = F.cy = 120.0f;
                 return;
-            } else if (F.left > -26.0f)
+            } else if (F.left > -45.0f)
                 return;
         }
         if (F.now == 2u && !(K.world == W_BOOK && M.book.right == P_PLATE)) {        /* REC. ("It freezes or slows down a bit and goes blurry": it took the picture, softened it, and held it while the next was made.) So: dark, and there */
@@ -171,7 +264,18 @@ static COLD_FN void film(const view_t *v, float dt)
         }
         if (K.world == W_BOOK) {                     /* it is on one of the next pages; and there we go in */
             uint32_t k = 0;
+            if (ahead.ok) {
+                F.next = ahead.world;
+                F.want = F.want == F.next + 1u ? 0u : F.want;
+                F.back = 99u;
+                book_want(F.next, F.now);
+                F.g = F.linger = 0.0f;
+                F.phase = F_LEAF;
+                F.t = 0.0f;
+                return;
+            }
             F.next = film_next();
+            F.redo.own = 0u;
             while ((F.next == M.book.from || F.next == W_BOOK) && ++k < 40u) {           /* (not where we came from: that has been turned over) */
                 F.next = (rnd() >> 9) % NPLATE;
                 F.back = 99u;
@@ -193,6 +297,7 @@ static COLD_FN void film(const view_t *v, float dt)
         F.next = film_next();
         if (MAZY(K.world) && MAZY(F.next)) {         /* the same building: we only walk on, and round some corner before long it is the other one (era_on) */
             const int glimpse = F.back != 99u;
+            F.redo.own = 0u;
             film_count();
             F.world = K.world = F.next;
             F.by = BY_WALK;
@@ -210,18 +315,18 @@ static COLD_FN void film(const view_t *v, float dt)
         return;
     }
     if (F.phase == F_DIM) {                          /* the light goes (look_frame) */
-        if (K.lit > 0.02f || still.cap)
+        if (K.lit > 0.02f || still_cap)
             return;
         F.world = F.next;
         film_count();
-        born(K.seed);
         F.phase = F_DARK;
-        F.frames = 0u;
+        arrive();
         F.t = 0.0f;
         return;
     }
     if (F.phase == F_DARK) {
-        F.frames++;
+        if (scouting())
+            return;
         if (F.t < (F.quick ? 0.0f : 0.25f) || !(film_ready() || (F.quick && F.world == W_LIDS && F.frames > 7u)))
             return;
         film_live(F.back != 99u);
@@ -232,7 +337,9 @@ static COLD_FN void film(const view_t *v, float dt)
             M.book.fast = 1u;
         if (!book_ready())
             return;
-        {
+        if (ahead.ok)
+            ahead_is_still();
+        else {
             uint32_t i;
             for (i = 0; i < 16u; i++) {
                 still.pal[i] = PLATE[M.book.plate].ink[i & 3u];
@@ -243,7 +350,7 @@ static COLD_FN void film(const view_t *v, float dt)
                 still.p[i] = (uint8_t)((q & 3u) | (q & 12u) << 2);
             }
         }
-        still.cap = 0u;
+        still_cap = 0u;
         still.ok = 1u;
         still.world = (uint8_t)M.book.plate;
         F.next = M.book.plate;
@@ -252,14 +359,17 @@ static COLD_FN void film(const view_t *v, float dt)
         F.cx = F.cy = 120.0f;
         F.by = BY_BACK;
         F.hard = 1.0f;
+        F.sharp = 1u;
+        F.near_z = fm_minf(1.0f, K.lit) * fm_clampf((float)((int32_t)fb[(int32_t)PLY * W + (int32_t)PLX] - 128) * (37.0f / (127.0f * 32.0f)), 0.15f, 1.0f);      /* (as light as it is on its page; and from there to as light as it is) */
     }
     if (F.phase == F_DIVE && K.world == W_BOOK) {    /* down to it, and in */
         const float e = soft_(F.t * (M.book.fast ? 0.62f : 0.36f)), z0 = PLH * (1.0f / 120.0f);
-        F.zoom = z0 * fm_expf(e * fm_logf(1.03f / z0));
+        F.zoom = z0 * fm_expf(e * fm_logf(1.0f / z0));
         M.book.zoom = F.zoom / z0;
         F.sx = PLX + (120.0f - PLX) * e;
         F.sy = PLY + (120.0f - PLY) * e;
-        F.g = soft_(F.t * 3.0f);
+        F.g = 1.0f;                                  /* (it is there from the first. It came up over a third of a second, and the one on the page had gone: a flash) */
+        F.tint = F.near_z + (1.0f - F.near_z) * e;
         if (e < 1.0f)
             return;
     } else if (F.phase == F_DIVE) {
@@ -271,7 +381,7 @@ static COLD_FN void film(const view_t *v, float dt)
         F.sx = 120.0f;
         F.sy += (120.0f - F.sy) * e;
         F.zoom = fm_maxf(F.small, 0.2f);
-        F.zoom += (1.03f - F.zoom) * e;
+        F.zoom += (1.0f - F.zoom) * e;
         F.g = soft_(F.t * 1.3f - 2.1f);
         if (F.t < 2.95f)
             return;
@@ -283,14 +393,19 @@ static COLD_FN void film(const view_t *v, float dt)
         F.zoom = 1.0f;
         F.cx = F.cy = 120.0f;
         F.by = BY_MELT;
-        born(K.seed);
+        F.hold = F.sharp = 0u;
+        F.redo.own = 0u;
+        F.alike = ahead.ok;
+        if (F.alike)
+            F.redo = F.there;
+        ahead.ok = F.hung = 0u;
         F.phase = F_HOLD;
-        F.frames = 0u;
+        born(K.seed);
         F.left = F.t = 0.0f;
         return;
     }
     if (F.phase == F_TAKE) {
-        if (still.cap)
+        if (still_cap)
             return;
         F.phase = F_MELT;
         F.t = F.g = F.hole = 0.0f;
@@ -315,7 +430,7 @@ static COLD_FN void film(const view_t *v, float dt)
             find_window();
     }
     if (F.phase == F_MELT) {                         /* the picture goes a little out of focus: it is only the still now */
-        F.g = soft_(F.t * 0.9f);
+        F.g = soft_(F.t * (K.world == W_RUSH ? 2.2f : 0.9f));          /* (what goes that fast can't be seen to stop) */
         if (F.by == BY_WINDOW)
             F.zoom = 1.0f + 0.10f * F.t * F.t;
         if (F.g < 1.0f)
@@ -323,20 +438,18 @@ static COLD_FN void film(const view_t *v, float dt)
         F.world = F.next;                            /* behind it, the next */
         film_count();
         F.hold = F.by == BY_BACK;
-        born(K.seed);
         F.phase = F_HOLD;
-        F.frames = 0u;
+        arrive();
         F.left = F.t;                                /* (where its movement had got to) */
         F.t = 0.0f;
         return;
     }
     if (F.phase == F_HOLD) {
-        F.frames++;
         if (F.by == BY_WINDOW)
             F.zoom = 1.0f + 0.10f * (F.left + F.t) * (F.left + F.t);
-        else if (F.by != BY_PAGE)
+        else if (F.by != BY_PAGE && !F.alike)
             F.zoom = 1.0f + 0.012f * F.t;
-        if (!film_ready())
+        if (scouting() || !film_ready() || (F.alike && F.frames < F.seen))
             return;
         F.phase = F_OUT;
         F.left += F.t;
@@ -367,9 +480,14 @@ static COLD_FN void film(const view_t *v, float dt)
         film_hang();
         F.sx = 120.0f + (F.sx - 120.0f) * t;
         F.sy = 120.0f + (F.sy - 120.0f) * t;
-        F.zoom = (F.small > 0.0f ? F.small : 0.14f) + (1.04f - (F.small > 0.0f ? F.small : 0.14f)) * (1.0f - t);
+        F.zoom = (F.small > 0.0f ? F.small : 0.14f) + (F.hole - (F.small > 0.0f ? F.small : 0.14f)) * (1.0f - t);
         F.pic_lit = F.small > 0.0f ? 1.0f : F.pic_lit;
         F.g = 1.0f - soft_(F.t * 0.8f - 3.45f);
+        if (F.g > 0.0f)
+            return;
+    } else if (F.alike) {                             /* (what comes is what there was: it only begins to move) */
+        F.hard = 1.0f;
+        F.g = 1.0f - soft_(F.t * 0.9f);
         if (F.g > 0.0f)
             return;
     } else {
@@ -457,9 +575,10 @@ void look_cut(void)
 }
 void look_next(void)                                 /* REC, where PICTURE is AUTO: the next one now */
 {
-    if (F.on)
+    if (F.on && !F.now)                              /* (REC's own is quicker, and stays so) */
         F.now = 1u;
 }
+int look_ahead(void) { return F.on && (K.world == W_BOOK || MAZY(K.world)) && !F.scout && ahead.ok ? (int)ahead.world : -1; }            /* what the book leads to, or the picture on the wall: so that what is heard can go there too */
 void look_want(int world) { F.want = world >= 0 && F.on ? (uint32_t)world + 1u : 0u; }
 void look_leave(void)                                /* REC: a last look at this one */
 {

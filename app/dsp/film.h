@@ -13,15 +13,25 @@
  *   THE STORY   a shell is one room over and over, each turn like the last. Something is a turn behind. It gets nearer the longer we stay; REC is the way out, a turn further in,
  *               and it is never quite as far behind again. If it comes, all goes dark, and begins again as it was. SHADOW (GLO, twice) says how much of this there is; at 0 none */
 #define SW 80
-typedef struct { uint8_t p[SW * SW / 2]; uint16_t pal[16]; uint8_t lum[16]; uint8_t world, ok, cap; uint16_t some[400]; } still_t;
+typedef struct { uint8_t p[SW * SW / 2]; uint16_t pal[16]; uint8_t lum[16]; uint8_t world, ok; } still_t;
 static LK_POOL still_t still __attribute__((aligned(4)));
+/* and AHEAD: one of where we are going, for what has pictures hanging or printed in it. ("Sometimes the zooms and cuts don't line up very well so it spoils the smoothness of the narrative": the print in the
+ * book was one of seventeen that never changed, and what was behind it was somewhere else of the same kind.) So before we come to the book, or the maze, we are for a moment where it leads to, unseen, and
+ * this is what it looks like there; and when we go into the picture that place is made again just as it was (remade) */
+static still_t ahead __attribute__((aligned(4)));
+static still_t *taken = &still;                      /* which of them is being taken */
+static LK_POOL uint16_t still_some[400];
+static uint8_t still_cap;
 enum { F_LIVE, F_TAKE, F_MELT, F_HOLD, F_OUT, F_DIM, F_DARK, F_DIVE, F_LEAF };
 enum { BY_MELT, BY_DARK, BY_WINDOW, BY_BACK, BY_WALK, BY_PAGE };
 static LK_POOL struct {
     /* the film */
     uint32_t round_, hold;               /* a hole that is round; and in the maze we stand still, until what we came out of hangs on its wall */
-    float sx, sy, small, dive, near_z;                /* where on the screen it hangs, and how large (of the screen) */
-    float open;
+    float sx, sy, small, dive, near_z;
+    uint32_t hung, seen;                 /* what hangs in the maze is where we go next, now; and how many frames old that was, in its picture */                /* where on the screen it hangs, and how large (of the screen) */
+    float open, tint, since;             /* ... how light what we go into is, on its page; seconds, since this picture was made */
+    uint32_t sharp, scout, alike, host;   /* that picture's edge is one; 1, 2 we are ahead, where we shall be going, unseen; alike: what is behind the still is just like it */
+    struct { uint32_t own, paper, sea; } here, there, then, redo, hosts;       /* what a place is made from: this one, the one ahead, the one we only looked away from, and the next to be made, if it isn't new */
     uint32_t on, stay, quick, cover, now, want, era_d, phase, by, world, next, back, count, was[3], frames, turn_n;
     float left, t, g, hard, zoom, zoom_v, cx, cy, hole, linger;
     /* the story */
@@ -40,11 +50,13 @@ static LK_POOL struct {
     struct { wroom_t room[6]; uint32_t ok, turns, come, wait, tone; } kept;
 } F;
 
+static inline int unseen(void) { return F.scout || F.phase == F_HOLD || F.phase == F_DARK; }        /* (nobody is looking yet: what comes up slowly may come up at once) */
+static inline int foreseen(void) { return F.scout || F.alike; }             /* (its picture is to be, or was, taken: so nothing here may go by what is heard) */
 /* ------------------------------------------------------------- the still --- */
 static uint32_t shade_of(uint32_t c) { return ((c >> 11) * 10u + (c >> 5 & 63u) * 10u + (c & 31u) * 4u) >> 5; }        /* how light a colour is, 0..33 */
 static COLD_FN void still_colours(void)                      /* sixteen, out of four hundred dots: each time the one that is least like any there is; then each the middle of those nearest it */
 {
-    const uint16_t *s = still.some;
+    const uint16_t *s = still_some;
     int32_t c[16][3], sum[16][4];
     uint32_t i, k, n, pass;
     for (n = 0; n < 16u; n++) {
@@ -89,28 +101,28 @@ static COLD_FN void still_colours(void)                      /* sixteen, out of 
                     c[n][k] = sum[n][k] / sum[n][3];
     }
     for (n = 0; n < 16u; n++) {
-        still.pal[n] = (uint16_t)((uint32_t)(c[n][0] >> 1) << 11 | (uint32_t)c[n][1] << 5 | (uint32_t)(c[n][2] >> 1));
-        still.lum[n] = (uint8_t)shade_of(still.pal[n]);
+        taken->pal[n] = (uint16_t)((uint32_t)(c[n][0] >> 1) << 11 | (uint32_t)c[n][1] << 5 | (uint32_t)(c[n][2] >> 1));
+        taken->lum[n] = (uint8_t)shade_of(taken->pal[n]);
     }
 }
 /* a band of the picture, as it goes by: first some of its dots, to choose the colours by; then, the next time, all of it */
 static OWN_FN void still_take(const uint16_t *px, int32_t y0, int32_t rows)
 {
     int32_t x, y;
-    if (still.cap == 1u) {
-        uint16_t *s = still.some;
+    if (still_cap == 1u) {
+        uint16_t *s = still_some;
         for (y = y0; y < y0 + rows; y++)
             if (y % 12 == 6)
                 for (x = 0; x < 20; x++)
                     s[y / 12 * 20 + x] = (uint16_t)swap(px[(y - y0) * W + x * 12 + (y / 12 & 1 ? 3 : 8)]);
-    } else if (still.cap == 2u) {
+    } else if (still_cap == 2u) {
         for (y = y0; y < y0 + rows; y++)
             if (y % 3 == 1)
                 for (x = 0; x < SW; x++) {
                     const uint16_t *q = px + (y - y0) * W + x * 3;
                     int32_t r = 0, g = 0, l = 0, i;
                     uint32_t k, least = 0xFFFFFFFFu, at = 0u;
-                    uint8_t *o = &still.p[(y / 3 * SW + x) >> 1];
+                    uint8_t *o = &taken->p[(y / 3 * SW + x) >> 1];
                     for (i = 0; i < 9; i++) {        /* (the middle of nine dots: what is only grain is gone) */
                         const uint32_t a = swap(q[(i / 3 - 1) * W + i % 3]);
                         r += (int32_t)(a >> 11);
@@ -118,7 +130,7 @@ static OWN_FN void still_take(const uint16_t *px, int32_t y0, int32_t rows)
                         l += (int32_t)(a & 31u);
                     }
                     for (k = 0; k < 16u; k++) {
-                        const int32_t e = (r - 9 * (int32_t)(still.pal[k] >> 11)) * 2, f = g - 9 * (int32_t)(still.pal[k] >> 5 & 63u), h = (l - 9 * (int32_t)(still.pal[k] & 31u)) * 2;
+                        const int32_t e = (r - 9 * (int32_t)(taken->pal[k] >> 11)) * 2, f = g - 9 * (int32_t)(taken->pal[k] >> 5 & 63u), h = (l - 9 * (int32_t)(taken->pal[k] & 31u)) * 2;
                         const uint32_t v = (uint32_t)(e * e + 2 * f * f + h * h);
                         if (v < least) {
                             least = v;
@@ -131,33 +143,42 @@ static OWN_FN void still_take(const uint16_t *px, int32_t y0, int32_t rows)
 }
 static void still_on(void)                           /* between two frames */
 {
-    if (still.cap == 1u) {
+    if (still_cap == 1u) {
         still_colours();
-        still.cap = 2u;
-    } else if (still.cap == 2u) {
-        still.cap = 0u;
-        still.ok = 1u;
-        still.world = (uint8_t)K.world;
+        still_cap = 2u;
+    } else if (still_cap == 2u) {
+        still_cap = 0u;
+        taken->ok = 1u;
+        taken->world = (uint8_t)K.world;
     }
 }
 static void still_begin(void)
 {
-    if (!still.cap) {
+    if (!still_cap) {
+        taken = &still;
         still.ok = 0u;
-        still.cap = 1u;
+        still_cap = 1u;
     }
 }
-static inline uint32_t still_at(int32_t x, int32_t y)
+static inline uint32_t at_of(const still_t *s, int32_t x, int32_t y)
 {
-    const uint32_t q = still.p[(uint32_t)(y * SW + x) >> 1];
+    const uint32_t q = s->p[(uint32_t)(y * SW + x) >> 1];
     return x & 1 ? q >> 4 : q & 15u;
 }
-static uint32_t still_dot(float u, float v)          /* its colour at a place, 0..1 each way, between its dots */
+static inline uint32_t still_at(int32_t x, int32_t y) { return at_of(&still, x, y); }
+static uint32_t still_dot(const still_t *s, float u, float v)          /* its colour at a place, 0..1 each way, between its dots */
 {
     const float fx = fm_clampf(u * (float)SW - 0.5f, 0.0f, (float)SW - 1.01f), fy = fm_clampf(v * (float)SW - 0.5f, 0.0f, (float)SW - 1.01f);
     const int32_t x = (int32_t)fx, y = (int32_t)fy;
     const uint32_t a = (uint32_t)((fx - (float)x) * 32.0f), b = (uint32_t)((fy - (float)y) * 32.0f);
-    return mix565(mix565(still.pal[still_at(x, y)], still.pal[still_at(x + 1, y)], a), mix565(still.pal[still_at(x, y + 1)], still.pal[still_at(x + 1, y + 1)], a), b);
+    return mix565(mix565(s->pal[at_of(s, x, y)], s->pal[at_of(s, x + 1, y)], a), mix565(s->pal[at_of(s, x, y + 1)], s->pal[at_of(s, x + 1, y + 1)], a), b);
+}
+static inline uint32_t rgb_(float r, float g, float b)
+{
+    r = r < 0.0f ? 0.0f : r > 1.0f ? 1.0f : r;
+    g = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
+    b = b < 0.0f ? 0.0f : b > 1.0f ? 1.0f : b;
+    return (uint32_t)(int32_t)(r * 31.0f + 0.4f) << 11 | (uint32_t)(int32_t)(g * 63.0f + 0.4f) << 5 | (uint32_t)(int32_t)(b * 31.0f + 0.4f);
 }
 /* Laid over a band. g: how much of it, 0..1; hard: all of it alike, or (0) only where it is light. About cx, cy it is zoom times as large. By a window the next is
  * seen through a hole; going back, it is the still that is in the hole, and gets small */
@@ -169,12 +190,13 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
     const float big = 1.0f / (3.0f * F.zoom), away = soft_((F.zoom - 1.0f) * 0.6f), mx = F.by == BY_WINDOW ? F.cx + (120.0f - F.cx) * away : F.by == BY_BACK ? F.sx : F.cx, my = F.by == BY_WINDOW ? F.cy + (120.0f - F.cy) * away : F.by == BY_BACK ? F.sy : F.cy;
     const float r1 = F.hole * 1.12f + 2.0f, r0 = fm_maxf(0.0f, F.hole * 0.80f - 2.0f), ir = 32.0f / (r1 * r1 - r0 * r0 + 1.0f);           /* (round: all of the next within the one, none without the other) */
     const int32_t du = (int32_t)(big * 65536.0f), u0 = (int32_t)((F.cx * (1.0f / 3.0f) + (0.5f - mx) * big - 0.5f) * 65536.0f);
-    const uint32_t lit = F.by == BY_WINDOW ? (uint32_t)(int32_t)(32.0f - 25.0f * soft_((F.zoom - 1.6f) * 0.16f)) : 32u;           /* (going in, what is round the window is left in the dark) */
+    const float rim = F.sharp ? 1.0f : 0.25f, more = fm_maxf(0.0f, F.zoom - 0.94f) * 20.0f;        /* (a picture's edge; and none left when it is as large as the screen) */
+    const float lit = F.by == BY_WINDOW ? 1.0f - 0.78f * soft_((F.zoom - 1.6f) * 0.16f) : F.by == BY_BACK && F.phase == F_DIVE ? F.tint : 1.0f;           /* (going in, what is round the window is left in the dark) */
     uint16_t pal[16];
     int32_t x, y;
     const int32_t mi = (int32_t)(mx + 0.5f);
     for (i = 0; i < 16u; i++)
-        pal[i] = (uint16_t)mix565(0u, still.pal[i], lit);
+        pal[i] = lit > 0.999f ? still.pal[i] : (uint16_t)rgb_((float)(still.pal[i] >> 11) * (1.0f / 31.0f) * lit, (float)(still.pal[i] >> 5 & 63u) * (1.0f / 63.0f) * lit, (float)(still.pal[i] & 31u) * (1.0f / 31.0f) * lit);
     for (i = 0; i < 16u; i++)
         t[i] = (uint32_t)(int32_t)(255.0f * fm_clampf(F.g * (F.hard + (1.0f - F.hard) * fm_minf(1.0f, (float)still.lum[i] * (1.0f / 15.0f))), 0.0f, 1.0f));
     for (x = 0; x < W; x++) {
@@ -183,7 +205,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
         if (F.by == BY_WINDOW)
             a = soft_((F.hole - fm_fabsf(q - mx)) * (5.0f / (F.hole + 8.0f)) + 0.5f);
         else if (F.by == BY_BACK)
-            a = soft_((120.0f * F.zoom - fm_fabsf(q - mx)) * 0.25f);
+            a = soft_((120.0f * F.zoom - fm_fabsf(q - mx)) * rim + more);
         hx[x] = (uint8_t)(int32_t)(32.0f * a + 0.5f);
     }
     for (y = y0; y < y0 + rows; y++, px += W) {
@@ -194,7 +216,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
         if (F.by == BY_WINDOW)
             hy = (uint32_t)(int32_t)(32.0f * soft_((F.hole - fm_fabsf(q - my)) * (5.0f / (F.hole + 8.0f)) + 0.5f) + 0.5f);
         else if (F.by == BY_BACK)
-            hy = (uint32_t)(int32_t)(32.0f * soft_((120.0f * F.zoom - fm_fabsf(q - my)) * 0.25f) + 0.5f);
+            hy = (uint32_t)(int32_t)(32.0f * soft_((120.0f * F.zoom - fm_fabsf(q - my)) * rim + more) + 0.5f);
         if (!hy && F.by == BY_BACK)
             continue;
         jy = clamp_(iy + 1, 0, SW - 1);
@@ -215,7 +237,7 @@ static OWN_FN void still_over(uint16_t *px, int32_t y0, int32_t rows)
                 k = k < 0 ? 0 : SW - 1;
                 e = 0u;
             }
-            m = ((w[k] * (32u - e) + w[k + 1] * e) * h) >> 18;
+            m = ((w[k] * (32u - e) + w[k + 1] * e) * h + 131072u) >> 18;          /* (all of it is all of it: a thirty-second part of the next showed through, and that was a small jump at every cut) */
             c = swap(px[x]);
             c = (c | c << 16) & 0x07E0F81Fu;
             if (m) {

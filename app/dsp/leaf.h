@@ -19,7 +19,9 @@ typedef struct {
 static uint32_t print_dot(uint32_t kind, float u, float v)           /* what is printed: its colour there */
 {
     if (kind == P_STILL)
-        return still_dot(u, v);
+        return still_dot(&still, u, v);
+    if (kind == P_PLATE && ahead.ok)                                 /* (where it leads to, as it is there) */
+        return still_dot(&ahead, u, v);
     if (kind >= P_COVER) {
         const int32_t x = clamp_((int32_t)(u * 118.0f), 0, 117), y = clamp_((int32_t)(v * 192.0f), 0, 191);
         return swap(M.book.lut[kind == P_COVER ? M.book.cover[y][x] : fb[(22 + y) * W + 119 - x]]);

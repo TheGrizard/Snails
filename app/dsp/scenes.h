@@ -74,7 +74,7 @@ static COLD_FN void scenes_born(void)
     Q.mlen = 5u + die(4);
     Q.u = unit();
     Q.side = die(2) ? 0.55f : -0.55f;
-    Q.phrase_t = 3.0f;
+    Q.phrase_t = span(1.5f, 4.5f);
     Q.len = 14.0f;
     Q.base_t = 9.0f;
     Q.board_t = span(14.0f, 26.0f);

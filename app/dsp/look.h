@@ -11,6 +11,7 @@ void look_pick(int world);                         /* always this one; -1: the s
 void look_cover(void);                   /* after look_pick, before the first frame: the book first, that opens */
 #define LOOK_FILM (-2)                              /* look_pick: all of them, one into another */
 void look_cut(void);                               /* the same, and at once: a dip to black, and there it is */
+int look_ahead(void);                     /* the picture that the book leads to, if it is in the book; or -1 */
 void look_next(void);                              /* REC, where PICTURE is AUTO: the next one, now */
 void look_want(int world);                         /* and there, the next is to be this one (-1: any) */
 void look_leave(void);                             /* a new shell is coming: a last look at this picture is kept */

@@ -13,7 +13,7 @@ enum { FL_HOTEL, FL_OFFICE, FL_BRICK, FL_SEA, FL_WOOD, FL_LIFT, FL_POOL, FL_STAR
 #define LDB 216
 static uint32_t lhash(uint32_t x, uint32_t y)
 {
-    uint32_t h = (x * 374761393u + y * 668265263u) ^ K.seed;
+    uint32_t h = (x * 374761393u + y * 668265263u) ^ K.own;
     h = (h ^ h >> 13) * 1274126177u;
     return h ^ h >> 16;
 }
@@ -143,18 +143,20 @@ static void lift_born(void)
     L_.n = 1 + (int32_t)((rnd() >> 9) % 9u);
     L_.floor = L_.last = 99u;
     L_.heard = 0xFFFFFFFFu;
-    L_.left = span_(7.0f, 10.0f);
+    L_.left = span_(4.0f, 12.0f);
+    L_.rides = (rnd() >> 9) % 9u;                    /* (not always from where it is still an ordinary one) */
+    L_.n += L_.rides > 4u ? (int32_t)((rnd() >> 9) % 20u) : 0;
     lift_leave();
     L_.next = 1.2f;
+    L_.speed = 0.8f;
+    if (!foreseen() && unit() < 0.4f) {              /* and now and then its doors are open already, somewhere */
+        L_.ph = L_OPEN;
+        L_.t = 3.0f;
+        L_.left = span_(5.0f, 9.0f);
+        L_.speed = 0.0f;
+    }
 }
 /* ---- the floors ---- */
-static inline uint32_t rgb_(float r, float g, float b)
-{
-    r = r < 0.0f ? 0.0f : r > 1.0f ? 1.0f : r;
-    g = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g;
-    b = b < 0.0f ? 0.0f : b > 1.0f ? 1.0f : b;
-    return (uint32_t)(int32_t)(r * 31.0f + 0.4f) << 11 | (uint32_t)(int32_t)(g * 63.0f + 0.4f) << 5 | (uint32_t)(int32_t)(b * 31.0f + 0.4f);
-}
 static float frac_(float x) { return x - fm_floorf(x); }
 /* what is seen through the open doors at that dot of the screen */
 static uint32_t floor_dot(float x, float y, uint32_t gr)
@@ -320,7 +322,7 @@ static uint32_t floor_dot(float x, float y, uint32_t gr)
         return rgb_((0.78f * v + 0.95f * w * (1.0f - v)) * l + n, (0.86f * v + 0.72f * w * (1.0f - v)) * l + n, (1.08f * v + 0.18f * w * (1.0f - v)) * l + n);
     }
     case FL_LAST:                                    /* where we have been */
-        return mix565(0u, still_dot((x - 60.0f) * (1.0f / 120.0f), (y - 56.0f) * (1.0f / 160.0f)), (uint32_t)(int32_t)(30.0f * fm_minf(1.0f, l)));
+        return mix565(0u, still_dot(&still, (x - 60.0f) * (1.0f / 120.0f), (y - 56.0f) * (1.0f / 160.0f)), (uint32_t)(int32_t)(30.0f * fm_minf(1.0f, l)));
     default: {                                       /* nobody has put a light on. Only ours, a little way in over the floor */
         const float g = fm_maxf(0.0f, y - 172.0f) * (1.0f / 44.0f), v = 0.14f * g * g * bump(x - 120.0f, 56.0f + 14.0f * g);
         return rgb_(v * l + 0.4f * n + 0.006f, 0.92f * v * l + 0.4f * n + 0.006f, 0.78f * v * l + 0.4f * n + 0.008f);
@@ -353,8 +355,29 @@ static OWN_FN void lift(const view_t *v, float dt)
     if (v->lift < 5u) {                              /* the sound says */
         if (v->lift != L_.heard) {
             L_.heard = v->lift;
-            if (v->lift != r)
-                lift_to(v->lift);
+            L_.due = v->lift + 1u;
+        }
+        if (L_.due) {                                /* (from wherever we were with another sound: but doors that are open have to shut first, and shut ones to open. They were the one, and then the other) */
+            const uint32_t to = L_.due - 1u;
+            if (to < L_OPEN && L_.open > 0.01f) {
+                if (r != L_SHUTS) {
+                    const float was = L_.open;
+                    lift_to(L_SHUTS);
+                    while (L_.t < 2.4f && 1.0f - smooth_(fm_clampf(L_.t * 0.42f, 0.0f, 1.0f)) > was)         /* (from as far as they are open) */
+                        L_.t += 0.04f;
+                }
+            } else if (to == L_OPEN && L_.open < 0.99f) {
+                if (r != L_OPENS) {
+                    const float was = L_.open;
+                    lift_to(L_OPENS);
+                    while (L_.t < 2.8f && smooth_(fm_clampf((L_.t - 0.5f) * 0.45f, 0.0f, 1.0f)) < was)
+                        L_.t += 0.04f;
+                }
+            } else {
+                if (to != r)
+                    lift_to(to);
+                L_.due = 0u;
+            }
         }
     } else {
         L_.left -= dt * pace;
@@ -409,6 +432,12 @@ static OWN_FN void lift_band(uint16_t *px, int32_t y0, int32_t rows)
                     if (x < 120 - LDX || x >= 120 + LDX)
                         continue;
                     g = g * 1664525u + 1013904223u;
+                    if (x & 1 && x > 120 - oi + 5 && x < 119 + oi - 5) {          /* (every other dot of it; the others are between) */
+                        const uint32_t a = o[x - 1], b = floor_dot((float)x + 1.5f, (float)y + 0.5f, g >> 20);
+                        o[x] = (uint16_t)((a & b) + (((a ^ b) & 0xF7DEu) >> 1));
+                        o[++x] = (uint16_t)b;
+                        continue;
+                    }
                     c = floor_dot((float)x + 0.5f, (float)y + 0.5f, g >> 20);
                     if (x == 120 - oi - 1 || x == 120 + oi)              /* (the dot a door ends in) */
                         c = mix565(o[x], c, part);

@@ -152,6 +152,7 @@ static OWN_FN void rush(const view_t *v, float dt)
     }
     if (R_.way >= 8.0f) {                            /* (round again: as many turns as are kept) */
         R_.way -= 8.0f;
+        R_.hue += 24.0f / 64.0f;                     /* (its colours go by how far along it is: eight turns are eleven times eight sixty-fourths... and all of them changed at once, every ten seconds) */
         R_.head -= RD;
     }
     while (snail_mark(&q))                           /* a note: a handful of lights, one behind another, out of the middle */

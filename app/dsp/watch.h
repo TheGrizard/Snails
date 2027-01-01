@@ -559,7 +559,7 @@ static uint32_t wsight(int32_t px, int32_t py, float ax, float ay)
         l = (float)h.shade * (1.0f / 255.0f);
         if (h.shade == 235u && r->kind == R_MEETING && V_.show && fm_fabsf(p[1] - 2.4f) < 0.49f && fm_fabsf(p[2] - 1.46f) < 0.49f) {              /* (or somebody has left on it what there was before) */
             const float s = (p[1] - 2.4f) * (1.0f / 0.98f);
-            const uint32_t c = still_dot(0.5f + (r->flip ? s : -s), 0.5f - (p[2] - 1.46f) * (1.0f / 0.98f));
+            const uint32_t c = still_dot(&still, 0.5f + (r->flip ? s : -s), 0.5f - (p[2] - 1.46f) * (1.0f / 0.98f));
             return (uint32_t)clamp_((int32_t)(6.0f + 2.1f * (float)shade_of(c)), 0, 63);
         }
         if (h.shade == 235u && r->kind == R_MEETING) {           /* what is on the board: somebody is counting */
@@ -920,7 +920,7 @@ static void next_room(void)
     if (V_.show)                                     /* (we have come out of what is on the board in there) */
         best = R_MEETING;
     else if (V_.turns < NROOM)                       /* first they are all shown */
-        best = V_.turns;
+        best = (V_.turns + V_.from) % NROOM;         /* (from any of them on) */
     else if (!V_.end && V_.turns > 19u && !V_.wait && V_.come < NWAY && WAY[V_.come].room != V_.now)
         best = WAY[V_.come].room;
     else {
@@ -1000,6 +1000,7 @@ static COLD_FN void watch_born(void)
     for (i = 0; i < sizeof V_; i++)
         ((uint8_t *)&V_)[i] = 0u;
     V_.now = 99u;
+    V_.from = wdice(NROOM);
     V_.tone = wdice(3u);
     V_.first = 1u;
     sizes();
@@ -1057,7 +1058,7 @@ static OWN_FN void watch(const view_t *v, float dt)
     for (; n > 0 && V_.at < W * W; n--, V_.at++)
         keep((uint32_t)V_.at, wdot(V_.at % W, V_.at / W));
     V_.left -= dt * pace;
-    if (V_.at >= W * W && (v->sound == SOUND_NIGHT && !V_.first ? v->turns != V_.told : V_.left <= 0.0f)) {
+    if (V_.at >= W * W && (V_.first || (F.phase != F_TAKE && F.phase != F_MELT)) && (v->sound == SOUND_NIGHT && !V_.first ? v->turns != V_.told : V_.left <= 0.0f)) {
         /* it is time. (The owner's, seeing it dissolve: "it needs to flick visuals over to the next room not fade") */
         V_.told = v->turns;
         V_.first = 0u;

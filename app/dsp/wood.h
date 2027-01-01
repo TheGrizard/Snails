@@ -61,14 +61,15 @@ static COLD_FN void wood_born(void)
                 fx = smooth_(fx);
                 fy = smooth_(fy);
                 for (k = 0; k < 4u; k++)
-                    g[k] = part_of(((ix + (k & 1u)) % o) * 7919u + ((iy + (k >> 1)) % o) * 104729u + o, K.seed);
+                    g[k] = part_of(((ix + (k & 1u)) % o) * 7919u + ((iy + (k >> 1)) % o) * 104729u + o, K.own);
                 v += a * (g[0] + (g[1] - g[0]) * fx + (g[2] - g[0] + (g[0] - g[1] - g[2] + g[3]) * fx) * fy);
             }
             M.wood.n[y * 128 + x] = (uint8_t)(int32_t)fm_clampf((v - 0.5f) * 330.0f + 128.0f, 0.0f, 255.0f);
         }
     K.w_at = 0u;
     K.w_s = K.w_kap = K.w_to = K.w_turn = K.w_look = K.w_face = 0.0f;
-    K.w_left = 6u;
+    K.w_left = (rnd() >> 9) % 7u;                    /* (straight on, a little way; or it bends already) */
+    K.w_to = K.w_kap = 0.16f * both();
     for (i = 0; i < WP; i++)
         wood_on(i);
     K.w_moon = both() * 0.35f;

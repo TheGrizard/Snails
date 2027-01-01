@@ -15,7 +15,7 @@ static const uint8_t LAND[16][3] = {
 #define AG 63                                       /* the clouds: every four dots */
 static uint32_t ahash(int32_t x, int32_t y, uint32_t k)
 {
-    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + k * 2246822519u + K.seed;
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + k * 2246822519u + K.own;
     h = (h ^ h >> 13) * 1274126177u;
     return h ^ h >> 16;
 }
@@ -361,7 +361,7 @@ static OWN_FN void aloft(const view_t *v, float dt)
     haze[2] = 38.0f * sun + 8.0f * low + 18.0f * night;
     {
         float fill = A.fill >= LOOK_W ? 1.0f : 0.0f;
-        ease(&A.open, fill, dt * 1.2f);
+        ease(&A.open, fill, unseen() ? 1.0f : dt * 1.2f);
         if (fill <= 0.0f)
             A.open = 0.0f;
         fill = K.lit * A.open * (0.94f + 0.06f * K.tide);

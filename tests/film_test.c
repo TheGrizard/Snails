@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The pictures, one into another, for a long time: built to stop at the first byte read or written out of place. And the story: that it comes, once, and goes back to the beginning */
 #include <stdio.h>
+#include <math.h>
 #include "../app/dsp/snail.h"
 #include "../app/dsp/look.c"
 static int fails;
@@ -46,7 +47,7 @@ int main(void)
             for (seed = 0; seed < 7; seed++) snail_render(lr, 256, 1.0f);
             snail_view(&v);
             look_frame(&v, 0.04f);
-            if (K.world == W_BOOK && M.book.shut > 0.0f) shut++;
+            if (K.world == W_BOOK && M.book.shut > 0.0f && !F.scout) shut++;
         }
         CHECK(shut > 25 * 5 && shut < 25 * 10 && K.world == W_BOOK && M.book.shut <= 0.0f, "it doesn't begin with a book, shut, that opens (%u)", shut);
     }
@@ -65,10 +66,65 @@ int main(void)
                 for (y = 0; y < LOOK_W; y += 30) look_band(px, y, 30);
                 if (K.world == W_BOOK) { if (M.book.shut > 0.0f) shut++; else open_++; }
                 there = K.world == w ? there + 1u : 0u;
-                if (!f) CHECK(K.world == W_BOOK && M.book.shut > 0.0f, "switched on with picture %u kept, it isn't the book, shut", w);
+                if (!f || (k == 5 && f == 30)) CHECK((k == 5 && !f) || K.world == W_BOOK && M.book.shut > 0.0f, "switched on with picture %u kept, it isn't the book, shut", w);
             }
             CHECK(shut > 25 * 5 && shut < 25 * 10 && open_ > 20 && there > 25 * 3, "picture %u kept: shut %u, open %u, there %u", w, shut, open_, there);
         }
+    }
+    {                                                /* what is printed in the book is where one comes out; and nothing on a page is gone for a frame and there again */
+        static uint16_t all[LOOK_W * LOOK_W];
+        static float now[24 * 24], was[24 * 24], wass[24 * 24], held[24 * 24];
+        unsigned dived = 0, off = 0, blinks = 0, n = 0;
+        look_story(0, 0, 0);                         /* (or the light may be going, for reasons of its own) */
+        for (n = 0; n < 14; n++) {
+            uint32_t f, i, y, got = 0;
+            float d;
+            F.on = 0u;
+            look_init(); look_pick(LOOK_FILM); look_cover(); snail_sound(SOUND_BOOK); snail_init(5000u + n * 77u); look_want(W_BOOK); snail_play(1);
+            for (f = 0; f < 25 * 80 && !got; f++) {
+                for (seed = 0; seed < 7; seed++) snail_render(lr, 256, 1.0f);
+                snail_view(&v);
+                look_frame(&v, 0.04f);
+                if (F.phase == F_OUT && F.alike) F.g = 0.0f, got = 1;
+                for (y = 0; y < LOOK_W; y += 30) look_band(all + y * LOOK_W, y, 30);
+                for (i = 0; i < 24 * 24; i++) wass[i] = was[i], was[i] = now[i], now[i] = 0.0f;
+                for (i = 0; i < LOOK_W * LOOK_W; i++) now[i / 2400 * 24 + i % 240 / 10] += (float)shade_of(swap(all[i])) * 0.01f;
+                {                                    /* (where the print is, all together) */
+                    float a = 0.0f, b = 0.0f, c = 0.0f;
+                    for (i = 0; i < 49; i++) { const uint32_t at = (8u + i / 7u) * 24u + 14u + i % 7u; a += wass[at] / 49.0f; b += was[at] / 49.0f; c += now[at] / 49.0f; }
+                    if (K.world == W_BOOK && f > 60 && fabsf(a - c) < 1.0f && fabsf(b - c) > 2.0f) blinks++;
+                }
+                if (F.phase == F_HOLD && F.alike) for (i = 0; i < 24 * 24; i++) held[i] = now[i];
+            }
+            if (!got) continue;
+            for (i = 0, d = 0.0f; i < 24 * 24; i++) d += fabsf(now[i] - held[i]) * (1.0f / 576.0f);
+            dived++;
+            if (d > 2.5f) off++, printf("picture %u: %.1f of 33 from its print\n", K.world, (double)d);
+        }
+        CHECK(dived > 10 && !off, "where the book leads isn't what is printed in it (%u of %u)", off, dived);
+        CHECK(!blinks, "something in the book was gone for one frame (%u)", blinks);
+        F.now = 0u;
+        look_cut();
+        look_next();
+        CHECK(F.now == 2u, "REC's cut isn't the quick one where the sound has a picture of its own");
+    }
+    {                                                /* and nowhere begins always in the same place */
+        unsigned n, rooms = 0, first = 0, lifts = 0, trains = 0;
+        for (n = 0; n < 24; n++) {
+            uint32_t k;
+            F.on = F.scout = F.alike = 0u;
+            for (k = 0; k < 4; k++) {
+                static const uint8_t AT_[4] = {W_VOID, W_WATCH, W_LIFT, W_TUBE};
+                uint32_t i;
+                look_init(); look_pick(AT_[k]); snail_sound(SOUND_DRONE); snail_init(900u + n * 31u); snail_play(1);
+                for (i = 0; i < 12; i++) { snail_render(lr, 256, 1.0f); snail_view(&v); look_frame(&v, 0.04f); }
+                if (!k) rooms |= 1u << M.hole.room;
+                else if (k == 1) first |= 1u << M.watch.from;
+                else if (k == 2) lifts |= 1u << M.lift.ph;
+                else trains |= 1u << M.tube.phase;
+            }
+        }
+        CHECK(rooms == 15u && first == 63u && lifts > 1u && (trains & (trains - 1u)), "a picture always begins the same (void %x, rooms %x, lift %x, train %x)", rooms, first, lifts, trains);
     }
     printf("the film: %u cuts in half an hour (melted %u, in the dark %u, through a window %u, seen to be a picture %u; and walked on %u; turned over like a page %u; into a picture %u times, and %u came to hang on a wall); a picture on the maze's wall for %.0f s\n", cuts, ways[0], ways[1], ways[2], ways[3], ways[4], ways[5], dives, hung, pics / 23.0);
     for (seed = 0; seed < NWORLD; seed++) if (!seen[seed]) printf("(picture %u never came)\n", seed);

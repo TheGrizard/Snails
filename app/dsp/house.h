@@ -8,13 +8,38 @@ static void era_set(int32_t x, int32_t y, uint32_t old)
     uint32_t *r = &M.maze.old[(uint32_t)y & (MZ - 1u)];
     *r = (*r & ~(1u << ((uint32_t)x & (MZ - 1u)))) | old << ((uint32_t)x & (MZ - 1u));
 }
+/* can that block be seen from here, or soon, whichever way one looks? (Its middle, and near its corners.) The way ahead folds back on itself: what is at the far end of it may be right beside us, and a room
+ * that was an office turned to oak before our eyes */
+static COLD_FN int in_sight(int32_t x, int32_t y)
+{
+    uint32_t k, e;
+    for (e = 0; e < 2u; e++) {                       /* from where we are, and from where we shall be in a moment */
+        const float mx = e ? (float)(K.bx + DX[K.dout]) + 0.5f : K.mx, my = e ? (float)(K.by + DY[K.dout]) + 0.5f : K.my;
+        for (k = 0; k < 5u; k++) {
+            const float dx = round_((float)x + 0.5f + (k ? (k & 1u ? 0.52f : -0.52f) : 0.0f) - mx), dy = round_((float)y + 0.5f + (k ? (k & 2u ? 0.52f : -0.52f) : 0.0f) - my), r = fm_maxf(fm_fabsf(dx), fm_fabsf(dy));
+            const int32_t n = (int32_t)(r * 6.0f) + 1;
+            int32_t i;
+            if (r < 1.6f)
+                return 1;
+            for (i = 1; i < n; i++) {
+                const float t = (float)i / (float)n;
+                const int32_t ix = (int32_t)fm_floorf(mx + dx * t), iy = (int32_t)fm_floorf(my + dy * t);
+                if (AT(ix, iy) && !(((ix - x) & (int32_t)(MZ - 1u)) == 0 && ((iy - y) & (int32_t)(MZ - 1u)) == 0))
+                    break;
+            }
+            if (i >= n)
+                return 1;
+        }
+    }
+    return 0;
+}
 static void era_on(int32_t x, int32_t y, int32_t d)            /* the far end of the plan has come to here, going that way */
 {
     int32_t i, j;
     const uint32_t home = K.world == W_HOUSE;
     const uint32_t round_ = F.era_d != (uint32_t)d;    /* (just past a corner: what is here can't be seen from before it) */
     F.era_d = (uint32_t)d;
-    if (F.ring ? !F.era_n : F.era != home && round_) {
+    if ((F.ring ? !F.era_n : F.era != home && round_) && !in_sight(x, y)) {
         F.era = F.ring ? F.era ^ 1u : home;
         F.era_n = 6u + (rnd() >> 9) % 4u;
         if ((x ^ y) & 1)                             /* (through a doorway, if one can be here) */
@@ -23,7 +48,7 @@ static void era_on(int32_t x, int32_t y, int32_t d)            /* the far end of
     F.era_n -= F.era_n != 0u;
     for (j = -1; j <= 1; j++)
         for (i = -1; i <= 1; i++)
-            if (i * DX[d] + j * DY[d] >= 0)
+            if (i * DX[d] + j * DY[d] >= 0 && OLD(x + i, y + j) != F.era && !in_sight(x + i, y + j))
                 era_set(x + i, y + j, F.era);
 }
 static void era_born(void)

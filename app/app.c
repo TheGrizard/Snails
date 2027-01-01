@@ -660,18 +660,20 @@ static void dream(uint32_t now)
     seed = fresh_seed();
     for (i = 0; i < 40u; i++) {
         to = (mix32(seed + i) >> 5) % NSOUND;
-        if (to != SOUND_BABEL && to != was[0] && to != was[1] && to != was[2] && to != (uint32_t)snail_sounds())
+        if (to != SOUND_BABEL && to != was[0] && to != was[1] && to != was[2] && to != (uint32_t)snail_sounds() && (look_ahead() < 0 || belongs(to) < 0))
             break;
     }
+    for (i = 0; look_ahead() >= 0 && i < NSOUND; i++)          /* (in the book the next place is printed already: what belongs there, if anything does) */
+        if (belongs(i) == look_ahead() && i != (uint32_t)snail_sounds())
+            to = i;
     snail_sound((int)to);
     if (snail_melt(seed)) {
         was[2] = was[1];
         was[1] = was[0];
         was[0] = to;
-        if (belongs(to) >= 0) {                      /* (and the picture that belongs to it, if that may choose too) */
-            look_want(belongs(to));
+        look_want(belongs(to));                      /* (and the picture that belongs to it, if that may choose too) */
+        if (belongs(to) >= 0)
             look_next();
-        }
         at = 0u;
         ui.saved = 0;
     }

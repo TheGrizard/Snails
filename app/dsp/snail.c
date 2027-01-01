@@ -437,6 +437,7 @@ static COLD_FN void surf_born(void);
 static COLD_FN void paper_born(void);
 static COLD_FN void scenes_born(void);
 static float send_l[N], send_r[N];
+static uint8_t becoming;                                 /* (me.born: it is another shell while it still sounds) */
 static COLD_FN void born(void)                            /* the shell just swapped in: everything at its beginning */
 {
     const shell_t *s = S();
@@ -528,7 +529,8 @@ static COLD_FN void born(void)                            /* the shell just swap
     }
     for (i = 0; i < N; i++)                                 /* (DRONE and INVERSE don't write to these: the last block of the sound before went round and round in the reverb) */
         send_l[i] = send_r[i] = 0.0f;
-    grid_born(s->seed);
+    if (!becoming || !TT.len)                                /* (where it became another while it sounded, the tiles go on: they were all swept away at once, and somebody may be looking) */
+        grid_born(s->seed);
     inverse_born();
     drift_born();
     if (E.mode == SOUND_EDEN)
@@ -2008,6 +2010,7 @@ static void melted(void)
     hush();
     E.cur ^= 1u;
     E.mode = E.sound;
+    becoming = 1u;
     born();
     E.lev = fm_minf(lev, 1.0f);                                         /* (as loud as it was: it finds its own level from there) */
     if (E.ms <= 0.0f)
@@ -2016,7 +2019,7 @@ static void melted(void)
     E.tide = tide;
     E.age = 14.0f;                                       /* (it has been going on for a while) */
     __asm__ volatile("" ::: "memory");
-    me.born = 1u;
+    me.born = becoming = 1u;
     E.want = 0;
     E.state = RUN;
 }
@@ -2535,7 +2538,7 @@ void snail_render(int32_t *lr, uint32_t n, float gain)
             __asm__ volatile("" ::: "memory");
             E.want = 0;
             E.wipe = 0;
-            me.born = 0u;
+            me.born = becoming = 0u;
             me.blur = me.t = 0.0f;
             me.g = me.was = 1.0f;
             E.state = WIPE;

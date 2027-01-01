@@ -24,17 +24,18 @@ static COLD_FN void void_born(void)
         for (i = 0; i < 64u; i++)
             for (j = 0; j < 64u; j++)
                 t[i << 6 | j] = (uint8_t)((t[i << 6 | j] * 2u + t[i << 6 | ((j + 1u) & 63u)] + t[((i + 1u) & 63u) << 6 | j]) >> 2);
-    V_.lw = fm_log2f(0.75f);
-    V_.h = 0.95f;
-    V_.e = 1.5f;
     V_.s = 40.0f * unit();
     V_.bx = V_.by = 120.0f;
-    V_.turn_t = 5.0f;
-    V_.left = 22.0f;
+    V_.turn_t = span_(3.0f, 9.0f);
+    V_.left = span_(14.0f, 30.0f);
+    V_.first = 1u;
     V_.dim = 1.0f;
     V_.heard = 0xFFFFFFFFu;
     V_.odd = rnd();
     V_.way = unit() < 0.5f ? -1.0f : 1.0f;
+    V_.room = (rnd() >> 9) % 5u;
+    V_.room = V_.room > V_HOLE ? (uint32_t)V_STAIR : V_.room;
+    V_.bend_to = 0.15f * both();
     for (i = 0; i < NMOTE; i++) {
         V_.mote[i][0] = 1.1f * both();
         V_.mote[i][1] = 0.9f * both();
@@ -49,7 +50,19 @@ static OWN_FN void void_(const view_t *v, float dt)
     int32_t x, y, i, lb = 0, rb = W, px_;
     uint32_t n;
     mark_t q;
-    if (v->room < 4u) {
+    if (V_.first) {                                  /* it isn't always the same part of it. ("The House of Leaves always starts at the same part of the tunnel") */
+        const float vary = 0.35f * sine((float)(V_.odd >> 8 & 255u) * (1.0f / 256.0f));
+        V_.first = 0u;
+        if (v->room < 4u && !foreseen())
+            V_.room = v->room;
+        V_.lw = fm_log2f(WIDE[V_.room]) + vary;
+        V_.h = HIGH[V_.room] * (1.0f + 0.5f * vary);
+        V_.e = EYE_[V_.room];
+        V_.len = STEP[V_.room];
+        V_.slope = V_.room == V_STAIR ? 0.62f : 0.0f;
+        V_.bend = V_.room == V_STAIR ? 0.30f * V_.way : V_.room == V_HALL ? 0.0f : V_.bend_to;
+    }
+    if (v->room < 4u && !(foreseen() && F.phase != F_LIVE)) {
         if (V_.room != v->room && v->room == V_STAIR)
             V_.way = -V_.way;
         V_.room = v->room;

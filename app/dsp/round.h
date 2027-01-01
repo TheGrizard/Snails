@@ -81,7 +81,7 @@ static OWN_FN void round_draw(uint16_t *px, int32_t y0, int32_t rows, const odd_
     }
     for (j = 0; j < m; j++) {
         const round_t *q = &p[order[j]];
-        float s[2][3], ir[2], bax, bay, il, squash = 1.0f, xa, xb, ya, yb, near_ = 9.0f;
+        float s[2][3], ir[2], bax, bay, il, squash = 1.0f, fade, xa, xb, ya, yb, near_ = 9.0f;
         uint16_t shade_[17];
         int32_t x, y, ia, ib, ja, jb, st, c;
         for (i = 0; i < 2u; i++) {
@@ -94,6 +94,7 @@ static OWN_FN void round_draw(uint16_t *px, int32_t y0, int32_t rows, const odd_
         }
         if (near_ < 0.12f)
             continue;
+        fade = fm_minf(1.0f, (near_ - 0.12f) * 3.2f);                    /* (right up against us it goes, not all at once) */
         if (q->flat) {                               /* a dial: seen from the side it is thin, and from behind not at all */
             const float wx = dx + 0.01f * (float)q->y0 * fx, wy = dy + 0.01f * (float)q->y0 * fy, a = -(wx * fx + wy * fy) / fm_sqrtf(wx * wx + wy * wy + 1e-4f);
             if (a < 0.12f)
@@ -150,7 +151,7 @@ static OWN_FN void round_draw(uint16_t *px, int32_t y0, int32_t rows, const odd_
                 v = fm_clampf(v, 0.0f, 15.99f);
                 k = (uint32_t)(int32_t)v;
                 w = mix565(shade_[k], shade_[k + 1u], (uint32_t)(int32_t)((v - (float)k) * 32.0f));
-                a = (uint32_t)(int32_t)(32.0f * t->lit * fm_minf(1.0f, in));
+                a = (uint32_t)(int32_t)(32.0f * t->lit * fade * fm_minf(1.0f, in));
                 o[x] = (uint16_t)(a > 31u ? w : mix565(o[x], w, a));
                 if (st == 2 && x + 1 < W)
                     o[x + 1] = (uint16_t)(a > 31u ? w : mix565(o[x + 1], w, a));
