@@ -21,6 +21,7 @@ EX(deeper) void deeper(void) { look_deeper(); }
 EX(next) void next(void) { look_next(); }
 EX(cut) void cut(void) { look_cut(); }
 EX(want) void want(int w) { look_want(w); }
+EX(ahead) int ahead_(void) { return look_ahead(); }
 EX(over) int over(void) { return look_over(); }
 EX(near) uint32_t near_(void) { uint32_t b; return look_near(&b); }
 EX(play) void play(int on) { snail_play(on); }

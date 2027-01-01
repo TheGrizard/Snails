@@ -89,9 +89,10 @@ function dream() {
   if (x.melting()) return;
   if (!dreamAt) { dreamAt = now + 35000 + Math.random() * 45000; return; }
   if (now < dreamAt) return;
-  let to; do to = Math.floor(Math.random() * 13); while (to === 3 || was.includes(to) || to === x.sounds());
+  const ah = x.ahead(); let to, n = 0; do to = Math.floor(Math.random() * 17); while (to === 3 || was.includes(to) || to === x.sounds() || (ah >= 0 && HOME[to] !== undefined && n++ < 99));
+  if (ah >= 0) for (const k in HOME) if (HOME[k] === ah && +k !== x.sounds()) to = +k;          /* (where the book or the picture on the wall leads) */
   x.sound(to);
-  if (x.melt(seed())) { was = [to, ...was].slice(0, 3); dreamAt = 0; if (HOME[to] !== undefined) { x.want(HOME[to]); x.next(); } }
+  if (x.melt(seed())) { was = [to, ...was].slice(0, 3); dreamAt = 0; x.want(HOME[to] ?? -1); if (HOME[to] !== undefined) x.next(); }
 }
 function wake() {
   if (!ctx) {
